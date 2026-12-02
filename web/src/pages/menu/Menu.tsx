@@ -270,6 +270,7 @@ function ProductsTab() {
   const groups = useData<{ rows: Group[] }>("/menu/option-groups");
   const items = useData<{ rows: StockItem[] }>(can("menu", "edit") || can("menu", "create") ? "/stock/items" : null);
   const fx = useData<{ rate: number | null }>("/fx/current");
+  const menuPage = useData<{ enabled: boolean }>(can("settings", "view") ? "/system/public-menu" : null);
   const [cat, setCat] = useState("");
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [toDelete, setToDelete] = useState<Product | null>(null);
@@ -301,9 +302,24 @@ function ProductsTab() {
   const priceUsd = (p: Product) => (p.currency === "USD" ? p.price : rate ? p.price / rate : null);
   const rows = prods.data.rows.filter((p) => !cat || p.categoryId === cat);
   const reload = () => void prods.reload();
+  /** Why a product switched on for the public menu still won't show there (the page only lists active products in active categories). */
+  const notShownWhy = (p: Product) => {
+    if (!p.showOnMenu) return "";
+    if (!p.active) return tr("مخفي من شاشة الطلبات، فما رح يبين بالمنيو", "Hidden from the order screen, so it won't show on the menu");
+    if (cats.data!.rows.find((c) => c.id === p.categoryId)?.active === false) return tr("صنفه موقّف، فما رح يبين بالمنيو", "Its category is switched off, so it won't show on the menu");
+    return "";
+  };
 
   return (
     <>
+      {menuPage.data && !menuPage.data.enabled && prods.data.rows.some((p) => p.showOnMenu) && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
+          <span>{tr("صفحة المنيو العام موقّفة، الناس ما بتشوف المنتجات الظاهرة لحتى تشغّلها.", "The public menu page is switched off, so visitors won't see these products until you turn it on.")}</span>
+          <Link className="btn px-3 py-1 text-sm" to="/settings/public-menu">
+            {tr("شغّلها من الإعدادات", "Turn it on in Settings")}
+          </Link>
+        </div>
+      )}
       <DataTable
         rows={rows}
         rowKey={(r) => r.id}
@@ -395,23 +411,32 @@ function ProductsTab() {
           {
             key: "public",
             header: tr("المنيو العام", "Public menu"),
-            render: (p) =>
-              canEdit ? (
-                <button
-                  className={`btn whitespace-nowrap px-2.5 py-1 text-sm ${p.showOnMenu ? "btn-primary" : ""}`}
-                  disabled={flipping === p.id}
-                  aria-pressed={p.showOnMenu}
-                  title={tr("اضغط لتظهره أو تخفيه بصفحة /menu", "Click to show or hide it on the /menu page")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void flipPublic(p);
-                  }}
-                >
-                  {p.showOnMenu ? tr("✓ ظاهر", "✓ On menu") : tr("مخفي", "Off menu")}
-                </button>
+            render: (p) => {
+              const why = notShownWhy(p);
+              const note = why && <div className="mt-1 max-w-[12rem] text-xs leading-snug text-warn">⚠ {why}</div>;
+              return canEdit ? (
+                <div>
+                  <button
+                    className={`btn whitespace-nowrap px-2.5 py-1 text-sm ${p.showOnMenu ? "btn-primary" : ""}`}
+                    disabled={flipping === p.id}
+                    aria-pressed={p.showOnMenu}
+                    title={why || tr("اضغط لتظهره أو تخفيه بصفحة /menu", "Click to show or hide it on the /menu page")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void flipPublic(p);
+                    }}
+                  >
+                    {p.showOnMenu ? tr("✓ ظاهر", "✓ On menu") : tr("مخفي", "Off menu")}
+                  </button>
+                  {note}
+                </div>
               ) : (
-                <span className="text-sm text-muted">{p.showOnMenu ? tr("ظاهر", "On menu") : "—"}</span>
-              ),
+                <div className="text-sm text-muted">
+                  {p.showOnMenu ? tr("ظاهر", "On menu") : "—"}
+                  {note}
+                </div>
+              );
+            },
             sortValue: (p) => (p.showOnMenu ? 1 : 0),
           },
           {

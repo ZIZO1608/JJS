@@ -36,7 +36,8 @@ publicRouter.get(
       photo: p.photo ? `/api/public/menu/photo/${p.id}?v=${encodeURIComponent(p.updatedAt)}` : "",
       ...(cfg.showPrices ? { price: p.price, currency: p.currency } : {}),
     });
-    res.setHeader("Cache-Control", "public, max-age=60");
+    // always ask the shop again, so a product the admin just switched on shows on the next refresh
+    res.setHeader("Cache-Control", "no-cache");
     res.json({
       business: { nameAr: biz.nameAr, nameEn: biz.nameEn, phone: biz.phone, address: biz.address, logo: biz.logo },
       page: {
