@@ -121,7 +121,8 @@ const Icon = ({ d, className = "h-4 w-4" }: { d: string; className?: string }) =
   </svg>
 );
 const ICON = {
-  phone: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z",
+  phone:
+    "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4l3 2",
   pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
   insta: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm5.5-9.5h.01",
@@ -256,9 +257,16 @@ export function PublicMenu() {
       <div className="grid min-h-screen place-items-center bg-bg p-6 text-center">
         <div className="pm-up max-w-sm">
           <img src="/logo.png" alt="" className="mx-auto mb-5 h-20 w-auto" />
-          <p className="text-lg font-semibold">{state === "off" ? tr("المنيو مش متاح هلّق.", "The menu isn't available right now.") : tr("ما قدرنا نفتح المنيو. جرّب كمان شوي.", "We couldn't load the menu. Please try again shortly.")}</p>
+          <p className="text-lg font-semibold">
+            {state === "off"
+              ? tr("المنيو مش متاح هلّق.", "The menu isn't available right now.")
+              : tr("ما قدرنا نفتح المنيو. جرّب كمان شوي.", "We couldn't load the menu. Please try again shortly.")}
+          </p>
           {state === "error" && (
-            <button className="mt-5 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-bg transition hover:opacity-90 active:scale-95" onClick={() => window.location.reload()}>
+            <button
+              className="mt-5 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-bg transition hover:opacity-90 active:scale-95"
+              onClick={() => window.location.reload()}
+            >
               {tr("جرّب مرة تانية", "Try again")}
             </button>
           )}
@@ -295,7 +303,10 @@ export function PublicMenu() {
             <span className="truncate text-lg font-bold">{name}</span>
           </a>
           <div className="ms-auto flex items-center gap-1.5">
-            <button className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted transition hover:bg-sunken hover:text-ink" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>
+            <button
+              className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted transition hover:bg-sunken hover:text-ink"
+              onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+            >
               {lang === "ar" ? "English" : "عربي"}
             </button>
             {wa && (
@@ -406,7 +417,10 @@ export function PublicMenu() {
                     <div className="relative shrink-0">
                       <Thumb p={p} name={pname} className="h-24 w-24 rounded-xl sm:aspect-[16/10] sm:h-auto sm:w-full" />
                       {q > 0 && (
-                        <span key={q} className="pm-pop absolute -end-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold text-white shadow num">
+                        <span
+                          key={q}
+                          className="pm-pop absolute -end-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold text-white shadow num"
+                        >
                           {q}
                         </span>
                       )}
@@ -477,30 +491,38 @@ export function PublicMenu() {
               </FooterLink>
             )}
           </div>
-          <div className="grid content-start gap-2.5 text-sm">
-            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-faint">{tr("وين نحنا", "Find us")}</div>
-            {biz.address && (
-              <div className="flex items-start gap-2 text-muted">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sunken">
-                  <Icon d={ICON.pin} className="h-3.5 w-3.5" />
-                </span>
-                <span className="pt-1">{biz.address}</span>
-              </div>
-            )}
-            {pickT(page, "hours") && (
-              <div className="flex items-start gap-2 text-muted">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sunken">
-                  <Icon d={ICON.clock} className="h-3.5 w-3.5" />
-                </span>
-                <span className="pt-1">{pickT(page, "hours")}</span>
-              </div>
-            )}
-            {page.mapUrl && (
-              <a className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-line px-3.5 py-1.5 font-semibold transition hover:border-brand hover:text-brand" href={page.mapUrl} target="_blank" rel="noreferrer">
-                {tr("افتح على الخريطة ↗", "Open in Maps ↗")}
-              </a>
-            )}
-          </div>
+          {/* only when there's something to show: no empty "Find us" heading */}
+          {(biz.address || pickT(page, "hours") || page.mapUrl) && (
+            <div className="grid content-start gap-2.5 text-sm">
+              <div className="mb-1 text-xs font-bold uppercase tracking-wider text-faint">{tr("وين نحنا", "Find us")}</div>
+              {biz.address && (
+                <div className="flex items-start gap-2 text-muted">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sunken">
+                    <Icon d={ICON.pin} className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="pt-1">{biz.address}</span>
+                </div>
+              )}
+              {pickT(page, "hours") && (
+                <div className="flex items-start gap-2 text-muted">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sunken">
+                    <Icon d={ICON.clock} className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="pt-1">{pickT(page, "hours")}</span>
+                </div>
+              )}
+              {page.mapUrl && (
+                <a
+                  className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-line px-3.5 py-1.5 font-semibold transition hover:border-brand hover:text-brand"
+                  href={page.mapUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {tr("افتح على الخريطة ↗", "Open in Maps ↗")}
+                </a>
+              )}
+            </div>
+          )}
         </div>
         {/* room under the copyright so the basket bar never covers it */}
         <div className={`border-t border-line pt-5 text-center text-xs text-faint ${count > 0 && wa ? "pb-28" : "pb-5"}`}>
@@ -530,14 +552,24 @@ export function PublicMenu() {
 
       {/* basket sheet */}
       {open && (
-        <div className="pm-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={tr("طلبك", "Your order")} onClick={() => setOpen(false)}>
+        <div
+          className="pm-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr("طلبك", "Your order")}
+          onClick={() => setOpen(false)}
+        >
           <div className="pm-up flex max-h-[92vh] w-full max-w-md flex-col rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-line sm:hidden" />
             <div className="flex items-center justify-between px-5 pb-2 pt-3 sm:pt-5">
               <h2 className="text-xl font-bold">
                 {tr("طلبك", "Your order")} <span className="text-base font-semibold text-faint num">· {count}</span>
               </h2>
-              <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-sunken hover:text-ink" aria-label={tr("إغلاق", "Close")} onClick={() => setOpen(false)}>
+              <button
+                className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-sunken hover:text-ink"
+                aria-label={tr("إغلاق", "Close")}
+                onClick={() => setOpen(false)}
+              >
                 <Icon d={ICON.close} />
               </button>
             </div>
@@ -567,9 +599,27 @@ export function PublicMenu() {
               )}
 
               <div className="mt-4 grid gap-2">
-                <input className="input" autoComplete="name" placeholder={tr("اسمك (اختياري)", "Your name (optional)")} value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} />
-                <input className="input" autoComplete="street-address" placeholder={tr("العنوان للتوصيل (اختياري)", "Delivery address (optional)")} value={who.address} onChange={(e) => setWho({ ...who, address: e.target.value })} />
-                <textarea className="input" rows={2} placeholder={tr("ملاحظة (اختياري)", "Note (optional)")} value={who.note} onChange={(e) => setWho({ ...who, note: e.target.value })} />
+                <input
+                  className="input"
+                  autoComplete="name"
+                  placeholder={tr("اسمك (اختياري)", "Your name (optional)")}
+                  value={who.name}
+                  onChange={(e) => setWho({ ...who, name: e.target.value })}
+                />
+                <input
+                  className="input"
+                  autoComplete="street-address"
+                  placeholder={tr("العنوان للتوصيل (اختياري)", "Delivery address (optional)")}
+                  value={who.address}
+                  onChange={(e) => setWho({ ...who, address: e.target.value })}
+                />
+                <textarea
+                  className="input"
+                  rows={2}
+                  placeholder={tr("ملاحظة (اختياري)", "Note (optional)")}
+                  value={who.note}
+                  onChange={(e) => setWho({ ...who, note: e.target.value })}
+                />
               </div>
             </div>
 
