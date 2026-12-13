@@ -2,15 +2,15 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { categories, clientAccounts, clientPrices, clientSessions, clients, optionGroupLinks, optionGroups, options, orderLines, orderReports, orderRequests, orders, priceListItems, products, subscriptionPlans, subscriptionRequests, subscriptions } from "../db/schema.js";
+import { categories, clientAccounts, clientPrices, clientSessions, clients, optionGroupLinks, optionGroups, options, orderLines, orderReports, orderRequests, orders, priceListItems, products, signupRequests, subscriptionPlans, subscriptionRequests, subscriptions } from "../db/schema.js";
 import { checkLoginLock, checkPassword, clearLoginFailures, hashPassword, recordLoginFailure } from "../lib/auth.js";
 import { createClientSession, destroyClientSession, loadClient, requireClient } from "../lib/clientAuth.js";
 import { localDate } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
-import { h, HttpError, notFound, nowIso, parse } from "../lib/util.js";
+import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
 import { loyaltyStatus, subscriptionStatus } from "../services/clients.js";
 import { clientBalanceUsd, payToQrs } from "../services/money.js";
-import { listNotifications, markRead, markReadFor, unreadCount } from "../services/notifications.js";
+import { listNotifications, markRead, markReadFor, notifyStaff, unreadCount } from "../services/notifications.js";
 import { assertOrderQtys } from "../services/orders.js";
 import { approveQuote, createOrderReport, createOrderRequest, createSubscriptionRequest, deliveryPersonOf, editOrderRequest, editStateOf, orderAsLines, portalQuote, quoteOf, rejectQuote, showsPrices } from "../services/portal.js";
 import { receiptOf } from "./orders.js";
@@ -50,12 +50,90 @@ portalRouter.post(
   }),
 );
 
+/** The shop's WhatsApp number (digits, with country code) for "request an account" and support. */
+export function shopWhatsapp() {
+  const fromMenu = getSetting("publicMenu").whatsapp.replace(/\D/g, "");
+  if (fromMenu.length >= 8) return fromMenu;
+  const phone = getSetting("business").phone.replace(/\D/g, "");
+  return phone.length >= 8 ? phone : "";
+}
+
 /** Public: business name and logo for the login screen. */
 portalRouter.get(
   "/info",
   h((_req, res) => {
     const b = getSetting("business");
-    res.json({ business: { nameAr: b.nameAr, nameEn: b.nameEn, logo: b.logo } });
+    res.json({ business: { nameAr: b.nameAr, nameEn: b.nameEn, logo: b.logo }, whatsapp: shopWhatsapp() });
+  }),
+);
+
+/* ---------- "Request an account" (public) ---------- */
+
+/** A few requests per address per hour is plenty for a real person; more is someone flooding the form. */
+const signupHits = new Map<string, number[]>();
+const SIGNUP_LIMIT = 5;
+const HOUR = 60 * 60 * 1000;
+function assertSignupRate(ip: string) {
+  const now = Date.now();
+  const recent = (signupHits.get(ip) ?? []).filter((t) => now - t < HOUR);
+  if (recent.length >= SIGNUP_LIMIT) throw new HttpError(429, "too_many", "Too many requests. Message the shop on WhatsApp instead.");
+  recent.push(now);
+  signupHits.set(ip, recent);
+  if (signupHits.size > 5000) signupHits.clear();
+}
+
+const signupSchema = z.object({
+  type: z.enum(["business", "individual"]).default("business"),
+  name: z.string().trim().min(2).max(80),
+  businessName: z.string().trim().max(80).default(""),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((v) => v.replace(/\D/g, "").length >= 8 && v.replace(/\D/g, "").length <= 15, "invalid_phone"),
+  area: z.string().trim().max(120).default(""),
+  note: z.string().trim().max(300).default(""),
+  lat: z.number().min(-90).max(90).nullable().default(null),
+  lng: z.number().min(-180).max(180).nullable().default(null),
+  language: z.enum(["ar", "en"]).default("ar"),
+  /** Hidden field people never see; only bots fill it in. */
+  website: z.string().max(200).default(""),
+});
+
+portalRouter.post(
+  "/signup",
+  h((req, res) => {
+    const b = parse(signupSchema, req.body);
+    const whatsapp = shopWhatsapp();
+    if (b.website) return void res.status(201).json({ ok: true, whatsapp });
+    assertSignupRate(req.ip ?? "");
+    const phoneDigits = b.phone.replace(/\D/g, "").replace(/^0+/, "");
+    const row = { type: b.type, name: b.name, businessName: b.type === "business" ? b.businessName : "", phone: b.phone, phoneDigits, area: b.area, note: b.note, lat: b.lat, lng: b.lng, language: b.language };
+    db.transaction((tx) => {
+      // Sending again from the same number updates the waiting request instead of adding a second one.
+      // "0944 123 456" and "+963 944 123 456" are one number: compare the last 8 digits.
+      const tail = phoneDigits.slice(-8);
+      const waiting = tx
+        .select({ id: signupRequests.id, phoneDigits: signupRequests.phoneDigits })
+        .from(signupRequests)
+        .where(and(eq(signupRequests.status, "pending"), isNull(signupRequests.deletedAt)))
+        .all()
+        .find((w) => w.phoneDigits.slice(-8) === tail);
+      const id = waiting?.id ?? newId();
+      if (waiting) tx.update(signupRequests).set({ ...row, updatedAt: nowIso() }).where(eq(signupRequests.id, id)).run();
+      else tx.insert(signupRequests).values({ id, ...row }).run();
+      const who = row.businessName ? `${row.businessName} (${row.name})` : row.name;
+      notifyStaff(tx, {
+        kind: "signup_request",
+        titleAr: `✨ طلب حساب جديد: ${who}`,
+        titleEn: `✨ New account request: ${who}`,
+        bodyAr: `${b.phone}${b.area ? ` · ${b.area}` : ""} · اعمله اسم مستخدم وكلمة مرور`,
+        bodyEn: `${b.phone}${b.area ? ` · ${b.area}` : ""} · make their username and password`,
+        link: `/clients?signup=${id}`,
+        refId: id,
+      });
+    });
+    res.status(201).json({ ok: true, whatsapp });
   }),
 );
 

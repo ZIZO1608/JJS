@@ -9,7 +9,7 @@ import { receiptLinkBase, receiptLinkUrl, waDigits } from "../../lib/print";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 
-type Kind = "order" | "whatsapp" | "link" | "phone" | "menu" | "portal" | "install" | "location" | "wifi" | "text" | "pay";
+type Kind = "order" | "whatsapp" | "link" | "phone" | "menu" | "portal" | "signup" | "install" | "location" | "wifi" | "text" | "pay";
 
 const KINDS: { key: Kind; icon: string; ar: string; en: string }[] = [
   { key: "order", icon: "🧾", ar: "فاتورة طلب", en: "Order invoice" },
@@ -17,6 +17,7 @@ const KINDS: { key: Kind; icon: string; ar: string; en: string }[] = [
   { key: "pay", icon: "💳", ar: "شام كاش / دفع", en: "Sham Cash / pay" },
   { key: "menu", icon: "📋", ar: "المنيو", en: "Menu" },
   { key: "portal", icon: "🛒", ar: "بورتال الزبائن", en: "Client portal" },
+  { key: "signup", icon: "✨", ar: "طلب حساب جديد", en: "Request an account" },
   { key: "install", icon: "📲", ar: "طريقة التثبيت", en: "Install guide" },
   { key: "link", icon: "🔗", ar: "رابط", en: "Link" },
   { key: "phone", icon: "📞", ar: "رقم تلفون", en: "Phone call" },
@@ -132,6 +133,8 @@ export function QrRoomPage() {
         return `${base}/menu`;
       case "portal":
         return `${base}/portal`;
+      case "signup":
+        return `${base}/portal/signup`;
       case "install":
         return `${base}/portal/install`;
       case "location": {
@@ -160,6 +163,8 @@ export function QrRoomPage() {
         return tr("المنيو", "Our menu");
       case "portal":
         return tr("اطلب من تلفونك", "Order from your phone");
+      case "signup":
+        return tr("افتح حساب واطلب من تلفونك", "Get an account, order from your phone");
       case "install":
         return tr("ثبّت تطبيقنا", "Install our app");
       case "wifi":
@@ -276,7 +281,7 @@ export function QrRoomPage() {
           )}
           {kind === "phone" && field("phone", tr("الرقم", "Number"), { dir: "ltr", inputMode: "tel" })}
           {kind === "link" && field("url", tr("الرابط", "Link"), { dir: "ltr", inputMode: "url" })}
-          {(kind === "menu" || kind === "portal" || kind === "install") && <p className="text-sm text-muted ltr break-all">{text}</p>}
+          {(kind === "menu" || kind === "portal" || kind === "signup" || kind === "install") && <p className="text-sm text-muted ltr break-all">{text}</p>}
           {kind === "location" && field("place", tr("رابط خرائط غوغل أو العنوان أو الإحداثيات", "Google Maps link, address or coordinates"), { dir: "auto", placeholder: "33.5138, 36.2765" })}
           {kind === "wifi" && (
             <>

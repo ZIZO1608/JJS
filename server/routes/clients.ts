@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, isNull, lt, lte, max, ne, sql } from "d
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { categories, clientAccounts, clientMoves, clientSessions, clientPrices, clientTiers, clients, consignments, discountRules, employees, lookups, orderLines, orders, payments, priceListItems, priceLists, products, recurringOrders, returns, salesCalls, subscriptionPlans, subscriptions, users } from "../db/schema.js";
+import { categories, clientAccounts, clientMoves, clientSessions, clientPrices, clientTiers, clients, consignments, discountRules, employees, lookups, orderLines, orders, payments, priceListItems, priceLists, products, recurringOrders, returns, salesCalls, signupRequests, subscriptionPlans, subscriptions, users } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { readInvoiceTemplate } from "../../shared/invoiceTemplate.js";
 import { MAP_HOSTS, parseLatLng } from "../../shared/maps.js";
@@ -37,6 +37,98 @@ clientsRouter.use(
       active: z.boolean().default(true),
     }),
     orderBy: [asc(discountRules.minQty)],
+  }),
+);
+
+/* ---------- account requests from the portal login screen ---------- */
+const digitsOf = (phone: string) => phone.replace(/\D/g, "").replace(/^0+/, "");
+/** Clients whose phone ends with the same 8 digits: "0944 123 456" and "+963 944 123 456" are one person. */
+function phoneMatches(tx: Q, phoneDigits: string) {
+  const tail = phoneDigits.slice(-8);
+  if (tail.length < 8) return [];
+  return tx
+    .select({ id: clients.id, name: clients.name, phone: clients.phone })
+    .from(clients)
+    .where(isNull(clients.deletedAt))
+    .all()
+    .filter((c) => digitsOf(c.phone).endsWith(tail))
+    .map((c) => ({ ...c, hasLogin: !!accountOf(tx, c.id) }));
+}
+
+const signupOf = (tx: Q, id: string) => {
+  const r = tx.select().from(signupRequests).where(and(eq(signupRequests.id, id), isNull(signupRequests.deletedAt))).get();
+  if (!r) throw notFound("account request");
+  return r;
+};
+
+clientsRouter.get(
+  "/signup-requests",
+  requirePerm("clients", "view"),
+  h((_req, res) => {
+    const pending = db.select().from(signupRequests).where(and(eq(signupRequests.status, "pending"), isNull(signupRequests.deletedAt))).orderBy(desc(signupRequests.updatedAt)).all();
+    const recent = db.select().from(signupRequests).where(and(ne(signupRequests.status, "pending"), isNull(signupRequests.deletedAt))).orderBy(desc(signupRequests.decidedAt)).limit(10).all();
+    res.json({ rows: pending.map((r) => ({ ...r, matches: phoneMatches(db, r.phoneDigits) })), recent });
+  }),
+);
+
+/** What the "create the login" dialog starts with: a free username and a made-up password the admin may change. */
+clientsRouter.get(
+  "/signup-requests/:id/suggest",
+  requirePerm("clients", "create"),
+  h((req, res) => {
+    const r = signupOf(db, String(req.params.id));
+    res.json({ username: suggestUsername(db, { name: r.businessName || r.name, phone: r.phone }), password: generatePassword() });
+  }),
+);
+
+/** Makes the client (or uses an existing one with the same number) and its portal login in one go. */
+clientsRouter.post(
+  "/signup-requests/:id/approve",
+  requirePerm("clients", "create"),
+  h((req, res) => {
+    const id = String(req.params.id);
+    const b = parse(
+      z.object({
+        clientId: z.string().nullable().default(null),
+        username: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/),
+        password: z.string().min(6).max(100),
+        mustChangePassword: z.boolean().default(true),
+      }),
+      req.body,
+    );
+    const out = db.transaction((tx) => {
+      const r = signupOf(tx, id);
+      if (r.status !== "pending") throw new HttpError(409, "already_decided", "This request was already handled.");
+      let clientId = b.clientId;
+      if (clientId) {
+        if (!tx.select({ id: clients.id }).from(clients).where(and(eq(clients.id, clientId), isNull(clients.deletedAt))).get()) throw notFound("client");
+      } else {
+        const body = parse(clientSchema, req.body);
+        clientId = newId();
+        tx.insert(clients).values({ id: clientId, ...body, ...nullables(body) }).run();
+        writeAudit(tx, { userId: req.user!.id, action: "create", entity: "client", entityId: clientId, after: { ...body, from: "account request" } });
+      }
+      const credentials = createPortalAccount(tx, clientId, req.user!.id, { username: b.username, password: b.password });
+      if (b.mustChangePassword) tx.update(clientAccounts).set({ mustChangePassword: true }).where(eq(clientAccounts.clientId, clientId)).run();
+      tx.update(signupRequests).set({ status: "approved", clientId, decidedBy: req.user!.id, decidedAt: nowIso(), updatedAt: nowIso() }).where(eq(signupRequests.id, id)).run();
+      return { clientId, credentials };
+    });
+    res.status(201).json(out);
+  }),
+);
+
+clientsRouter.post(
+  "/signup-requests/:id/decline",
+  requirePerm("clients", "create"),
+  h((req, res) => {
+    const id = String(req.params.id);
+    db.transaction((tx) => {
+      const r = signupOf(tx, id);
+      if (r.status !== "pending") throw new HttpError(409, "already_decided", "This request was already handled.");
+      tx.update(signupRequests).set({ status: "declined", decidedBy: req.user!.id, decidedAt: nowIso(), updatedAt: nowIso() }).where(eq(signupRequests.id, id)).run();
+      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "signup_request", entityId: id, after: { status: "declined", name: r.name, phone: r.phone } });
+    });
+    res.json({ ok: true });
   }),
 );
 

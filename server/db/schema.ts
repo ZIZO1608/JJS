@@ -1054,6 +1054,35 @@ export const discountRules = sqliteTable("discount_rules", {
   active: integer("active", { mode: "boolean" }).notNull().default(true),
 });
 
+/**
+ * "Request an account" from the portal login screen. The person also messages the shop on WhatsApp;
+ * the admin then makes the client and its login (username + password) from this request.
+ */
+export const signupRequests = sqliteTable(
+  "signup_requests",
+  {
+    ...base,
+    type: text("type", { enum: ["business", "individual"] }).notNull().default("business"),
+    /** The person's own name. */
+    name: text("name").notNull(),
+    /** Shop / company name, when type is business. */
+    businessName: text("business_name").notNull().default(""),
+    phone: text("phone").notNull(),
+    /** Digits only, to find a repeat request or an existing client with the same number. */
+    phoneDigits: text("phone_digits").notNull(),
+    area: text("area").notNull().default(""),
+    note: text("note").notNull().default(""),
+    lat: real("lat"),
+    lng: real("lng"),
+    language: text("language", { enum: ["ar", "en"] }).notNull().default("ar"),
+    status: text("status", { enum: ["pending", "approved", "declined"] }).notNull().default("pending"),
+    clientId: text("client_id").references(() => clients.id),
+    decidedBy: text("decided_by").references(() => users.id),
+    decidedAt: text("decided_at"),
+  },
+  (t) => [index("signup_requests_status_idx").on(t.status), index("signup_requests_phone_idx").on(t.phoneDigits)],
+);
+
 /** Web Push: one row per phone or computer that allowed notifications (staff user or portal client). */
 export const pushSubscriptions = sqliteTable(
   "push_subscriptions",

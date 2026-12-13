@@ -8,6 +8,7 @@ import { ApiError } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { usePortalAuth } from "../auth";
+import { readSent, SignupCard, WhatsAppButton } from "./Signup";
 
 function LangToggle() {
   const { lang } = useI18n();
@@ -23,9 +24,16 @@ function LangToggle() {
   );
 }
 
-export function LoginPage() {
+export function LoginPage({ startSignup = false }: { startSignup?: boolean }) {
   const { tr, pick, err } = useI18n();
   const { login, business } = usePortalAuth();
+  const [signup, setSignupState] = useState(startSignup);
+  const [sent, setSent] = useState(readSent);
+  const setSignup = (on: boolean) => {
+    setSignupState(on);
+    setSent(readSent());
+    window.history.replaceState(null, "", on ? "/portal/signup" : "/portal");
+  };
   const [f, setF] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,6 +61,9 @@ export function LoginPage() {
           <p className="mt-1 text-white/85">{tr("اطلب بسهولة وتابع طلباتك", "Order easily and follow your orders")}</p>
         </div>
       </div>
+      {signup ? (
+        <SignupCard onBack={() => setSignup(false)} />
+      ) : (
       <form onSubmit={submit} className="relative z-10 mx-auto -mt-10 w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-6 shadow-xl">
         <h2 className="mb-4 text-lg font-bold">{tr("تسجيل الدخول", "Sign in")}</h2>
         <div className="grid gap-3">
@@ -67,9 +78,24 @@ export function LoginPage() {
           </button>
         </div>
         <p className="mt-4 text-center text-sm text-faint">{tr("نسيت كلمة المرور؟ تواصل مع المحل.", "Forgot your password? Contact the shop.")}</p>
+        {sent ? (
+          <div className="mt-4 rounded-2xl border border-good/30 bg-good/10 p-4 text-center">
+            <div className="font-bold">{tr(`طلبك واصل يا ${sent.name} ✓`, `We got your request, ${sent.name} ✓`)}</div>
+            <p className="mb-3 mt-1 text-sm text-muted">{tr("ناطرين رسالتك عواتساب لنبعتلك اسم المستخدم وكلمة المرور.", "We're waiting for your WhatsApp message to send your username and password.")}</p>
+            <WhatsAppButton number={business?.whatsapp ?? ""} text={sent.text} label={tr("ابعت الرسالة عواتساب", "Send the WhatsApp message")} />
+          </div>
+        ) : (
+          <div className="mt-5 border-t border-line pt-5 text-center">
+            <div className="text-sm text-muted">{tr("ما عندك حساب لسّا؟", "No account yet?")}</div>
+            <button type="button" className="btn mt-2 w-full !py-3 text-base font-bold" onClick={() => setSignup(true)}>
+              {tr("✨ اطلب حساب جديد", "✨ Request an account")}
+            </button>
+          </div>
+        )}
         <SupportLink className="mt-3" />
         <InstallButton className="mt-3 w-full !py-3" />
       </form>
+      )}
     </div>
   );
 }

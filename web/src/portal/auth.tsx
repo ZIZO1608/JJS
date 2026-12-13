@@ -16,6 +16,8 @@ interface Business {
   nameAr: string;
   nameEn: string;
   logo: string;
+  /** The shop's WhatsApp number (digits), for "request an account". */
+  whatsapp: string;
 }
 
 type Status = "loading" | "login" | "ready";
@@ -49,8 +51,8 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    get<{ business: Business }>("/portal/info")
-      .then((r) => setBusiness(r.business))
+    get<{ business: Omit<Business, "whatsapp">; whatsapp?: string }>("/portal/info")
+      .then((r) => setBusiness({ ...r.business, whatsapp: r.whatsapp ?? "" }))
       .catch(() => undefined);
     get<{ client: PortalClient }>("/portal/me")
       .then((r) => accept(r.client))
@@ -72,6 +74,8 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       login: async (username, password) => {
         clearDataCache();
         accept((await post<{ client: PortalClient }>("/portal/login", { username, password })).client);
+        // the account they asked for is here: drop the "we got your request" note (key from pages/Signup)
+        localStorage.removeItem("jjs.portal.signup-sent");
         window.history.replaceState(null, "", "/portal");
       },
       logout: async () => {

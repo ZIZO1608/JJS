@@ -10,6 +10,7 @@ import type { ClientSummary, Lookup } from "../../lib/types";
 import { useData } from "../../lib/useData";
 import { discountLabel } from "../../components/DiscountInput";
 import { BalanceText, ClientDialog, PaymentDialog, type Tier } from "./ClientDialogs";
+import { SignupRequests } from "./SignupRequests";
 
 type Filter = "all" | "owes" | "late" | "subs" | "business" | "individual";
 
@@ -221,6 +222,7 @@ export function ClientsPage() {
           )
         }
       />
+      {can("clients", "view") && <SignupRequests onCreated={reload} />}
       {simple ? (
         <SimpleClients rows={rows.filter((c) => c.active)} onPay={setPaying} />
       ) : (

@@ -20,15 +20,20 @@ interface PortalAccount {
   createdAt: string;
 }
 
-export const portalUrl = () => `${window.location.origin}/portal`;
+/** The portal's own address: on dashboard.example.com that is portal.example.com, elsewhere this address + /portal. */
+export const portalUrl = () => {
+  const { protocol, hostname, port } = window.location;
+  if (hostname.startsWith("dashboard.")) return `${protocol}//portal.${hostname.slice("dashboard.".length)}${port ? `:${port}` : ""}`;
+  return `${window.location.origin}/portal`;
+};
 
 /** Shown once after a login is made or reset: the password is not kept in readable form. */
-export function CredentialsDialog({ credentials, clientName, phone, onClose }: { credentials: PortalCredentials; clientName: string; phone: string; onClose: () => void }) {
+export function CredentialsDialog({ credentials, clientName, phone, onClose, mustChange = true }: { credentials: PortalCredentials; clientName: string; phone: string; onClose: () => void; mustChange?: boolean }) {
   const { tr } = useI18n();
   const toast = useToast();
   const message = tr(
-    `أهلاً ${clientName} 👋\nصار فيك تطلب من JJ's وتتابع طلباتك من هاتفك:\n${portalUrl()}\nاسم المستخدم: ${credentials.username}\nكلمة المرور: ${credentials.password}\n(ستُطلب منك كلمة مرور جديدة عند أول دخول)`,
-    `Hi ${clientName} 👋\nYou can now order from JJ's and follow your orders from your phone:\n${portalUrl()}\nUsername: ${credentials.username}\nPassword: ${credentials.password}\n(You'll choose your own password on first sign-in)`,
+    `أهلاً ${clientName} 👋\nصار فيك تطلب من JJ's وتتابع طلباتك من هاتفك:\n${portalUrl()}\nاسم المستخدم: ${credentials.username}\nكلمة المرور: ${credentials.password}${mustChange ? "\n(ستُطلب منك كلمة مرور جديدة عند أول دخول)" : ""}`,
+    `Hi ${clientName} 👋\nYou can now order from JJ's and follow your orders from your phone:\n${portalUrl()}\nUsername: ${credentials.username}\nPassword: ${credentials.password}${mustChange ? "\n(You'll choose your own password on first sign-in)" : ""}`,
   );
   const copy = async (text: string) => {
     try {
