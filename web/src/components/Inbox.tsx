@@ -4,7 +4,9 @@ import { get, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { chime } from "../lib/chime";
 import { useI18n } from "../lib/i18n";
+import { onPushMessage, resyncPush } from "../lib/push";
 import { useToast } from "../lib/toast";
+import { PushCard } from "./PushCard";
 
 export interface StaffNotification {
   id: string;
@@ -57,14 +59,20 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Only while the app is on screen: a hidden tab or a phone in a pocket costs the server nothing.
     void refresh();
+    // a push while the app is open: check now, so the chime plays without waiting for the next poll
+    const stopPush = onPushMessage(() => void refresh());
     const id = setInterval(() => document.visibilityState === "visible" && void refresh(), 30_000);
     const onShow = () => document.visibilityState === "visible" && void refresh();
     document.addEventListener("visibilitychange", onShow);
     return () => {
+      stopPush();
       clearInterval(id);
       document.removeEventListener("visibilitychange", onShow);
     };
   }, [refresh]);
+
+  // the server forgets devices on restore or when another login took the phone: tell it again
+  useEffect(() => void resyncPush("staff"), []);
 
   return <Ctx.Provider value={{ unread, pending, refresh }}>{children}</Ctx.Provider>;
 }
@@ -148,6 +156,21 @@ export function NotificationBell() {
                 </li>
               ))}
             </ul>
+            {/* only roles that get client requests are notified (see notifyStaff on the server) */}
+            {can("orders", "edit") && (
+              <div className="border-t border-line p-2">
+                <PushCard as="staff" guideHref="/install-guide" compact onGuide={() => setOpen(false)} />
+                <button
+                  className="mt-1 w-full rounded-lg px-3 py-1.5 text-center text-xs font-semibold text-muted hover:bg-sunken"
+                  onClick={() => {
+                    setOpen(false);
+                    navigate("/install-guide");
+                  }}
+                >
+                  📲 {tr("كيف ثبّت التطبيق وشغّل الإشعارات", "How to install the app and turn on notifications")}
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

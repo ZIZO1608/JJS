@@ -32,6 +32,7 @@ import { wholesaleRouter } from "./routes/wholesale.js";
 import { portalRouter } from "./routes/portal.js";
 import { publicRouter } from "./routes/public.js";
 import { publicReceiptRouter } from "./routes/publicReceipt.js";
+import { pushRouter } from "./routes/push.js";
 import { notificationsRouter, requestsRouter } from "./routes/requests.js";
 import { undoRouter } from "./routes/undo.js";
 
@@ -139,6 +140,7 @@ export function createApp() {
   api.use("/requests", requestsRouter);
   api.use("/notifications", notificationsRouter);
   api.use("/undo", undoRouter);
+  api.use("/push", pushRouter);
   api.use(wholesaleRouter);
   api.use((_req, _res, next) => next(new HttpError(404, "not_found", "No such API route.")));
   app.use("/api", api);

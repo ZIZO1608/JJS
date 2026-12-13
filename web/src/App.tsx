@@ -68,6 +68,7 @@ const loadDiscounts = () => import("./pages/discounts/Discounts");
 const DiscountsPage = lazy(() => loadDiscounts().then((m) => ({ default: m.DiscountsPage })));
 const loadQrRoom = () => import("./pages/qr/QrRoom");
 const QrRoomPage = lazy(() => loadQrRoom().then((m) => ({ default: m.QrRoomPage })));
+const InstallGuide = lazy(() => import("./components/InstallGuide").then((m) => ({ default: m.InstallGuide })));
 const loadRequests = () => import("./pages/requests/Requests");
 const RequestsPage = lazy(() => loadRequests().then((m) => ({ default: m.RequestsPage })));
 
@@ -142,6 +143,7 @@ export function App() {
             <Route path="roles" element={g("roles", <RolesPage />)} />
             <Route path="audit" element={g("audit", <AuditPage />)} />
             <Route path="settings/*" element={g("settings", <SettingsPage />)} />
+            <Route path="install-guide" element={<InstallGuide as="staff" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
           </Routes>

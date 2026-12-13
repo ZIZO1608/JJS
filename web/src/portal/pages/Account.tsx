@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { InstallButton } from "../../components/InstallButton";
+import { PushCard } from "../../components/PushCard";
 import { SupportLink } from "../../components/SupportLink";
 import { Field, TextInput } from "../../components/ui";
 import { ApiError } from "../../lib/api";
@@ -147,6 +149,7 @@ export function AccountPage() {
           <div className="text-sm text-faint ltr text-start">@{client.username}</div>
         </div>
       </div>
+      <PushCard as="client" guideHref="/portal/install" className="!rounded-3xl" />
       <div className="card flex items-center justify-between gap-3 rounded-3xl">
         <span className="font-semibold">{tr("اللغة", "Language")}</span>
         <LangToggle />
@@ -166,6 +169,9 @@ export function AccountPage() {
       </div>
       <SupportLink className="!rounded-3xl" />
       <InstallButton className="w-full !py-3" />
+      <Link to="/portal/install" className="btn w-full !py-3">
+        📲 {tr("شرح التثبيت والإشعارات", "Install & notifications guide")}
+      </Link>
       <button className="btn w-full !py-3 text-bad" onClick={() => void logout()}>
         {tr("تسجيل الخروج", "Sign out")}
       </button>

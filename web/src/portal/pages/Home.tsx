@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { InstallHelp, useInstall } from "../../components/InstallButton";
 import { discountLabel } from "../../components/DiscountInput";
 import { PayQrCard, type PayQr } from "../../components/PayQr";
+import { PushCard } from "../../components/PushCard";
 import { Spinner } from "../../components/ui";
 import type { Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
@@ -144,6 +145,7 @@ export function HomePage() {
 
       <InstallCard />
       <PayQrCard qrs={data.payQrs} note={owes ? tr("عليك رصيد: فيك تدفعو من هون وبعدين خبّرنا.", "You have a balance to pay: pay it here, then let us know.") : undefined} />
+      <PushCard as="client" guideHref="/portal/install" hideWhenOn className="!rounded-3xl" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* subscription */}
