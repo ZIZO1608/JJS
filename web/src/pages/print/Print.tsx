@@ -1494,10 +1494,25 @@ export function PrintReport() {
       avgRate?: number | null;
     }
   >(`/reports/range?from=${from}&to=${to}`);
-  usePrintOnce(!!r.data, "size: A4; margin: 12mm");
+  // Reports print like the invoices: on the 80 mm roll by default, A4 only when asked for (?size=a4).
+  const a4 = sp.get("size") === "a4";
+  const width = s?.printing.receiptWidthMm ?? 80;
+  const smart = useSmartPrint(!!r.data && !!s, a4 ? "size: A4; margin: 12mm" : `size: ${PRINTABLE_MM[width] ?? width}mm 200mm; margin: 0`, a4 ? null : { kind: "receipt", widthMm: PRINTABLE_MM[width] ?? width, heightMm: "auto" });
   if (r.error) return <p className="p-6 text-bad">{ui.err(r.error)}</p>;
-  if (!r.data) return <Loading />;
+  if (!r.data || !s) return <Loading />;
   const d = r.data;
+  if (!a4)
+    return (
+      <div className="bg-white">
+        <Toolbar onPrint={smart.print} onDialog={smart.direct ? smart.dialog : undefined}>
+          <a className="btn px-3 py-1.5" href={`/print/report?from=${from}&to=${to}&size=a4`}>
+            A4
+          </a>
+        </Toolbar>
+        {smart.panel}
+        <ReportThermal d={d} from={from} to={to} s={s} width={width} />
+      </div>
+    );
   const line = (a: string, v: number | undefined, bold = false) =>
     v === undefined ? null : (
       <div className={`flex justify-between border-b border-gray-200 py-0.5 ${bold ? "font-bold" : ""}`}>
@@ -1509,7 +1524,7 @@ export function PrintReport() {
     m.methodId ? pick({ nameAr: m.nameAr ?? "", nameEn: m.nameEn ?? "" }) : tr("بدون دفع (مجاني / تجربة)", "No payment (free / trial)");
   return (
     <div className="bg-white">
-      <Toolbar />
+      <Toolbar onPrint={smart.print} />
       <div className="mx-auto max-w-[186mm] p-2 text-[12px] text-black">
         <div className="flex items-start justify-between border-b-2 border-black pb-2">
           <div className="flex items-center gap-3">
@@ -1631,3 +1646,99 @@ export function PrintReport() {
     </div>
   );
 }
+
+type RangeReport = PeriodReport & { returnsUsd?: number; netSalesUsd?: number; collectedUsd?: number; purchasesUsd?: number; withdrawalsUsd?: number; dueExpensesUsd?: number; avgRate?: number | null };
+
+/**
+ * The day / period report on the 80 mm roll, laid out exactly like the invoice: logo and shop, a number-and-date
+ * band, lines of "name … amount" at the invoice's sizes, and the total in the same black-bordered band.
+ */
+function ReportThermal({ d, from, to, s, width }: { d: RangeReport; from: string; to: string; s: AppSettings; width: number }) {
+  const { tr, pick, lang } = useI18n();
+  const box = receiptBox(s.printing, width);
+  const row = (a: ReactNode, v: number | undefined | string, bold = false) =>
+    v === undefined ? null : (
+      <div className={`flex items-baseline gap-1.5 py-[1px] ${bold ? "text-[14px] font-bold" : "text-[13px]"}`}>
+        <span className="min-w-0 flex-1 leading-tight">{a}</span>
+        <span className="num ltr whitespace-nowrap">{typeof v === "string" ? v : usd(v)}</span>
+      </div>
+    );
+  const head = (t: string) => <div className="mt-2 border-b border-dashed border-black pb-0.5 text-[12px] font-black uppercase">{t}</div>;
+  const methodName = (m: PeriodReport["byMethod"][number]) => (m.methodId ? pick({ nameAr: m.nameAr ?? "", nameEn: m.nameEn ?? "" }) : tr("بدون دفع", "No payment"));
+  return (
+    <div id="print-root" className="mx-auto bg-white pb-2 pt-1 leading-snug" style={{ ...RECEIPT_STYLE, width: `${box.content}mm`, transform: box.x ? `translateX(${box.x}mm)` : undefined }}>
+      <ReceiptFit width={width} content={box.content}>
+        <div className="text-center">
+          <Logo s={s} className="mx-auto mb-0.5 h-12 w-auto" style={LOGO_INK} />
+          <div className="text-[19px] font-black leading-tight">{pick(s.business)}</div>
+        </div>
+        <div className="mt-1.5 flex items-baseline justify-between gap-2 border-y-2 border-black py-0.5">
+          <span className="text-[15px] font-black">{from === to ? tr("تقرير اليوم", "Day report") : tr("تقرير الفترة", "Period report")}</span>
+          <span className="num text-[12px] font-bold">{from === to ? dateL(lang, from) : `${dateL(lang, from)} → ${dateL(lang, to)}`}</span>
+        </div>
+        <div className="mt-1">
+          {row(tr("الفواتير", "Invoices"), String(d.orders))}
+          {row(tr("القطع", "Pieces"), String(d.items))}
+        </div>
+
+        {head(tr("حسب الصنف", "By product"))}
+        {d.byProduct.map((p) => (
+          <div key={p.productId} className="flex items-baseline gap-1.5 py-[1px] text-[14px]">
+            <span className="num ltr shrink-0 font-bold">{p.qty}×</span>
+            <span className="min-w-0 flex-1 font-bold leading-tight">{pick(p)}</span>
+            <span className="num ltr whitespace-nowrap">{usd(p.revenueUsd)}</span>
+          </div>
+        ))}
+
+        <div className="mt-1 border-t border-dashed border-black pt-1">
+          {row(tr("المبيعات", "Sales"), d.salesUsd)}
+          {(d.returnsUsd ?? 0) > 0 && row(tr("المرتجعات", "Returns"), d.returnsUsd)}
+          {d.discountUsd > 0 && row(tr("الخصومات", "Discounts"), d.discountUsd)}
+          {d.taxUsd > 0 && row(tr("الضرائب", "Taxes"), d.taxUsd)}
+          {d.deliveryUsd > 0 && row(tr("التوصيل", "Delivery"), d.deliveryUsd)}
+        </div>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-y-2 border-black py-1">
+          <span className="text-[16px] font-black">{tr("صافي المبيعات", "NET SALES")}</span>
+          <span className="num ltr whitespace-nowrap text-[21px] font-black">{usd(d.netSalesUsd ?? d.salesUsd)}</span>
+        </div>
+
+        {head(tr("المال", "Money"))}
+        {d.byMethod.map((m) => (
+          <div key={m.methodId ?? "none"}>{row(`${methodName(m)} (${m.n})`, m.usd)}</div>
+        ))}
+        {row(tr("المقبوض فعلياً", "Collected"), d.collectedUsd, true)}
+        {(d.expensesUsd ?? 0) > 0 && row(tr("المصاريف", "Expenses"), d.expensesUsd)}
+        {(d.purchasesUsd ?? 0) > 0 && row(tr("المشتريات", "Purchases"), d.purchasesUsd)}
+        {(d.dueExpensesUsd ?? 0) > 0 && row(tr("مصاريف مستحقة", "Expenses due"), d.dueExpensesUsd)}
+        {!d.hiddenCosts && (d.withdrawalsUsd ?? 0) > 0 && row(tr("السحوبات", "Withdrawals"), d.withdrawalsUsd)}
+
+        {!d.hiddenCosts && (
+          <>
+            {head(tr("الربح", "Profit"))}
+            {row(tr("تكلفة البضاعة", "Goods cost"), d.costUsd)}
+            {row(tr("الربح الإجمالي", "Gross profit"), d.grossProfitUsd, true)}
+            {row(tr("المصاريف والرواتب والاستهلاك", "Expenses, salaries, depreciation"), (d.expensesUsd ?? 0) + (d.salariesUsd ?? 0) + (d.depreciationUsd ?? 0) + (d.wasteUsd ?? 0))}
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-y-2 border-black py-1">
+              <span className="text-[15px] font-black">{tr("صافي الربح", "NET PROFIT")}</span>
+              <span className="num ltr whitespace-nowrap text-[19px] font-black">{usd(d.netUsd)}</span>
+            </div>
+          </>
+        )}
+
+        {d.byClient.length > 0 && (
+          <>
+            {head(tr("حسب الزبون", "By client"))}
+            {d.byClient.slice(0, 15).map((c) => (
+              <div key={c.clientId ?? "walk"}>{row(`${c.name ?? tr("زبائن عابرون", "Walk-in")} (${c.orders})`, c.salesUsd)}</div>
+            ))}
+          </>
+        )}
+        <div className="mt-2 text-center text-[11px]">
+          {tr("المبالغ بالدولار", "Amounts in USD")}
+          {d.avgRate ? ` · ${tr("السعر", "rate")} ${Math.round(d.avgRate).toLocaleString("en-US")}` : ""}
+        </div>
+      </ReceiptFit>
+    </div>
+  );
+}
+

@@ -355,7 +355,7 @@ function LocationField({
   return (
     <div className="grid gap-2 rounded-xl border border-line p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="label !mb-0">{tr("الموقع", "Location")}</span>
+        <span className="label !mb-0">{tr("الموقع (اختياري)", "Location (optional)")}</span>
         {at ? <span className="chip !bg-good/10 !text-good">✓ {tr("محدد على الخريطة", "Pinned on the map")}</span> : <span className="text-xs text-faint">{tr("ما في دبوس بعد", "No pin yet")}</span>}
       </div>
       <TextInput
