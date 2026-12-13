@@ -70,9 +70,9 @@ export async function syncNow(): Promise<{ pushed: number; skipped?: string }> {
         const rows = sqlite.prepare(`select * from "${table}" where synced_at is null limit ${BATCH}`).all() as Record<string, unknown>[];
         if (!rows.length) break;
         const hidden = PRIVATE_COLUMNS[table] ?? [];
-        // secrets (sync key, rate-API key) never leave the laptop
+        // secrets (sync key, rate-API key, push private key) never leave the laptop
         const clean = rows
-          .filter((r) => !(table === "settings" && /^(sync|fx\.config)/.test(String(r.key))))
+          .filter((r) => !(table === "settings" && /^(sync|fx\.config|push)/.test(String(r.key))))
           .map((r) => toCloud(table, Object.fromEntries(Object.entries(r).filter(([k]) => !hidden.includes(k)))));
         const stamp = nowIso();
         if (clean.length) await upsert(cfg.supabaseUrl, cfg.serviceKey, table, clean.map((r) => ({ ...r, synced_at: stamp })));

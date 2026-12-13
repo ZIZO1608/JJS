@@ -132,6 +132,8 @@ export interface SettingsShape {
   "sync.status": SyncStatus;
   /** Users whose password someone else chose (server variables, the admin): they are asked to pick their own. */
   "auth.tempPasswords": string[];
+  /** Web Push keys, made once on first use. The private half never leaves this server (not synced). */
+  "push.vapid": { publicKey: string; privateKey: string } | null;
 }
 
 /** The Syrian exchange-rates API. Its key is never in the code: Settings → Currency, or the JJS_FX_API_KEY environment variable. */
@@ -170,6 +172,7 @@ export const SETTING_DEFAULTS: SettingsShape = {
   sync: { enabled: false, supabaseUrl: "", serviceKey: "" },
   "sync.status": { lastRunAt: null, lastOkAt: null, lastError: null, pushed: 0 },
   "auth.tempPasswords": [],
+  "push.vapid": null,
 };
 
 export function getSetting<K extends keyof SettingsShape>(key: K): SettingsShape[K] {

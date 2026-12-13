@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { notifications, permissions, users } from "../db/schema.js";
 import type { Q } from "../lib/biz.js";
 import { newId, nowIso } from "../lib/util.js";
+import { queuePush } from "./push.js";
 
 export interface NotificationInput {
   kind: string;
@@ -15,10 +16,12 @@ export interface NotificationInput {
 
 export type Recipient = { userId: string } | { clientId: string };
 
-const insert = (tx: Q, to: Recipient, n: NotificationInput) =>
+/** Writes the inbox row and queues a Web Push to the recipient's devices (sent after the transaction). */
+function insert(tx: Q, to: Recipient, n: NotificationInput) {
+  const id = newId();
   tx.insert(notifications)
     .values({
-      id: newId(),
+      id,
       userId: "userId" in to ? to.userId : null,
       clientId: "clientId" in to ? to.clientId : null,
       kind: n.kind,
@@ -30,6 +33,8 @@ const insert = (tx: Q, to: Recipient, n: NotificationInput) =>
       refId: n.refId ?? null,
     })
     .run();
+  queuePush(id);
+}
 
 /** Every active staff user whose role may edit orders (admin and manager by default, not member). */
 export function notifyStaff(tx: Q, n: NotificationInput) {

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from "react-router-dom";
 import { SupportLink } from "../components/SupportLink";
 import { Spinner } from "../components/ui";
 import { get, post } from "../lib/api";
 import { chime } from "../lib/chime";
+import { onPushMessage, resyncPush } from "../lib/push";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import { PortalAuthProvider, usePortalAuth } from "./auth";
@@ -14,6 +15,8 @@ import { NewOrderPage } from "./pages/NewOrder";
 import { RequestDetailPage, RequestsPage } from "./pages/Requests";
 import { SubscriptionPage } from "./pages/Subscription";
 import { REFRESH_EVENT, Sheet, type PortalNotification } from "./shared";
+
+const InstallGuide = lazy(() => import("../components/InstallGuide").then((m) => ({ default: m.InstallGuide })));
 
 export function PortalApp() {
   return (
@@ -39,6 +42,14 @@ function PortalRoutes() {
           <Route path="subscription" element={<SubscriptionPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="account" element={<AccountPage />} />
+          <Route
+            path="install"
+            element={
+              <Suspense fallback={<Spinner />}>
+                <InstallGuide as="client" />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/portal" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/portal" replace />} />
@@ -119,6 +130,9 @@ function useNotificationWatch() {
       }
     };
     void tick();
+    void resyncPush("client");
+    // a push while the app is open: check now, so the bell rings without waiting for the next tick
+    const stopPush = onPushMessage(() => void tick());
     // only while the app is on screen
     const id = setInterval(() => document.visibilityState === "visible" && void tick(), 20_000);
     const onFocus = () => void tick();
@@ -127,6 +141,7 @@ function useNotificationWatch() {
     window.addEventListener("portal:notifications-read", onFocus);
     return () => {
       alive = false;
+      stopPush();
       clearInterval(id);
       document.removeEventListener("visibilitychange", onShow);
       window.removeEventListener("portal:notifications-read", onFocus);

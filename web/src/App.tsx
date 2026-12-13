@@ -67,6 +67,7 @@ const loadPrintroute = () => import("./pages/distribution/PrintRoute");
 const PrintRouteSheet = lazy(() => loadPrintroute().then((m) => ({ default: m.PrintRouteSheet })));
 const loadProduction = () => import("./pages/production/Production");
 const ProductionPage = lazy(() => loadProduction().then((m) => ({ default: m.ProductionPage })));
+const InstallGuide = lazy(() => import("./components/InstallGuide").then((m) => ({ default: m.InstallGuide })));
 const loadRequests = () => import("./pages/requests/Requests");
 const RequestsPage = lazy(() => loadRequests().then((m) => ({ default: m.RequestsPage })));
 
@@ -138,6 +139,7 @@ export function App() {
             <Route path="roles" element={g("roles", <RolesPage />)} />
             <Route path="audit" element={g("audit", <AuditPage />)} />
             <Route path="settings/*" element={g("settings", <SettingsPage />)} />
+            <Route path="install-guide" element={<InstallGuide as="staff" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
           </Routes>
