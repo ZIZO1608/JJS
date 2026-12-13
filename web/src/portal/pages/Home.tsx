@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { InstallHelp, useInstall } from "../../components/InstallButton";
 import { discountLabel } from "../../components/DiscountInput";
+import { PayQrCard, type PayQr } from "../../components/PayQr";
 import { Spinner } from "../../components/ui";
 import type { Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
@@ -33,6 +34,8 @@ interface HomeData {
   month: { orders: number; items: number };
   requests: PortalRequest[];
   showPrices: boolean;
+  /** The shop's pay-to QR pictures (Sham Cash…). */
+  payQrs?: PayQr[];
   /** Prices the shop sent that still need the client's answer. */
   quotesWaiting: { id: string; number: number; total: number; currency: Currency; itemsCount: number }[];
 }
@@ -140,6 +143,7 @@ export function HomePage() {
       </Link>
 
       <InstallCard />
+      <PayQrCard qrs={data.payQrs} note={owes ? tr("عليك رصيد: فيك تدفعو من هون وبعدين خبّرنا.", "You have a balance to pay: pay it here, then let us know.") : undefined} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* subscription */}

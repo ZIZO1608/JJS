@@ -10,7 +10,7 @@ import { receiptLinkKey } from "../lib/receiptLink.js";
 import { getSetting } from "../lib/settings.js";
 import { h, HttpError, notFound, nowIso, parse } from "../lib/util.js";
 import { loyaltyStatus } from "../services/clients.js";
-import { clientBalanceUsd } from "../services/money.js";
+import { clientBalanceUsd, payToQrs } from "../services/money.js";
 import { assertOrderQtys, assignDelivery, cancelOrder, createOrder, deliverOrder, owedLookup, priceOrder } from "../services/orders.js";
 import { notifyDeliveryAssigned, notifyOrderStatus } from "../services/portal.js";
 import { readInvoiceTemplate } from "../../shared/invoiceTemplate.js";
@@ -154,6 +154,19 @@ function mayCancel(user: AuthUser | undefined, o: typeof orders.$inferSelect) {
   if (can(user, "orders", "edit")) return true;
   return o.userId === user?.id && o.status === "confirmed" && o.paidAmount <= 0 && Date.now() - Date.parse(o.createdAt) < OWN_CANCEL_MINUTES * 60_000;
 }
+
+/** QR room: find an order by its number and get the signed link of its digital invoice. */
+ordersRouter.get(
+  "/find",
+  requirePerm("orders", "view"),
+  h((req, res) => {
+    const n = Number(req.query.number);
+    if (!Number.isInteger(n) || n < 1) throw new HttpError(400, "invalid_number", "Type an order number.");
+    const r = listSelect().where(and(eq(orders.number, n), isNull(orders.deletedAt))).get();
+    if (!r) throw notFound("order");
+    res.json({ order: { id: r.o.id, number: r.o.number, total: r.o.total, currency: r.o.currency, status: r.o.status, createdAt: r.o.createdAt, clientName: listOut(r).clientName ?? null }, link: receiptLinkKey(r.o.id) });
+  }),
+);
 
 ordersRouter.get(
   "/:id",
@@ -326,10 +339,28 @@ export function publicReceiptOf(orderId: string) {
       fxRate: o.fxRate,
       fulfilment: o.fulfilment,
       method: o.method,
+      itemsCount: o.itemsCount,
+      freeItems: o.freeItems,
+      deliveredAt: o.deliveredAt,
+      cancelledAt: o.cancelledAt,
+      /** First name only: enough for "delivered by Ahmad". */
+      deliveredBy: o.fulfilment === "delivery" && o.assignedName ? String(o.assignedName).split(/\s+/)[0] : null,
     },
-    lines: rc.lines.map((l) => ({ id: l.id, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, lineTotal: l.lineTotal, options: (l.options as { nameAr: string; nameEn: string }[]).map((x) => ({ nameAr: x.nameAr, nameEn: x.nameEn })) })),
+    lines: rc.lines.map((l) => ({
+      id: l.id,
+      nameAr: l.nameAr,
+      nameEn: l.nameEn,
+      qty: l.qty,
+      freeQty: l.freeQty,
+      unitPrice: l.unitPrice,
+      listPrice: l.listPrice,
+      lineTotal: l.lineTotal,
+      options: (l.options as { nameAr: string; nameEn: string; priceDelta?: number }[]).map((x) => ({ nameAr: x.nameAr, nameEn: x.nameEn, priceDelta: x.priceDelta ?? 0 })),
+    })),
     client: rc.client ? { name: rc.client.name, language: rc.client.language } : null,
     payment: rc.payment,
+    mapUrl: getSetting("publicMenu").mapUrl,
+    payQrs: o.status === "cancelled" ? [] : payToQrs(db),
     loyalty: rc.loyalty ? { enabled: rc.loyalty.enabled, buyQty: rc.loyalty.buyQty, progress: rc.loyalty.progress, available: rc.loyalty.available } : null,
   };
 }

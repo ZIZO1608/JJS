@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, isNull, lt, lte, max, ne, sql } from "d
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { categories, clientAccounts, clientMoves, clientSessions, clientPrices, clientTiers, clients, consignments, employees, lookups, orderLines, orders, payments, priceListItems, priceLists, products, recurringOrders, returns, salesCalls, subscriptionPlans, subscriptions, users } from "../db/schema.js";
+import { categories, clientAccounts, clientMoves, clientSessions, clientPrices, clientTiers, clients, consignments, discountRules, employees, lookups, orderLines, orders, payments, priceListItems, priceLists, products, recurringOrders, returns, salesCalls, subscriptionPlans, subscriptions, users } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { readInvoiceTemplate } from "../../shared/invoiceTemplate.js";
 import { MAP_HOSTS, parseLatLng } from "../../shared/maps.js";
@@ -20,6 +20,25 @@ import { accountOf } from "../services/portal.js";
 
 export const clientsRouter = Router();
 const names = { nameAr: z.string().trim().min(1).max(60), nameEn: z.string().trim().min(1).max(60) };
+
+/* ---------- automatic volume discounts ("20 pieces or more → 1,000 off each") ---------- */
+clientsRouter.use(
+  "/discount-rules",
+  crudRouter({
+    table: discountRules,
+    module: "clients",
+    entity: "discount_rule",
+    schema: z.object({
+      ...names,
+      minQty: z.number().int().min(2).max(100000),
+      amountPerPiece: z.number().positive().max(100000000),
+      currency: z.enum(["USD", "SYP"]),
+      appliesTo: z.enum(["all", "portal", "staff"]).default("all"),
+      active: z.boolean().default(true),
+    }),
+    orderBy: [asc(discountRules.minQty)],
+  }),
+);
 
 /* ---------- price lists (distributor, big shop, small shop…) ---------- */
 clientsRouter.use(

@@ -3,6 +3,7 @@ import { Empty, Field, Modal, Select, Spinner, TextInput } from "../../component
 import { post, put } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { money, MOVE_LABEL, num, type Currency } from "../../lib/format";
+import { imageToPng } from "../../lib/image";
 import { useI18n } from "../../lib/i18n";
 import { useData } from "../../lib/useData";
 import type { CashBox, Employee, PaymentMethod } from "../../lib/types";
@@ -69,9 +70,10 @@ function BoxDialog({ box, onClose, onSaved }: { box: CashBox | null; onClose: ()
 function MethodDialog({ m, boxes, onClose, onSaved }: { m: PaymentMethod | null; boxes: CashBox[]; onClose: () => void; onSaved: () => void }) {
   const { tr, pick } = useI18n();
   const { errors, busy, run } = useSaver();
-  const [f, setF] = useState({ nameAr: m?.nameAr ?? "", nameEn: m?.nameEn ?? "", kind: m?.kind ?? ("box" as PaymentMethod["kind"]), boxId: m?.boxId ?? "", sort: String(m?.sort ?? 0), active: m?.active ?? true });
+  const [f, setF] = useState({ nameAr: m?.nameAr ?? "", nameEn: m?.nameEn ?? "", kind: m?.kind ?? ("box" as PaymentMethod["kind"]), boxId: m?.boxId ?? "", sort: String(m?.sort ?? 0), active: m?.active ?? true, qrImage: m?.qrImage ?? "" });
+  const [picking, setPicking] = useState(false);
   const save = async () => {
-    const body = { nameAr: f.nameAr, nameEn: f.nameEn, kind: f.kind, boxId: f.kind === "box" ? f.boxId || null : null, sort: Math.round(num(f.sort) || 0), active: f.active };
+    const body = { nameAr: f.nameAr, nameEn: f.nameEn, kind: f.kind, boxId: f.kind === "box" ? f.boxId || null : null, sort: Math.round(num(f.sort) || 0), active: f.active, qrImage: f.kind === "box" ? f.qrImage : "" };
     if (await run(() => (m ? put(`/money/methods/${m.id}`, body) : post("/money/methods", body)))) onSaved();
   };
   return (
@@ -100,6 +102,44 @@ function MethodDialog({ m, boxes, onClose, onSaved }: { m: PaymentMethod | null;
           </Field>
         )}
       </div>
+      {f.kind === "box" && (
+        <Field
+          label={tr("صورة كود الدفع (QR)", "Pay-to QR picture")}
+          htmlFor="pm-qr"
+          hint={tr("مثلاً كود شام كاش تبع المحل: بيطلع للزبون بالبورتال وبصفحة الفاتورة ليدفع عليه.", "e.g. the shop's Sham Cash code: clients see it on the portal and the invoice page to pay to it.")}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            {f.qrImage && <img src={f.qrImage} alt="" className="h-28 w-28 rounded-xl border border-line object-contain" />}
+            <label className="btn cursor-pointer">
+              {picking ? "…" : f.qrImage ? tr("غيّر الصورة", "Change picture") : tr("ارفع صورة الكود", "Upload the code picture")}
+              <input
+                id="pm-qr"
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setPicking(true);
+                  try {
+                    setF((x) => ({ ...x, qrImage: "" }));
+                    const png = await imageToPng(file);
+                    setF((x) => ({ ...x, qrImage: png }));
+                  } finally {
+                    setPicking(false);
+                  }
+                }}
+              />
+            </label>
+            {f.qrImage && (
+              <button type="button" className="btn btn-ghost btn-danger" onClick={() => setF({ ...f, qrImage: "" })}>
+                {tr("شيل الصورة", "Remove")}
+              </button>
+            )}
+          </div>
+        </Field>
+      )}
       <Check checked={f.active} onChange={(v) => setF({ ...f, active: v })}>
         {tr("ظاهرة بشاشة الدفع", "Shown when paying")}
       </Check>

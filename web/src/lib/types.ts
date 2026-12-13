@@ -80,6 +80,8 @@ export interface PaymentMethod extends Named {
   systemKey: string | null;
   sort: number;
   active: boolean;
+  /** Picture of the pay-to QR (e.g. Sham Cash), data URL; "" = none. */
+  qrImage?: string;
 }
 export interface CashBox extends Named {
   kind: "cash" | "wallet" | "rep" | "bank";

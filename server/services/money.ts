@@ -157,3 +157,15 @@ export function openClientCharges(tx: Q, clientId: string) {
   }
   return open;
 }
+
+/** Pay-to QR pictures the shop uploaded (e.g. Sham Cash), for the client portal and the digital invoice. */
+export function payToQrs(tx: Q) {
+  return tx
+    .select({ id: paymentMethods.id, nameAr: paymentMethods.nameAr, nameEn: paymentMethods.nameEn, qrImage: paymentMethods.qrImage, sort: paymentMethods.sort })
+    .from(paymentMethods)
+    .where(and(isNull(paymentMethods.deletedAt), eq(paymentMethods.active, true), eq(paymentMethods.kind, "box")))
+    .all()
+    .filter((m) => m.qrImage)
+    .sort((a, b) => a.sort - b.sort)
+    .map(({ sort: _s, ...m }) => m);
+}

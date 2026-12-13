@@ -60,7 +60,7 @@ moneyRouter.use(
     module: "settings",
     entity: "payment_method",
     schema: z
-      .object({ ...names, kind: z.enum(["box", "credit", "salary"]), boxId: z.string().nullable().optional(), sort: z.number().int().min(0).default(0), active: z.boolean().default(true) })
+      .object({ ...names, kind: z.enum(["box", "credit", "salary"]), boxId: z.string().nullable().optional(), sort: z.number().int().min(0).default(0), active: z.boolean().default(true), qrImage: z.string().max(3_000_000).regex(/^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)?$/).default("") })
       .refine((m) => m.kind !== "box" || !!m.boxId, { message: "Choose the box this method pays into", path: ["boxId"] }),
     beforeDelete: (_tx, row) => {
       if (row.systemKey) throw new HttpError(409, "system_method", "Built-in payment methods can be hidden but not deleted.");

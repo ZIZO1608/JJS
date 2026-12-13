@@ -13,10 +13,13 @@ export type RequestLine = { productId: string; qty: number; optionIds: string[] 
 
 /** The client's view of a price: never cost, never other clients' data. */
 export function portalQuote(tx: Q, clientId: string, p: { fulfilment: "pickup" | "delivery"; lines: RequestLine[] }) {
-  const q = priceOrder(tx, toOrderInput(clientId, p));
+  const q = priceOrder(tx, toOrderInput(clientId, p), localDate(), { source: "portal" });
   return {
     currency: q.currency,
-    lines: q.lines.map((l) => ({ productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, options: l.options, unitPrice: l.unitPrice, lineTotal: l.lineTotal })),
+    lines: q.lines.map((l) => ({ productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, options: l.options, unitPrice: l.unitPrice, listPrice: l.listPrice, lineTotal: l.lineTotal })),
+    /** What the shop took off for this client: their own price per piece, their tier, and volume rules. */
+    discountReason: q.discountReason,
+    volume: q.volume,
     subtotal: q.subtotal,
     discount: q.discount,
     discountPct: q.discountPct,

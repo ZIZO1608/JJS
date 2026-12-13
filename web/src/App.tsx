@@ -67,6 +67,10 @@ const loadPrintroute = () => import("./pages/distribution/PrintRoute");
 const PrintRouteSheet = lazy(() => loadPrintroute().then((m) => ({ default: m.PrintRouteSheet })));
 const loadProduction = () => import("./pages/production/Production");
 const ProductionPage = lazy(() => loadProduction().then((m) => ({ default: m.ProductionPage })));
+const loadDiscounts = () => import("./pages/discounts/Discounts");
+const DiscountsPage = lazy(() => loadDiscounts().then((m) => ({ default: m.DiscountsPage })));
+const loadQrRoom = () => import("./pages/qr/QrRoom");
+const QrRoomPage = lazy(() => loadQrRoom().then((m) => ({ default: m.QrRoomPage })));
 const loadRequests = () => import("./pages/requests/Requests");
 const RequestsPage = lazy(() => loadRequests().then((m) => ({ default: m.RequestsPage })));
 
@@ -124,6 +128,8 @@ export function App() {
             <Route path="production/*" element={g("warehouse", <ProductionPage />)} />
             <Route path="clients" element={g("clients", <ClientsPage />)} />
             <Route path="clients/:id" element={g("clients", <ClientDetailPage />)} />
+            <Route path="discounts" element={g("clients", <DiscountsPage />)} />
+            <Route path="qr" element={g("orders", <QrRoomPage />, "edit")} />
             <Route path="products/*" element={g("menu", <MenuPage />)} />
             {/* the staff products page used to live at /menu (now the public menu page) */}
             <Route path="menu/*" element={<OldMenuLink />} />

@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { money, MOVE_LABEL, usd, type Currency } from "../lib/format";
+import { post } from "../lib/api";
+import { money, MOVE_LABEL, num, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
+import { useToast } from "../lib/toast";
+import type { CashBox, PaymentMethod } from "../lib/types";
 import { useData } from "../lib/useData";
-import { Modal, Spinner } from "./ui";
+import { Field, Modal, Spinner, TextInput } from "./ui";
 
 interface MyMoney {
   rate: number | null;
@@ -29,6 +32,105 @@ interface Detail {
   nameAr?: string | null;
   nameEn?: string | null;
   by?: string | null;
+  refId?: string | null;
+}
+
+/** One action from inside the cloud: the client paid, we paid a supplier, or a due expense got paid. */
+type Action = { kind: "client" | "supplier" | "expense"; refId: string; who: string; amountUsd: number };
+
+function ActionDialog({ action, rate, onClose, onDone }: { action: Action; rate: number | null; onClose: () => void; onDone: () => void }) {
+  const { tr, pick, lang, err } = useI18n();
+  const toast = useToast();
+  const methods = useData<{ rows: PaymentMethod[] }>(action.kind === "client" ? "/money/methods" : null);
+  const boxes = useData<{ rows: (CashBox & { balance: number | null })[] }>(action.kind === "client" ? null : "/money/boxes");
+  const [currency, setCurrency] = useState<Currency>("USD");
+  const [amount, setAmount] = useState(action.kind === "expense" ? "" : String(Math.round(action.amountUsd * 100) / 100));
+  const [pickId, setPickId] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const choices =
+    action.kind === "client"
+      ? (methods.data?.rows ?? []).filter((m) => m.kind === "box" && m.active).map((m) => ({ id: m.id, label: pick(m), icon: m.systemKey === "cash" ? "💵" : m.systemKey === "sham" ? "📱" : "💳" }))
+      : (boxes.data?.rows ?? []).filter((b) => b.active && b.kind !== "rep").map((b) => ({ id: b.id, label: `${pick(b)}${b.balance !== null ? ` · ${money(b.balance, b.currency, lang)}` : ""}`, icon: b.kind === "wallet" ? "📱" : "💵" }));
+  const chosen = pickId || choices[0]?.id || "";
+  const n = num(amount);
+  const ready = !!chosen && (action.kind === "expense" || n > 0);
+  const switchCurrency = (c: Currency) => {
+    if (c === currency) return;
+    // keep the same value when switching: $10 ↔ 150,000 SYP at today's rate
+    if (rate && n > 0) setAmount(String(c === "SYP" ? Math.round(n * rate) : Math.round((n / rate) * 100) / 100));
+    setCurrency(c);
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (action.kind === "client") await post(`/clients/${action.refId}/payments`, { amount: n, currency, methodId: chosen, note });
+      else if (action.kind === "supplier") await post(`/purchases/suppliers/${action.refId}/pay`, { amount: n, currency, boxId: chosen, note });
+      else await post(`/expenses/${action.refId}/pay`, { boxId: chosen });
+      toast(tr("انسجّل ✓", "Recorded ✓"));
+      onDone();
+    } catch (e) {
+      toast(err(e), "error");
+      setBusy(false);
+    }
+  };
+  const title = action.kind === "client" ? tr(`${action.who} دفع`, `${action.who} paid`) : action.kind === "supplier" ? tr(`ادفع لـ ${action.who}`, `Pay ${action.who}`) : tr(`ادفع المصروف: ${action.who}`, `Pay the expense: ${action.who}`);
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {tr("رجوع", "Back")}
+          </button>
+          <button className="btn btn-primary" disabled={!ready || busy} onClick={() => void save()}>
+            {busy ? "…" : tr("سجّل", "Record")}
+          </button>
+        </>
+      }
+    >
+      <div className="grid gap-3">
+        <div>
+          <div className="label">{action.kind === "client" ? tr("كيف دفع؟", "How did they pay?") : tr("من أي صندوق؟", "From which box?")}</div>
+          <div className="grid grid-cols-2 gap-2">
+            {choices.map((c) => (
+              <button key={c.id} type="button" onClick={() => setPickId(c.id)} aria-pressed={chosen === c.id} className={`rounded-xl border-2 p-2.5 text-start text-sm font-bold ${chosen === c.id ? "border-brand bg-brand/5" : "border-line hover:border-muted"}`}>
+                <span className="me-1" aria-hidden>
+                  {c.icon}
+                </span>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {action.kind !== "expense" && (
+          <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+            <Field label={tr("المبلغ", "Amount")} htmlFor="mc-amt" hint={tr(`المطلوب ${usd(action.amountUsd)}${rate ? ` (${money(action.amountUsd * rate, "SYP", lang)})` : ""}`, `Owed ${usd(action.amountUsd)}${rate ? ` (${money(action.amountUsd * rate, "SYP", lang)})` : ""}`)}>
+              <TextInput id="mc-amt" inputMode="decimal" dir="ltr" className="num" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
+            </Field>
+            <div className="mb-[2px] inline-flex rounded-lg bg-sunken p-0.5">
+              {(["USD", "SYP"] as const).map((c) => (
+                <button key={c} type="button" disabled={c === "SYP" && !rate} onClick={() => switchCurrency(c)} className={`rounded-md px-3 py-2 text-sm font-bold disabled:opacity-40 ${currency === c ? "bg-surface text-brand shadow-sm" : "text-muted"}`}>
+                  {c === "USD" ? "$" : lang === "ar" ? "ل.س" : "SYP"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {action.kind === "expense" && (
+          <p className="rounded-xl bg-sunken p-3 text-sm">
+            {tr("المبلغ", "Amount")}: <b className="num ltr">{usd(action.amountUsd)}</b>
+          </p>
+        )}
+        {action.kind !== "expense" && (
+          <Field label={tr("ملاحظة (اختياري)", "Note (optional)")} htmlFor="mc-note">
+            <TextInput id="mc-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+          </Field>
+        )}
+      </div>
+    </Modal>
+  );
 }
 
 const KIND_LABEL: Record<string, { ar: string; en: string }> = {
@@ -106,7 +208,7 @@ function Side({ tone, icon, title, hint, total, rate, children }: { tone: "good"
   );
 }
 
-function Details({ section }: { section: Section }) {
+function Details({ section, onAction }: { section: Section; onAction: (a: Action) => void }) {
   const { tr, pick, lang, err, fmtDate } = useI18n();
   const { data, error } = useData<{ rows: Detail[]; total: number }>(`/reports/my-money/details/${section}`);
   if (error) return <p className="py-2 text-sm text-bad">{err(error)}</p>;
@@ -132,6 +234,15 @@ function Details({ section }: { section: Section }) {
               </div>
               <div className="break-words text-xs text-muted">{[kind, d.number ? `#${d.number}` : "", place !== title ? place : "", d.note].filter(Boolean).join(" · ")}</div>
               <div className="text-xs text-faint num">{[d.at ? fmtDate(d.at, true) : "", d.by && d.by !== title ? tr(`سجّلها ${d.by}`, `by ${d.by}`) : ""].filter(Boolean).join(" · ")}</div>
+              {d.refId && (section === "clients" || section === "suppliers" || section === "expenses") && (
+                <button
+                  type="button"
+                  className="btn mt-1 px-2.5 py-1 text-xs"
+                  onClick={() => onAction({ kind: section === "clients" ? "client" : section === "suppliers" ? "supplier" : "expense", refId: d.refId!, who: title, amountUsd: d.amount })}
+                >
+                  {section === "clients" ? `💵 ${tr("سجّل دفعة", "Record a payment")}` : section === "suppliers" ? `💸 ${tr("ادفع للمورّد", "Pay supplier")}` : `✓ ${tr("ادفعو", "Pay it")}`}
+                </button>
+              )}
             </li>
           );
         })}
@@ -143,8 +254,10 @@ function Details({ section }: { section: Section }) {
 
 function MoneyCloudDialog({ onClose }: { onClose: () => void }) {
   const { tr, pick, lang, err } = useI18n();
-  const { data, error } = useData<MyMoney>("/reports/my-money");
+  const { data, error, reload } = useData<MyMoney>("/reports/my-money");
   const [opened, setOpened] = useState<Section | null>(null);
+  const [action, setAction] = useState<Action | null>(null);
+  const [version, setVersion] = useState(0);
   const line = (section: Section) => ({ open: opened === section, onToggle: () => setOpened(opened === section ? null : section) });
   return (
     <Modal
@@ -172,13 +285,13 @@ function MoneyCloudDialog({ onClose }: { onClose: () => void }) {
           <div className="mb-4 grid gap-3">
             <Side tone="good" icon="⬇️" title={tr("رح آخد من الزبائن", "To get from clients")} hint={tr("ديون الزبائن والبضاعة اللي عندهم", "What clients owe and goods they hold")} total={data.clientsOweUsd + data.goodsAtShopsUsd} rate={data.rate}>
               <Line sign="+" label={tr("ديون على الزبائن", "Clients owe you")} value={data.clientsOweUsd} {...line("clients")} />
-              {opened === "clients" && <Details section="clients" />}
+              {opened === "clients" && <Details key={`c${version}`} section="clients" onAction={setAction} />}
               <Line sign="+" label={tr("بضاعة بالمحلات (أمانة)", "Goods at shops (consignment)")} value={data.goodsAtShopsUsd} {...line("goods")} />
-              {opened === "goods" && <Details section="goods" />}
+              {opened === "goods" && <Details key={`g${version}`} section="goods" onAction={setAction} />}
             </Side>
             <Side tone="bad" icon="⬆️" title={tr("رح أعطي للموردين", "To give to suppliers")} hint={tr("اللي لازم ندفعو للموردين", "What we still have to pay suppliers")} total={data.weOweUsd} rate={data.rate}>
               <Line sign="−" label={tr("علينا للموردين", "We owe suppliers")} value={data.weOweUsd} tone={data.weOweUsd > 0 ? "bad" : undefined} {...line("suppliers")} />
-              {opened === "suppliers" && <Details section="suppliers" />}
+              {opened === "suppliers" && <Details key={`s${version}`} section="suppliers" onAction={setAction} />}
             </Side>
           </div>
 
@@ -189,10 +302,23 @@ function MoneyCloudDialog({ onClose }: { onClose: () => void }) {
               <span className="num ltr">{money(b.balance, b.currency, lang)}</span>
             </div>
           ))}
-          {opened === "boxes" && <Details section="boxes" />}
+          {opened === "boxes" && <Details key={`b${version}`} section="boxes" onAction={setAction} />}
           <Line sign="−" label={tr("مصاريف لسا ما اندفعت", "Expenses not paid yet")} value={data.dueExpensesUsd} tone={data.dueExpensesUsd > 0 ? "bad" : undefined} {...line("expenses")} />
-          {opened === "expenses" && <Details section="expenses" />}
+          {opened === "expenses" && <Details key={`e${version}`} section="expenses" onAction={setAction} />}
+          <p className="mt-3 text-xs text-muted">{tr("افتح أي سطر وسجّل منو: دفعة زبون (كاش أو شام كاش)، دفعة لمورّد، أو مصروف مستحق.", "Open a line to act on it: a client payment (cash or Sham Cash), paying a supplier, or a due expense.")}</p>
         </div>
+      )}
+      {action && (
+        <ActionDialog
+          action={action}
+          rate={data?.rate ?? null}
+          onClose={() => setAction(null)}
+          onDone={() => {
+            setAction(null);
+            setVersion((v) => v + 1);
+            void reload();
+          }}
+        />
       )}
     </Modal>
   );

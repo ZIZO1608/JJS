@@ -606,6 +606,8 @@ type MoneyDetail = {
   nameAr?: string | null;
   nameEn?: string | null;
   by?: string | null;
+  /** What an action in the cloud works on: the client, the supplier or the expense. */
+  refId?: string | null;
 };
 
 /** Newest money moves of the boxes shown in the cloud, each with the person it came from or went to. */
@@ -645,12 +647,12 @@ function boxMoneyDetails(tx: Q) {
 }
 
 function clientMoneyDetails(tx: Q) {
-  const debts = unpaidBalances(tx).flatMap((c) => openClientCharges(tx, c.id).map((m) => ({ ...m, who: c.name })));
+  const debts = unpaidBalances(tx).flatMap((c) => openClientCharges(tx, c.id).map((m) => ({ ...m, who: c.name, clientId: c.id })));
   const orderIds = debts.flatMap((m) => (m.orderId ? [m.orderId] : []));
   const numbers = new Map(orderIds.length ? tx.select({ id: orders.id, number: orders.number }).from(orders).where(inArray(orders.id, orderIds)).all().map((o) => [o.id, o.number]) : []);
   return debts.map((m): MoneyDetail => {
     const number = numbers.get(m.orderId ?? "") ?? null;
-    return { id: m.id, who: m.who, kind: m.type, number, note: m.note === `#${number}` ? "" : m.note, at: m.at, amount: round4(m.usd), currency: "USD" };
+    return { id: m.id, who: m.who, kind: m.type, number, note: m.note === `#${number}` ? "" : m.note, at: m.at, amount: round4(m.usd), currency: "USD", refId: m.clientId };
   });
 }
 
@@ -677,8 +679,8 @@ function supplierMoneyDetails(tx: Q) {
     .all()
     .flatMap((s) => {
       const due = supplierDue(tx, s.id);
-      const opening: MoneyDetail[] = due.openingDueUsd > 0 ? [{ id: `opening-${s.id}`, who: s.name, kind: "opening", number: null, note: "", at: null, amount: due.openingDueUsd, currency: "USD" }] : [];
-      return [...opening, ...due.open.map((p): MoneyDetail => ({ id: p.id, who: s.name, kind: "purchase", number: p.number, note: p.supplierRef, at: p.createdAt, amount: p.dueUsd, currency: "USD" }))];
+      const opening: MoneyDetail[] = due.openingDueUsd > 0 ? [{ id: `opening-${s.id}`, who: s.name, kind: "opening", number: null, note: "", at: null, amount: due.openingDueUsd, currency: "USD", refId: s.id }] : [];
+      return [...opening, ...due.open.map((p): MoneyDetail => ({ id: p.id, who: s.name, kind: "purchase", number: p.number, note: p.supplierRef, at: p.createdAt, amount: p.dueUsd, currency: "USD", refId: s.id }))];
     });
 }
 
@@ -690,7 +692,7 @@ function expenseMoneyDetails(tx: Q) {
     .where(and(isNull(expenses.deletedAt), eq(expenses.status, "due")))
     .orderBy(desc(expenses.createdAt))
     .all()
-    .map(({ e, nameAr, nameEn }): MoneyDetail => ({ id: e.id, who: e.beneficiary || null, kind: "expense", number: null, note: e.note, at: e.createdAt, amount: round4(e.amountUsd), currency: "USD", nameAr, nameEn }));
+    .map(({ e, nameAr, nameEn }): MoneyDetail => ({ id: e.id, who: e.beneficiary || null, kind: "expense", number: null, note: e.note, at: e.createdAt, amount: round4(e.amountUsd), currency: "USD", nameAr, nameEn, refId: e.id }));
 }
 
 /** What is behind one line of the cloud: who, when and how much. Apart from the boxes, the rows add up to that line. */

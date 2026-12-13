@@ -31,8 +31,15 @@ interface PublicReceipt {
     fxRate: number | null;
     fulfilment: "pickup" | "delivery";
     method: Named | null;
+    itemsCount?: number;
+    freeItems?: number;
+    deliveredAt?: string | null;
+    cancelledAt?: string | null;
+    deliveredBy?: string | null;
   };
-  lines: (Named & { id: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; options: Named[] })[];
+  lines: (Named & { id: string; qty: number; freeQty: number; unitPrice: number; listPrice?: number; lineTotal: number; options: (Named & { priceDelta?: number })[] })[];
+  mapUrl?: string;
+  payQrs?: (Named & { id: string; qrImage: string })[];
   client: { name: string; language: Lang } | null;
   payment: { paid: number; remaining: number };
   loyalty: { enabled: boolean; buyQty: number; progress: number; available: number } | null;
@@ -228,9 +235,35 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-snug">{pk(l)}</p>
-                  {l.options.length > 0 && <p className="text-sm text-[#8c857e]">+ {l.options.map(pk).join(lang === "ar" ? "، " : ", ")}</p>}
+                  {l.options.length > 0 && (
+                    <ul className="text-sm text-[#8c857e]">
+                      {l.options.map((x, i) => (
+                        <li key={i}>
+                          + {pk(x)}
+                          {(x.priceDelta ?? 0) !== 0 && (
+                            <span className="ms-1 tabular-nums" dir="ltr">
+                              ({(x.priceDelta ?? 0) > 0 ? "+" : "−"}
+                              {m(Math.abs(x.priceDelta ?? 0))})
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <p className="text-sm text-[#8c857e]">
-                    <span dir="ltr">@ {m(l.unitPrice)}</span>
+                    {(l.listPrice ?? 0) > l.unitPrice + 0.0001 && (
+                      <span className="me-1.5 line-through opacity-70" dir="ltr">
+                        {m(l.listPrice!)}
+                      </span>
+                    )}
+                    <span dir="ltr">
+                      {t("القطعة", "each")} {m(l.unitPrice)}
+                    </span>
+                    {(l.listPrice ?? 0) > l.unitPrice + 0.0001 && (
+                      <span className="ms-2 rounded-full bg-[#fff1d6] px-2 py-0.5 text-xs font-bold text-[#8a5a00]">
+                        {t("سعرك الخاص", "Your price")} −<span dir="ltr">{m(l.listPrice! - l.unitPrice)}</span>
+                      </span>
+                    )}
                     {l.freeQty > 0 && <span className="ms-2 rounded-full bg-[#e3f4e8] px-2 py-0.5 text-xs font-bold text-[#17663a]">{t(`${l.freeQty} مجاناً`, `${l.freeQty} free`)}</span>}
                   </p>
                 </div>
@@ -246,6 +279,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
         <section className="mx-5 mt-2 border-t-2 border-[#141312] pt-3 text-[15px]">
           {row(t("المجموع الفرعي", "Subtotal"), m(o.subtotal))}
           {o.discount > 0 && row(`${t("خصم", "Discount")}${o.discountReason ? ` · ${discountWords(o.discountReason, t)}` : ""}`, `− ${m(o.discount)}`)}
+          {o.discount > 0 && pieces > 0 && row(t("يعني عكل قطعة تقريباً", "That is about, per piece"), `− ${m(o.discount / pieces)}`)}
           {o.taxes.map((x, i) => (
             <div key={i}>{row(`${pk(x)}${x.kind === "percent" ? ` ${x.value}%` : ""}`, m(x.amount))}</div>
           ))}
@@ -280,6 +314,35 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
           </section>
         )}
 
+        {/* What happened to the order, step by step */}
+        <section className="mx-5 mt-4 rounded-2xl border border-[#eee6dc] p-3 text-sm">
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-[#8c857e]">{t("حالة الطلب", "Order status")}</h2>
+          <ol className="grid gap-2">
+            <Step done label={t("انطلب", "Ordered")} at={when(lang, o.createdAt ?? o.businessDate)} />
+            {o.fulfilment === "delivery" && !cancelled && (
+              <Step done={!!o.deliveredAt} label={o.deliveredAt ? t("توصّل 🛵", "Delivered 🛵") : t("عالطريق / بانتظار التوصيل", "Out for delivery / waiting")} at={o.deliveredAt ? when(lang, o.deliveredAt) : ""} sub={o.deliveredBy ? t(`مع ${o.deliveredBy}`, `by ${o.deliveredBy}`) : ""} />
+            )}
+            {o.fulfilment === "pickup" && !cancelled && <Step done label={t("استلام من المحل", "Picked up at the shop")} at="" />}
+            {cancelled && <Step done label={t("انلغى", "Cancelled")} at={o.cancelledAt ? when(lang, o.cancelledAt) : ""} bad />}
+          </ol>
+        </section>
+        {/* Pay to the shop's Sham Cash */}
+        {!cancelled && rc.payment.remaining > 0.009 && (rc.payQrs ?? []).length > 0 && (
+          <section className="mx-5 mt-4 rounded-2xl border border-[#eee6dc] p-3 text-center">
+            <h2 className="font-bold">💳 {t("ادفع الباقي بشام كاش", "Pay the rest with Sham Cash")}</h2>
+            <p className="text-sm text-[#8c857e]">
+              {t("الباقي", "Left to pay")}: <b dir="ltr">{m(rc.payment.remaining)}</b>
+            </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-3">
+              {(rc.payQrs ?? []).map((q) => (
+                <figure key={q.id} className="grid justify-items-center gap-1">
+                  <img src={q.qrImage} alt={pk(q)} className="h-44 w-44 rounded-xl border border-[#eee6dc] object-contain" />
+                  <figcaption className="text-sm font-semibold">{pk(q)}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+        )}
         {/* Footer */}
         <footer className="rc-edge mt-5 px-5 pb-8 pt-2 text-center">
           <p className="text-lg font-bold">{lang === "ar" ? rc.contact.footerAr : rc.contact.footerEn}</p>
@@ -294,6 +357,20 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
             <WaIcon /> {t("اطلب عبر واتساب", "Order on WhatsApp")}
           </a>
         )}
+        {(rc.business.phone || rc.mapUrl) && (
+          <div className="grid grid-cols-2 gap-2.5">
+            {rc.business.phone && (
+              <a href={`tel:${rc.business.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-[48px] items-center justify-center rounded-2xl bg-white/10 font-semibold text-white backdrop-blur active:scale-[.98]">
+                📞 {t("اتصل فينا", "Call us")}
+              </a>
+            )}
+            {rc.mapUrl && (
+              <a href={rc.mapUrl} target="_blank" rel="noreferrer" className="flex min-h-[48px] items-center justify-center rounded-2xl bg-white/10 font-semibold text-white backdrop-blur active:scale-[.98]">
+                📍 {t("موقع المحل", "Find the shop")}
+              </a>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2.5">
           <button type="button" onClick={share} className="min-h-[48px] rounded-2xl bg-white/10 font-semibold text-white backdrop-blur active:scale-[.98]">
             {copied ? t("انتسخ الرابط ✓", "Link copied ✓") : t("مشاركة", "Share")}
@@ -304,6 +381,26 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
         </div>
       </div>
     </>
+  );
+}
+
+function Step({ done, label, at, sub, bad }: { done: boolean; label: string; at: string; sub?: string; bad?: boolean }) {
+  return (
+    <li className="flex items-start gap-2.5">
+      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white ${bad ? "bg-[#c4322a]" : done ? "bg-[#1f8a4c]" : "bg-[#d9d2ca]"}`} aria-hidden>
+        {bad ? "×" : done ? "✓" : ""}
+      </span>
+      <div className="min-w-0 flex-1 leading-snug">
+        <div className={`font-semibold ${done ? "" : "text-[#8c857e]"}`}>{label}</div>
+        {(at || sub) && (
+          <div className="text-xs text-[#8c857e]">
+            {at}
+            {at && sub ? " · " : ""}
+            {sub}
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 

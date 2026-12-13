@@ -7,6 +7,7 @@ import {
   clientPrices,
   clientTiers,
   clients,
+  discountRules,
   employees,
   optionGroupLinks,
   optionGroups,
@@ -73,7 +74,15 @@ export interface PricedLine {
   priceFrom: "menu" | "list" | "client" | "agreed";
   options: { id: string; nameAr: string; nameEn: string; priceDelta: number }[];
   unitPrice: number;
+  /** One piece at the menu price (with the same add-ons), before the client's own price or price list. */
+  listPrice: number;
   lineTotal: number;
+}
+
+/** The automatic volume discount an order got, and the next one it could reach (for the "add 2 more" hint). */
+export interface VolumeDiscount {
+  applied: { id: string; nameAr: string; nameEn: string; minQty: number; perPiece: number; amount: number } | null;
+  next: { id: string; nameAr: string; nameEn: string; minQty: number; perPiece: number; missing: number; saving: number } | null;
 }
 
 /** What a person may order: fives only. Consignment settlements and requests already sent don't pass through here. */
@@ -134,8 +143,10 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     const preset = opts.presetPrices?.[i];
     const base = roundMoney(preset !== undefined ? preset : sp ? convert(sp.price, sp.currency, currency, rate) : convert(p.price, p.currency, currency, rate), currency);
     const chosenOpts = chosen.map((o) => ({ id: o.id, nameAr: o.nameAr, nameEn: o.nameEn, priceDelta: roundMoney(convert(o.priceDelta, o.currency, currency, rate), currency) }));
-    const unit = roundMoney(base + chosenOpts.reduce((s, o) => s + o.priceDelta, 0), currency);
-    return { productId: p.id, nameAr: p.nameAr, nameEn: p.nameEn, qty: l.qty, freeQty: 0, basePrice: base, specialPrice: !!sp, priceFrom: preset !== undefined ? "agreed" : (sp?.from ?? "menu"), options: chosenOpts, unitPrice: unit, lineTotal: roundMoney(unit * l.qty, currency) };
+    const optsTotal = chosenOpts.reduce((s, o) => s + o.priceDelta, 0);
+    const unit = roundMoney(base + optsTotal, currency);
+    const listPrice = roundMoney(convert(p.price, p.currency, currency, rate) + optsTotal, currency);
+    return { productId: p.id, nameAr: p.nameAr, nameEn: p.nameEn, qty: l.qty, freeQty: 0, basePrice: base, specialPrice: !!sp, priceFrom: preset !== undefined ? "agreed" : (sp?.from ?? "menu"), options: chosenOpts, unitPrice: unit, listPrice, lineTotal: roundMoney(unit * l.qty, currency) };
   });
 
   const subtotal = roundMoney(lines.reduce((s, l) => s + l.lineTotal, 0), currency);
@@ -197,6 +208,42 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
   const best = cands.reduce<Cand | null>((b, c) => (!b || worth(c) > worth(b) ? c : b), null);
   const applied = stacking ? cands : best ? [best] : [];
   applied.forEach((c) => reasons.push(`${c.key}:${c.label}`));
+  // Volume rules from Settings → Automatic discounts: they come on top of any other discount (the owner's promise
+  // "order 20, get 1,000 off each" has to hold whatever else the client has).
+  const volume: VolumeDiscount = { applied: null, next: null };
+  if (input.type === "normal" && !agreed) {
+    const channel = opts.source ?? "staff";
+    let rules = tx
+      .select()
+      .from(discountRules)
+      .where(and(isNull(discountRules.deletedAt), eq(discountRules.active, true)))
+      .all()
+      .filter((r) => r.appliesTo === "all" || r.appliesTo === channel)
+      .sort((a, b) => a.minQty - b.minQty);
+    if (rules.some((r) => r.currency !== currency) && !rate) {
+      try {
+        rate = rateFor("USD", "SYP");
+      } catch {
+        /* no rate yet: rules in the other currency just don't apply */
+      }
+    }
+    if (!rate) rules = rules.filter((r) => r.currency === currency);
+    const per = (r: (typeof rules)[number]) => roundMoney(convert(r.amountPerPiece, r.currency, currency, rate), currency);
+    const paidPieces = itemsCount - subFree - loyaltyFree;
+    const reached = rules.filter((r) => itemsCount >= r.minQty);
+    const top = reached.reduce<(typeof rules)[number] | null>((b, r) => (!b || per(r) > per(b) ? r : b), null);
+    if (top && per(top) > 0 && paidPieces > 0) {
+      const amount = roundMoney(per(top) * paidPieces, currency);
+      volume.applied = { id: top.id, nameAr: top.nameAr, nameEn: top.nameEn, minQty: top.minQty, perPiece: per(top), amount };
+      applied.push({ key: "volume", pct: 0, amount, label: `${top.minQty}+` });
+      reasons.push(`volume:${top.minQty}+`);
+    }
+    const next = rules.find((r) => r.minQty > itemsCount && per(r) > (volume.applied?.perPiece ?? 0));
+    if (next) {
+      const missing = next.minQty - itemsCount;
+      volume.next = { id: next.id, nameAr: next.nameAr, nameEn: next.nameEn, minQty: next.minQty, perPiece: per(next), missing, saving: roundMoney(per(next) * (next.minQty - subFree - loyaltyFree), currency) };
+    }
+  }
   const appliedPct = Math.min(100, applied.reduce((s, c) => s + c.pct, 0));
   const appliedAmount = applied.reduce((s, c) => s + c.amount, 0);
   const offDiscountable = roundMoney(Math.min(discountable, discountable * (appliedPct / 100) + appliedAmount), currency);
@@ -244,6 +291,7 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     total,
     totalUsd: round4(toUsd(total, currency, rate)),
     itemsCount,
+    volume,
     loyalty,
     subscription: sub ? { planNameAr: sub.plan.nameAr, planNameEn: sub.plan.nameEn, availableIncluded: sub.availableIncluded, endDate: sub.endDate } : null,
   };
@@ -340,7 +388,7 @@ export function createOrder(tx: Q, input: OrderInput, userId: string, opts: Orde
     .run();
   priced.lines.forEach((l, i) =>
     tx.insert(orderLines)
-      .values({ id: newId(), orderId: id, productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, optionsJson: JSON.stringify(l.options), lineTotal: l.lineTotal, unitCostUsd: lineCosts[i] ?? 0 })
+      .values({ id: newId(), orderId: id, productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, listPrice: l.listPrice, optionsJson: JSON.stringify(l.options), lineTotal: l.lineTotal, unitCostUsd: lineCosts[i] ?? 0 })
       .run(),
   );
 

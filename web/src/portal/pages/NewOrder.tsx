@@ -3,10 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { QtySelect, Spinner } from "../../components/ui";
 import { post } from "../../lib/api";
-import type { Currency } from "../../lib/format";
+import { money, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
+import { discountWords } from "../../pages/orders/shared";
 import { Sheet, useMoney } from "../shared";
 
 interface MenuOption {
@@ -45,9 +46,14 @@ interface Menu {
 }
 interface Quote {
   currency: Currency;
-  lines: { productId: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number }[];
+  lines: { productId: string; qty: number; freeQty: number; unitPrice: number; listPrice?: number; lineTotal: number }[];
   subtotal: number;
   discount: number;
+  discountReason?: string;
+  volume?: {
+    applied: { nameAr: string; nameEn: string; minQty: number; perPiece: number; amount: number } | null;
+    next: { nameAr: string; nameEn: string; minQty: number; perPiece: number; missing: number; saving: number } | null;
+  };
   discountPct: number;
   freeItems: number;
   taxes: { nameAr: string; nameEn: string; amount: number }[];
@@ -343,6 +349,11 @@ export function NewOrderPage() {
 
       {count > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 px-4">
+          {showPrices && quote?.volume?.next && (
+            <div className="portal-pop mx-auto mb-2 w-full max-w-xl rounded-2xl bg-brand px-4 py-2.5 text-center text-sm font-bold text-white shadow-lg">
+              🎯 {tr(`زيد ${quote.volume.next.missing} قطعة وبتاخد حسم ${m(quote.volume.next.perPiece, quote.currency)} على كل قطعة!`, `Add ${quote.volume.next.missing} more and get ${m(quote.volume.next.perPiece, quote.currency)} off every piece!`)}
+            </div>
+          )}
           <button onClick={() => setCheckout(true)} className="portal-pop mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-ink px-5 py-3.5 text-bg shadow-xl active:scale-[0.99]">
             <span className="flex items-center gap-2 font-bold">
               <span className="grid h-7 min-w-7 place-items-center rounded-full bg-brand px-1.5 text-sm text-white num">{count}</span>
@@ -398,6 +409,12 @@ export function NewOrderPage() {
                         {ql.freeQty > 0 && <span className="ms-1 text-good">({tr(`${ql.freeQty} مجاناً`, `${ql.freeQty} free`)})</span>}
                       </div>
                     )}
+                    {ql && (ql.listPrice ?? 0) > ql.unitPrice + 0.0001 && (
+                      <div className="text-xs font-semibold text-good">
+                        🏷 {tr("سعرك الخاص", "Your special price")}: <s className="num ltr opacity-70">{m(ql.listPrice!, quote!.currency)}</s> → <span className="num ltr">{m(ql.unitPrice, quote!.currency)}</span> ({tr("نزل", "−")}{" "}
+                        <span className="num ltr">{m(ql.listPrice! - ql.unitPrice, quote!.currency)}</span> {tr("عالقطعة", "each")})
+                      </div>
+                    )}
                   </div>
                   <QtySelect value={l.qty} onChange={(n) => setQty(l.key, n)} removable className="!w-32 shrink-0" />
                 </div>
@@ -429,6 +446,7 @@ export function NewOrderPage() {
           <h3 className="mb-2 mt-5 font-bold">{tr("ملاحظة", "Note")}</h3>
           <textarea className="input min-h-[72px] !text-base" maxLength={250} placeholder={tr("مثلاً: بدون بصل، الساعة 1 ظهراً…", "e.g. no onions, at 1 pm…")} value={note} onChange={(e) => setNote(e.target.value)} />
 
+          {quote && <Deals quote={quote} />}
           {quote && (
             <dl className="mt-5 grid gap-1.5 rounded-2xl bg-sunken/60 p-4 text-sm">
               <div className="flex justify-between">
@@ -437,7 +455,10 @@ export function NewOrderPage() {
               </div>
               {quote.discount > 0 && (
                 <div className="flex justify-between text-good">
-                  <dt>{tr("الخصم", "Discount")}</dt>
+                  <dt>
+                    {tr("الخصم", "Discount")}
+                    {quote.discountReason ? <span className="block text-xs opacity-80">{discountWords(quote.discountReason, tr)}</span> : null}
+                  </dt>
                   <dd className="num ltr">−{m(quote.discount, quote.currency)}</dd>
                 </div>
               )}
@@ -472,3 +493,48 @@ export function NewOrderPage() {
     </div>
   );
 }
+
+/** What the shop took off for this client, per piece, and how close the next bulk discount is. */
+function Deals({ quote }: { quote: Quote }) {
+  const { tr, pick, lang } = useI18n();
+  const m = (v: number) => money(v, quote.currency, lang);
+  const pieces = quote.lines.reduce((n, l) => n + l.qty, 0);
+  const v = quote.volume;
+  if (quote.discount <= 0 && !v?.next) return null;
+  return (
+    <div className="mt-5 grid gap-2">
+      {quote.discount > 0 && (
+        <div className="rounded-2xl border border-good/30 bg-good/10 p-3 text-sm">
+          <div className="font-bold text-good">🎉 {tr("المحل عملك خصم", "The shop gave you a discount")}</div>
+          {quote.discountReason && <div className="mt-0.5 text-muted">{discountWords(quote.discountReason, tr)}</div>}
+          <div className="mt-1">
+            {tr("وفّرت", "You save")} <b className="num ltr">{m(quote.discount)}</b>
+            {pieces > 0 && (
+              <>
+                {" "}
+                · {tr("يعني تقريباً", "about")} <b className="num ltr">{m(quote.discount / pieces)}</b> {tr("على كل قطعة", "per piece")}
+              </>
+            )}
+          </div>
+          {v?.applied && (
+            <div className="mt-1 text-good">
+              ✓ {pick(v.applied)}: <span className="num ltr">−{m(v.applied.perPiece)}</span> {tr("عالقطعة", "each")}
+            </div>
+          )}
+        </div>
+      )}
+      {v?.next && (
+        <div className="rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm">
+          <div className="font-bold">🎯 {tr(`باقي ${v.next.missing} قطعة للحسم!`, `${v.next.missing} more pieces to a discount!`)}</div>
+          <div className="mt-0.5">
+            {tr(
+              `إذا وصّيت ${v.next.minQty} قطعة أو أكتر، بتاخد ${m(v.next.perPiece)} حسم على كل قطعة (بتوفّر ${m(v.next.saving)}).`,
+              `Order ${v.next.minQty} pieces or more and get ${m(v.next.perPiece)} off every piece (you save ${m(v.next.saving)}).`,
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

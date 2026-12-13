@@ -9,7 +9,7 @@ import { localDate } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
 import { h, HttpError, notFound, nowIso, parse } from "../lib/util.js";
 import { loyaltyStatus, subscriptionStatus } from "../services/clients.js";
-import { clientBalanceUsd } from "../services/money.js";
+import { clientBalanceUsd, payToQrs } from "../services/money.js";
 import { listNotifications, markRead, markReadFor, unreadCount } from "../services/notifications.js";
 import { assertOrderQtys } from "../services/orders.js";
 import { approveQuote, createOrderReport, createOrderRequest, createSubscriptionRequest, deliveryPersonOf, portalQuote, quoteOf, rejectQuote, showsPrices } from "../services/portal.js";
@@ -151,6 +151,7 @@ portalRouter.get(
       requests: myRequests(clientId, 5),
       unread: unreadCount(db, { clientId }),
       showPrices: showsPrices(db, clientId),
+      payQrs: payToQrs(db),
       quotesWaiting: db
         .select({ id: orderRequests.id, number: orderRequests.number, total: orderRequests.quotedTotal, currency: orderRequests.currency, itemsCount: orderRequests.itemsCount })
         .from(orderRequests)

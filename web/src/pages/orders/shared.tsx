@@ -92,6 +92,7 @@ export function discountWords(reason: string, tr: Tr) {
     drop_cut: ["حصة المكان", "Place's share"],
     loyalty: ["قطع مجانية (ولاء)", "Free items (loyalty)"],
     sub_free: ["قطع ضمن الاشتراك", "Included in subscription"],
+    volume: ["حسم الكميات", "Bulk discount"],
   };
   return reason
     .split(",")
@@ -103,6 +104,7 @@ export function discountWords(reason: string, tr: Tr) {
         if (k === "subscription") return `${tr("ضمن الاشتراك", "Included in subscription")} ×${v}`;
         if (k === "loyalty") return `${tr("مجاني (ولاء)", "Free (loyalty)")} ×${v}`;
       }
+      if (k === "volume" && v) return `${tr("حسم الكميات", "Bulk discount")} (${v.replace("+", "")}+ ${tr("قطعة", "pcs")})`;
       const n = names[k ?? ""];
       return n ? `${tr(n[0], n[1])}${v ? ` ${v}` : ""}` : part;
     })

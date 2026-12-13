@@ -96,7 +96,7 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
   const choices: { key: Mode; icon: string; title: string; sub: string; on: string }[] = [
     { key: "full", icon: "✅", title: tr("دفع كل المبلغ", "Paid everything"), sub: money(order.remaining, order.currency, lang), on: "border-good bg-good/5" },
     { key: "part", icon: "🪙", title: tr("دفع جزء منو", "Paid part of it"), sub: tr("اكتب قديش استلمت", "Type how much you got"), on: "border-warn bg-warn/5" },
-    { key: "none", icon: "⛔", title: tr("ما دفع شي", "Paid nothing"), sub: tr("بيصير دين عليه", "Goes on their account"), on: "border-bad bg-bad/5" },
+    { key: "none", icon: "📒", title: tr("ما دفع (على الحساب)", "Didn't pay (on account)"), sub: tr("بيصير دين عليه", "Goes on their account"), on: "border-bad bg-bad/5" },
   ];
 
   return (
@@ -135,6 +135,28 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
               </div>
             </div>
             {mode !== "none" && (
+              <div>
+                <div className="label">{tr("كيف دفع؟", "How did they pay?")}</div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={tr("طريقة الدفع", "Payment method")}>
+                  {payable.map((pm) => (
+                    <button
+                      key={pm.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={chosenMethod === pm.id}
+                      onClick={() => setMethodId(pm.id)}
+                      className={`rounded-xl border-2 p-3 text-start font-bold transition-colors ${chosenMethod === pm.id ? "border-brand bg-brand/5" : "border-line hover:border-muted"}`}
+                    >
+                      <span className="me-1" aria-hidden>
+                        {pm.systemKey === "cash" ? "💵" : pm.systemKey === "sham" ? "📱" : "💳"}
+                      </span>
+                      {pick(pm)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {mode !== "none" && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={tr("قبض بأي عملة؟", "Paid in which currency?")}>
                   <div className="inline-flex w-full rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("العملة", "Currency")}>
@@ -144,15 +166,6 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
                       </button>
                     ))}
                   </div>
-                </Field>
-                <Field label={tr("طريقة الدفع", "Payment method")} htmlFor="dv-m">
-                  <Select id="dv-m" value={chosenMethod} onChange={(e) => setMethodId(e.target.value)}>
-                    {payable.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {pick(m)}
-                      </option>
-                    ))}
-                  </Select>
                 </Field>
                 {mode === "part" && (
                   <Field label={tr("المبلغ اللي استلمتو", "Amount you got")} htmlFor="dv-a" error={tooMuch ? tr("أكتر من اللي عليه", "More than the client owes") : undefined}>
