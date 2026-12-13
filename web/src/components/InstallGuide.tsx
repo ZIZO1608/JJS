@@ -57,7 +57,8 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
  * How to put the app on a phone or computer and turn notifications on (and back on when blocked).
  * The section for the device in hand opens first. Used by staff (/install-guide) and clients (/portal/install).
  */
-export function InstallGuide({ as }: { as: PushAs }) {
+/** `push={false}` before sign-in: notifications need a login, so only the install steps show. */
+export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }) {
   const { tr } = useI18n();
   const here = platform();
   const [open, setOpen] = useState<Platform | null>(here);
@@ -351,7 +352,7 @@ export function InstallGuide({ as }: { as: PushAs }) {
           {tr("ثبّت التطبيق هلق", "Install the app now")}
         </button>
       )}
-      {(isStandalone() || here !== "ios") && <PushCard as={as} guideHref={as === "client" ? "/portal/install" : "/install-guide"} />}
+      {push && (isStandalone() || here !== "ios") && <PushCard as={as} guideHref={as === "client" ? "/portal/install" : "/install-guide"} />}
 
       {ordered.map((s) => (
         <section key={s.id} className="card rounded-3xl !p-0">

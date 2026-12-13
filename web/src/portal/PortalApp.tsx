@@ -29,6 +29,8 @@ export function PortalApp() {
 function PortalRoutes() {
   const { status, client } = usePortalAuth();
   if (status === "loading") return <Spinner />;
+  // The install guide is for people who haven't signed in yet too (it's what the install QR opens).
+  if (status === "login" && /^\/portal\/install\/?$/.test(window.location.pathname)) return <PublicInstall />;
   if (status === "login") return <LoginPage />;
   if (client?.mustChangePassword) return <ChangePasswordPage first />;
   return (
@@ -55,6 +57,23 @@ function PortalRoutes() {
         <Route path="*" element={<Navigate to="/portal" replace />} />
       </Routes>
     </BrowserRouter>
+  );
+}
+
+function PublicInstall() {
+  const { tr } = useI18n();
+  return (
+    <div className="portal min-h-full px-4 py-6">
+      <Suspense fallback={<Spinner />}>
+        <InstallGuide as="client" push={false} />
+      </Suspense>
+      <div className="mx-auto mt-4 grid max-w-xl gap-2 text-center">
+        <p className="text-sm text-muted">{tr("بعد ما تثبّت، افتح التطبيق وسجّل دخول لتشغّل الإشعارات.", "After installing, open the app and sign in to turn on notifications.")}</p>
+        <a className="btn btn-primary w-full !py-3 text-base" href="/portal">
+          {tr("تسجيل الدخول", "Sign in")}
+        </a>
+      </div>
+    </div>
   );
 }
 
