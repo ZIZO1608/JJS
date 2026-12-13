@@ -368,17 +368,14 @@ export function PrintingTab() {
         <Field label={tr("سطر آخر الفاتورة (إنكليزي)", "Footer line (English)")} htmlFor="pr-fe">
           <TextInput id="pr-fe" dir="ltr" value={f.receiptFooterEn} onChange={(e) => setF({ ...f, receiptFooterEn: e.target.value })} />
         </Field>
-        <Field label={tr("رقم الواتساب على الفاتورة", "WhatsApp number on receipts")} htmlFor="pr-wa" hint={tr(`فاضي = رقم المحل${s.business.phone ? ` (${s.business.phone})` : ""}`, `Empty = shop phone${s.business.phone ? ` (${s.business.phone})` : ""}`)}>
+        <Field label={tr("رقم الواتساب (بصفحة الفاتورة أونلاين)", "WhatsApp number (on the digital invoice page)")} htmlFor="pr-wa" hint={tr(`فاضي = رقم المحل${s.business.phone ? ` (${s.business.phone})` : ""}`, `Empty = shop phone${s.business.phone ? ` (${s.business.phone})` : ""}`)}>
           <TextInput id="pr-wa" dir="ltr" inputMode="tel" placeholder="+963 9xx xxx xxx" value={f.wa} onChange={(e) => setF({ ...f, wa: e.target.value })} />
         </Field>
-        <Field label={tr("سطر تحت اسم المحل", "Line under the shop name")} htmlFor="pr-so" hint={tr("مثلاً: انستغرام @jjsdeli", "e.g. Instagram @jjsdeli")}>
+        <Field label={tr("سطر تحت اسم المحل (بصفحة الفاتورة أونلاين)", "Line under the shop name (digital invoice page)")} htmlFor="pr-so" hint={tr("مثلاً: انستغرام @jjsdeli", "e.g. Instagram @jjsdeli")}>
           <TextInput id="pr-so" dir="auto" value={f.social} onChange={(e) => setF({ ...f, social: e.target.value })} />
         </Field>
-        <Check checked={f.qr} onChange={(v) => setF({ ...f, qr: v })}>
-          {tr("اطبع كود QR للواتساب آخر الفاتورة", "Print a WhatsApp QR code at the bottom")}
-        </Check>
         <Check checked={f.linkQr} onChange={(v) => setF({ ...f, linkQr: v })}>
-          {tr("اطبع كود QR «فاتورتك أونلاين» (الزبون بيفتح الفاتورة عتلفونه)", "Print a “digital receipt” QR (the client opens the receipt on their phone)")}
+          {tr("اطبع كود QR للفاتورة الكاملة (الزبون بيفتحها عتلفونه بكل التفاصيل)", "Print the full-invoice QR (the client opens every detail on their phone)")}
         </Check>
         {f.linkQr && (
           <Field

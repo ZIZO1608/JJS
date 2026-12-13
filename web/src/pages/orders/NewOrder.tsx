@@ -181,7 +181,7 @@ function AddonsDialog({
       footer={
         <>
           <div className="me-auto">
-            <QtySelect value={q} onChange={setQ} className="!w-24" />
+            <QtySelect value={q} onChange={setQ} className="!w-32" />
           </div>
           <button className="btn" onClick={onClose}>
             {tr("إلغاء", "Cancel")}
@@ -590,7 +590,7 @@ export function NewOrderPage() {
                   {ql?.priceFrom === "client" && <div className="text-xs text-muted">{tr("سعر خاص للزبون", "Client's special price")}</div>}
                 </div>
                 {editable ? (
-                  <QtySelect value={l.qty} onChange={(n) => setQty(l.key, n)} removable className="!w-24 shrink-0" />
+                  <QtySelect value={l.qty} onChange={(n) => setQty(l.key, n)} removable className="!w-32 shrink-0" />
                 ) : (
                   <span className="num">×{l.qty}</span>
                 )}

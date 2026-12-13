@@ -26,8 +26,8 @@ export const INVOICE_TEMPLATE_DEFAULTS: InvoiceTemplate = {
   footer: "",
   showLogo: true,
   showUnitPrice: true,
-  showAccount: true,
-  showPayment: true,
+  showAccount: false,
+  showPayment: false,
   showSignatures: true,
   accent: "#000000",
 };

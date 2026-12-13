@@ -101,7 +101,7 @@ function OptionsSheet({ product, groups, onAdd, onClose }: { product: MenuProduc
       onClose={onClose}
       footer={
         <div className="flex items-center gap-3">
-          <QtySelect value={qty} onChange={setQty} className="!w-24 shrink-0" />
+          <QtySelect value={qty} onChange={setQty} className="!w-32 shrink-0" />
           <button className="btn btn-primary flex-1 !py-3" disabled={!!missing} onClick={() => onAdd(chosen, qty)}>
             {missing ? tr(`اختر من «${pick(missing)}»`, `Choose from “${pick(missing)}”`) : tr("أضف إلى السلة", "Add to cart")}
           </button>
@@ -399,7 +399,7 @@ export function NewOrderPage() {
                       </div>
                     )}
                   </div>
-                  <QtySelect value={l.qty} onChange={(n) => setQty(l.key, n)} removable className="!w-28 shrink-0" />
+                  <QtySelect value={l.qty} onChange={(n) => setQty(l.key, n)} removable className="!w-32 shrink-0" />
                 </div>
               );
             })}

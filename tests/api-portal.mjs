@@ -119,10 +119,10 @@ await step("quote, then send a request: staff are notified, no stock or money mo
   assert.equal(ok(await admin("GET", `/orders?clientId=${S.sara.id}`)).rows.length, 0);
 });
 
-await step("orders come in fives: 6 is refused for clients and staff, standing orders too", async () => {
+await step("any whole quantity from 1 to 1000: 0, 1.5 and 1005 are refused for clients and staff, standing orders too", async () => {
   const line = (qty) => [{ productId: S.p.TC.id, qty, optionIds: [] }];
   const requests = ok(await admin("GET", "/requests/counts")).orders;
-  for (const qty of [1, 4, 6, 12, 1005]) {
+  for (const qty of [0, -2, 1.5, 1005]) {
     for (const r of [
       await sara("POST", "/portal/quote", { fulfilment: "pickup", lines: line(qty) }),
       await sara("POST", "/portal/order-requests", { fulfilment: "pickup", paymentChoice: "on_account", lines: line(qty) }),
@@ -135,7 +135,7 @@ await step("orders come in fives: 6 is refused for clients and staff, standing o
     }
   }
   assert.equal(ok(await admin("GET", "/requests/counts")).orders, requests, "nothing was sent");
-  for (const qty of [5, 10, 1000]) ok(await sara("POST", "/portal/quote", { fulfilment: "pickup", lines: line(qty) }));
+  for (const qty of [1, 6, 18, 1000]) ok(await sara("POST", "/portal/quote", { fulfilment: "pickup", lines: line(qty) }));
 });
 
 await step("another client cannot read or cancel Sara's request", async () => {

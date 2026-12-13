@@ -453,6 +453,33 @@ alter table public."consignments" add column if not exists "order_id" text;
 alter table public."consignments" add column if not exists "return_id" text;
 alter table public."consignments" enable row level security;
 
+create table if not exists public."discount_rules" (
+  "id" text primary key,
+  "created_at" text,
+  "updated_at" text,
+  "deleted_at" text,
+  "synced_at" text,
+  "name_ar" text,
+  "name_en" text,
+  "min_qty" bigint,
+  "amount_per_piece" double precision,
+  "currency" text,
+  "applies_to" text,
+  "active" boolean
+);
+alter table public."discount_rules" add column if not exists "created_at" text;
+alter table public."discount_rules" add column if not exists "updated_at" text;
+alter table public."discount_rules" add column if not exists "deleted_at" text;
+alter table public."discount_rules" add column if not exists "synced_at" text;
+alter table public."discount_rules" add column if not exists "name_ar" text;
+alter table public."discount_rules" add column if not exists "name_en" text;
+alter table public."discount_rules" add column if not exists "min_qty" bigint;
+alter table public."discount_rules" add column if not exists "amount_per_piece" double precision;
+alter table public."discount_rules" add column if not exists "currency" text;
+alter table public."discount_rules" add column if not exists "applies_to" text;
+alter table public."discount_rules" add column if not exists "active" boolean;
+alter table public."discount_rules" enable row level security;
+
 create table if not exists public."employees" (
   "id" text primary key,
   "created_at" text,
@@ -723,6 +750,7 @@ create table if not exists public."order_lines" (
   "qty" bigint,
   "free_qty" bigint,
   "unit_price" double precision,
+  "list_price" double precision,
   "options_json" text,
   "line_total" double precision,
   "unit_cost_usd" double precision
@@ -738,6 +766,7 @@ alter table public."order_lines" add column if not exists "name_en" text;
 alter table public."order_lines" add column if not exists "qty" bigint;
 alter table public."order_lines" add column if not exists "free_qty" bigint;
 alter table public."order_lines" add column if not exists "unit_price" double precision;
+alter table public."order_lines" add column if not exists "list_price" double precision;
 alter table public."order_lines" add column if not exists "options_json" text;
 alter table public."order_lines" add column if not exists "line_total" double precision;
 alter table public."order_lines" add column if not exists "unit_cost_usd" double precision;
@@ -838,7 +867,8 @@ create table if not exists public."payment_methods" (
   "box_id" text,
   "system_key" text,
   "sort" bigint,
-  "active" boolean
+  "active" boolean,
+  "qr_image" text
 );
 alter table public."payment_methods" add column if not exists "created_at" text;
 alter table public."payment_methods" add column if not exists "updated_at" text;
@@ -851,6 +881,7 @@ alter table public."payment_methods" add column if not exists "box_id" text;
 alter table public."payment_methods" add column if not exists "system_key" text;
 alter table public."payment_methods" add column if not exists "sort" bigint;
 alter table public."payment_methods" add column if not exists "active" boolean;
+alter table public."payment_methods" add column if not exists "qr_image" text;
 alter table public."payment_methods" enable row level security;
 
 create table if not exists public."payments" (

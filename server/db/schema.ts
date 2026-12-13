@@ -236,7 +236,7 @@ export const items = sqliteTable(
     nameAr: text("name_ar").notNull(),
     nameEn: text("name_en").notNull(),
     unitId: text("unit_id").references(() => lookups.id),
-    unitCode: text("unit_code", { enum: ["kg", "g", "l", "ml", "pc", "pack", "carton"] }).notNull().default("pc"),
+    unitCode: text("unit_code", { enum: ["kg", "g", "l", "ml", "pc", "pack", "carton", "box"] }).notNull().default("pc"),
     /** Bought in packs/cartons: the pack's name and how many base units are inside one. */
     packUnit: text("pack_unit").notNull().default(""),
     packSize: real("pack_size").notNull().default(0),
@@ -494,6 +494,8 @@ export const paymentMethods = sqliteTable("payment_methods", {
   systemKey: text("system_key"),
   sort: integer("sort").notNull().default(0),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
+  /** A picture of this method's pay-to QR code (e.g. the shop's Sham Cash code), as a data URL. Empty = none. */
+  qrImage: text("qr_image").notNull().default(""),
 });
 
 /** Every movement of money in a box. amountUsd signed: + in, − out. */
@@ -597,6 +599,8 @@ export const orderLines = sqliteTable(
     /** How many of qty were free (loyalty reward). */
     freeQty: integer("free_qty").notNull().default(0),
     unitPrice: real("unit_price").notNull(),
+    /** The menu price of one piece (with add-ons) before the client's own price, in the order currency. 0 = not known (older orders). */
+    listPrice: real("list_price").notNull().default(0),
     optionsJson: text("options_json").notNull().default("[]"),
     lineTotal: real("line_total").notNull(),
     unitCostUsd: real("unit_cost_usd").notNull().default(0),
@@ -975,6 +979,10 @@ export const orderRequests = sqliteTable(
     approvedAt: text("approved_at"),
     /** The client's reason when they turn the prices down. */
     clientReply: text("client_reply").notNull().default(""),
+    /** A change to an order already made: staff accept (the order is replaced) or decline (the order stays as it was). */
+    editOfOrderId: text("edit_of_order_id").references(() => orders.id),
+    /** The client changed this request after sending it; staff see "edited". */
+    editedAt: text("edited_at"),
   },
   (t) => [uniqueIndex("order_requests_number_uq").on(t.number), index("order_requests_client_idx").on(t.clientId, t.createdAt), index("order_requests_status_idx").on(t.status)],
 );
@@ -1030,4 +1038,51 @@ export const notifications = sqliteTable(
     createdAt: text("created_at").notNull().default(now),
   },
   (t) => [index("notifications_user_idx").on(t.userId, t.createdAt), index("notifications_client_idx").on(t.clientId, t.createdAt)],
+);
+
+/** Automatic volume discounts: an order with at least minQty pieces gets amountPerPiece off every piece. */
+export const discountRules = sqliteTable("discount_rules", {
+  ...base,
+  nameAr: text("name_ar").notNull(),
+  nameEn: text("name_en").notNull(),
+  /** Pieces in the whole order (all products together). */
+  minQty: integer("min_qty").notNull(),
+  amountPerPiece: real("amount_per_piece").notNull(),
+  currency: text("currency", { enum: ["USD", "SYP"] }).notNull(),
+  /** Where it applies: the client portal, the staff order screen, or both. */
+  appliesTo: text("applies_to", { enum: ["all", "portal", "staff"] }).notNull().default("all"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+});
+
+/** Web Push: one row per phone or computer that allowed notifications (staff user or portal client). */
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    clientId: text("client_id").references(() => clients.id),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent").notNull().default(""),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [uniqueIndex("push_endpoint_uq").on(t.endpoint), index("push_user_idx").on(t.userId), index("push_client_idx").on(t.clientId)],
+);
+
+/** Admin undo / redo: full row before and after one change to a simple table. Newest step first. */
+export const undoSteps = sqliteTable(
+  "undo_steps",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").references(() => users.id),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id").notNull(),
+    action: text("action").notNull(),
+    beforeJson: text("before_json"),
+    afterJson: text("after_json"),
+    state: text("state", { enum: ["done", "undone"] }).notNull().default("done"),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [index("undo_steps_created_idx").on(t.createdAt)],
 );

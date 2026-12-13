@@ -71,6 +71,13 @@
       "when": 1795560638557,
       "tag": "0009_drop_points_menu_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797177722632,
+      "tag": "0010_shop_changes_dec",
+      "breakpoints": true
     }
   ]
 }

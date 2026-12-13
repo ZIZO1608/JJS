@@ -1,5 +1,5 @@
-import { ORDER_QTY_CHOICES } from "@shared/orderQty";
-import { useEffect, useRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { ORDER_QTY_MAX } from "@shared/orderQty";
+import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { useI18n } from "../lib/i18n";
 import { DateField } from "./DateField";
 import { Dropdown } from "./Dropdown";
@@ -37,18 +37,44 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <Dropdown {...props} />;
 }
 
-/** Pick an order quantity from the list only (5, 10, 15…): nothing to type, so no 6. Removing a line sends 0. */
+/** Order quantity: type any whole number (1, 2, 3…) or use − and +. With `removable`, going below 1 removes the line (sends 0). */
 export function QtySelect({ value, onChange, removable, className = "" }: { value: number; onChange: (qty: number) => void; removable?: boolean; className?: string }) {
   const { tr } = useI18n();
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const clamp = (n: number) => Math.min(ORDER_QTY_MAX, Math.max(1, Math.round(n)));
+  const commit = (raw: string) => {
+    const n = Number(raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+    if (!raw.trim() || !Number.isFinite(n) || n < 1) return setText(String(value));
+    const q = clamp(n);
+    setText(String(q));
+    if (q !== value) onChange(q);
+  };
   return (
-    <Dropdown noSearch className={`num ${className}`} aria-label={tr("الكمية", "Quantity")} value={String(value)} onChange={(e) => onChange(Number(e.target.value))}>
-      {removable && <option value="0">{tr("إزالة", "Remove")}</option>}
-      {ORDER_QTY_CHOICES.map((q) => (
-        <option key={q} value={q}>
-          {q}
-        </option>
-      ))}
-    </Dropdown>
+    <div className={`flex items-stretch overflow-hidden rounded-xl border border-line bg-surface ${className}`} dir="ltr">
+      <button
+        type="button"
+        className="px-2.5 text-lg font-bold text-muted hover:bg-line/40 disabled:opacity-40"
+        aria-label={value <= 1 && removable ? tr("إزالة", "Remove") : tr("نقّص", "Less")}
+        disabled={value <= 1 && !removable}
+        onClick={() => onChange(value <= 1 ? 0 : value - 1)}
+      >
+        {value <= 1 && removable ? "×" : "−"}
+      </button>
+      <input
+        className="num w-full min-w-0 bg-transparent py-2 text-center font-semibold outline-none"
+        inputMode="numeric"
+        aria-label={tr("الكمية", "Quantity")}
+        value={text}
+        onChange={(e) => setText(e.target.value.replace(/[^0-9٠-٩]/g, ""))}
+        onBlur={(e) => commit(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && commit((e.target as HTMLInputElement).value)}
+        onFocus={(e) => e.target.select()}
+      />
+      <button type="button" className="px-2.5 text-lg font-bold text-muted hover:bg-line/40 disabled:opacity-40" aria-label={tr("زيد", "More")} disabled={value >= ORDER_QTY_MAX} onClick={() => onChange(clamp(value + 1))}>
+        +
+      </button>
+    </div>
   );
 }
 

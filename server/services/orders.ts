@@ -78,7 +78,7 @@ export interface PricedLine {
 
 /** What a person may order: fives only. Consignment settlements and requests already sent don't pass through here. */
 export function assertOrderQtys(lines: { qty: number }[]) {
-  if (lines.some((l) => !isOrderQty(l.qty))) throw new HttpError(400, "invalid_qty", "Order quantities come in fives: 5, 10, 15…");
+  if (lines.some((l) => !isOrderQty(l.qty))) throw new HttpError(400, "invalid_qty", "Quantity must be a whole number from 1 to 1000.");
 }
 
 /** Price an order without writing anything (used for the live preview and inside createOrder). */

@@ -704,7 +704,7 @@ function RecurringDialog({ clientId, rec, catalog, onClose, onSaved }: { clientI
                     </option>
                   ))}
                 </Select>
-                <QtySelect value={Number(l.qty)} onChange={(q) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: String(q) } : x)))} className="!w-24 shrink-0" />
+                <QtySelect value={Number(l.qty)} onChange={(q) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: String(q) } : x)))} className="!w-32 shrink-0" />
                 <button
                   className="btn btn-ghost btn-danger px-2"
                   onClick={() => setLines(lines.filter((_, j) => j !== i))}
