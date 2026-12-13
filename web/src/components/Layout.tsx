@@ -10,6 +10,7 @@ import { InboxProvider, NotificationBell, useInbox } from "./Inbox";
 import { InstallButton } from "./InstallButton";
 import { MoneyCloud } from "./MoneyCloud";
 import { SupportLink } from "./SupportLink";
+import { UndoButtons } from "./UndoButtons";
 import { Field, Modal, TextInput } from "./ui";
 
 export const pathFor = (m: Module) =>
@@ -211,6 +212,7 @@ function LayoutInner() {
         <div className="ms-auto flex flex-nowrap items-center justify-end gap-1 sm:gap-3">
           {!simple && <RateChip />}
           <InstallButton compact className="px-2.5 py-1.5 text-sm sm:px-3" />
+          {me.role.systemKey === "admin" && <UndoButtons />}
           {me.role.systemKey === "admin" && <MoneyCloud />}
           <SupportLink variant="icon" className="h-9 w-9 rounded-lg hover:bg-sunken" />
           <NotificationBell />

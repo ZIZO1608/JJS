@@ -51,7 +51,7 @@ taxesRouter.put(
     if (!before) throw notFound("tax");
     db.transaction((tx) => {
       tx.update(taxes).set({ ...body, updatedAt: nowIso(), syncedAt: null }).where(eq(taxes.id, id)).run();
-      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "tax", entityId: id, before: out(before), after: body });
+      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "tax", entityId: id, before: out(before), rowBefore: before, after: body });
     });
     res.json({ tax: out(db.select().from(taxes).where(eq(taxes.id, id)).get()!) });
   }),
@@ -66,7 +66,7 @@ taxesRouter.delete(
     if (!before) throw notFound("tax");
     db.transaction((tx) => {
       tx.update(taxes).set({ deletedAt: nowIso(), updatedAt: nowIso(), syncedAt: null }).where(eq(taxes.id, id)).run();
-      writeAudit(tx, { userId: req.user!.id, action: "delete", entity: "tax", entityId: id, before: out(before) });
+      writeAudit(tx, { userId: req.user!.id, action: "delete", entity: "tax", entityId: id, before: out(before), rowBefore: before });
     });
     res.json({ ok: true });
   }),

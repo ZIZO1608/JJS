@@ -84,7 +84,7 @@ lookupsRouter.put(
     if (!before) throw notFound("list item");
     db.transaction((tx) => {
       tx.update(lookups).set({ ...body, updatedAt: nowIso(), syncedAt: null }).where(eq(lookups.id, id)).run();
-      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: `lookup.${before.listType}`, entityId: id, before: out(before), after: body });
+      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: `lookup.${before.listType}`, entityId: id, before: out(before), rowBefore: before, after: body });
     });
     res.json({ item: out(db.select().from(lookups).where(eq(lookups.id, id)).get()!) });
   }),
@@ -100,7 +100,7 @@ lookupsRouter.delete(
     if (!before) throw notFound("list item");
     db.transaction((tx) => {
       tx.update(lookups).set({ deletedAt: nowIso(), updatedAt: nowIso(), syncedAt: null }).where(eq(lookups.id, id)).run();
-      writeAudit(tx, { userId: req.user!.id, action: "delete", entity: `lookup.${before.listType}`, entityId: id, before: out(before) });
+      writeAudit(tx, { userId: req.user!.id, action: "delete", entity: `lookup.${before.listType}`, entityId: id, before: out(before), rowBefore: before });
     });
     res.json({ ok: true });
   }),

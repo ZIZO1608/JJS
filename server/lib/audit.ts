@@ -1,5 +1,6 @@
 import { auditLog } from "../db/schema.js";
 import type { DB, Tx } from "../db/client.js";
+import { recordUndoStep } from "./undo.js";
 import { newId } from "./util.js";
 
 type AuditAction = (typeof auditLog.$inferInsert)["action"];
@@ -16,7 +17,16 @@ const scrub = (value: unknown): unknown => {
 
 export function writeAudit(
   tx: DB | Tx,
-  entry: { userId: string | null; action: AuditAction; entity: string; entityId?: string | null; before?: unknown; after?: unknown },
+  entry: {
+    userId: string | null;
+    action: AuditAction;
+    entity: string;
+    entityId?: string | null;
+    before?: unknown;
+    after?: unknown;
+    /** The untouched full row before the change, when `before` is trimmed for the log: lets the admin undo it. Not logged. */
+    rowBefore?: unknown;
+  },
 ) {
   tx.insert(auditLog)
     .values({
@@ -29,4 +39,5 @@ export function writeAudit(
       afterJson: entry.after === undefined ? null : JSON.stringify(scrub(entry.after)),
     })
     .run();
+  recordUndoStep(tx, entry);
 }

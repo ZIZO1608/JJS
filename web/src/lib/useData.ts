@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { get } from "./api";
+import { get, RELOAD_DATA } from "./api";
 
 /**
  * Last answer per path, so coming back to a screen shows it at once (then refreshes) instead of a spinner.
@@ -40,6 +40,11 @@ export function useData<T>(path: string | null) {
   }, [path]);
   useEffect(() => {
     void reload();
+  }, [reload]);
+  useEffect(() => {
+    const again = () => void reload();
+    window.addEventListener(RELOAD_DATA, again);
+    return () => window.removeEventListener(RELOAD_DATA, again);
   }, [reload]);
   return { data, error, loading, reload, setData };
 }
