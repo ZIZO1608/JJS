@@ -35,7 +35,7 @@ export const pathFor = (m: Module) =>
   } as Record<Module, string>)[m];
 
 /** Screens that are not a permission module of their own: they follow another module's permission. */
-type Extra = "day" | "deliveries" | "distribution" | "requests";
+type Extra = "day" | "deliveries" | "distribution" | "requests" | "discounts" | "qr";
 type NavKey = Module | Extra;
 const EXTRA: Record<Extra, { module: Module; action?: "edit"; to: string; ar: string; en: string }> = {
   day: { module: "dashboard", to: "/day", ar: "يومي", en: "My day" },
@@ -43,12 +43,14 @@ const EXTRA: Record<Extra, { module: Module; action?: "edit"; to: string; ar: st
   distribution: { module: "orders", action: "edit", to: "/distribution", ar: "التوزيع", en: "Distribution" },
   // answering client requests is for whoever may edit orders (admin, manager)
   requests: { module: "orders", action: "edit", to: "/requests", ar: "طلبات الزبائن", en: "Client requests" },
+  discounts: { module: "clients", action: "edit", to: "/discounts", ar: "الحسومات التلقائية", en: "Auto discounts" },
+  qr: { module: "orders", action: "edit", to: "/qr", ar: "غرفة الـ QR", en: "QR room" },
 };
 const isExtra = (k: NavKey): k is Extra => k in EXTRA;
 
 const FULL_GROUPS: NavKey[][] = [
   ["home", "day"],
-  ["orders", "deliveries", "requests", "distribution", "daily_close", "clients"],
+  ["orders", "deliveries", "requests", "distribution", "daily_close", "clients", "discounts", "qr"],
   ["menu", "warehouse", "purchasing", "costing"],
   ["expenses", "assets", "people", "reports"],
   ["users", "roles", "audit", "settings"],
