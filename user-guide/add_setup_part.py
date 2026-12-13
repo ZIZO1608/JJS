@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).parent
-SITE = "https://jjs.ahmad-zaven.io"
+SITE = "https://dashboard.jjs-sy.com"
 
 
 def shot(id_, callouts, size=None):

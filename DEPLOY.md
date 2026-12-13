@@ -1,18 +1,18 @@
 # Deploy online — Coolify on the VPS
 
 The app runs as one Docker container: the API and the web app on port **4310**, with the SQLite database in **`/data`**.
-Domain: **https://jjs.ahmad-zaven.io**
+Domains: **https://jjs-sy.com** (menu), **https://dashboard.jjs-sy.com** (staff), **https://portal.jjs-sy.com** (clients). See "Three addresses" below.
 
 ## 1. DNS
 
-At the DNS provider for `ahmad-zaven.io`, add an **A record**: name `jjs` → the VPS IP address.
-Check it with `nslookup jjs.ahmad-zaven.io` before going on.
+At the DNS provider for `jjs-sy.com` (Hostinger), add **A records** `@`, `dashboard`, `portal` → the VPS IP address, and keep `www` as a CNAME to `jjs-sy.com`.
+Check them with `nslookup dashboard.jjs-sy.com` before going on.
 
 ## 2. Create the app in Coolify
 
 1. **Projects → + New → Resource → Private Repository (with GitHub App)**. If GitHub is not connected yet, connect it under **Sources**. Pick this repository, branch `main`.
 2. **Build Pack:** `Dockerfile`. **Ports Exposes:** `4310` (if Coolify shows `3000`, that works too: the app follows the PORT Coolify gives it).
-3. **Domains:** `https://jjs.ahmad-zaven.io`. Coolify gets the free SSL certificate by itself.
+3. **Domains:** `https://jjs-sy.com,https://www.jjs-sy.com,https://dashboard.jjs-sy.com,https://portal.jjs-sy.com`. Coolify gets the free SSL certificates by itself.
 4. **Persistent Storage → + Add → Volume:** name `jjs-data`, destination path `/data`.
    **Do not skip this.** Without it, every redeploy wipes the database.
 5. **Environment Variables**: one login for each role. Tick "Is Secret" for the passwords.
@@ -46,7 +46,7 @@ Check it with `nslookup jjs.ahmad-zaven.io` before going on.
    - A user is created only if that username doesn't exist yet. **Changing a password here later does nothing.** Change it inside the app (Users page, or the user menu → Change password) or with the reset command below.
    - Leave a role's variables out to skip that role.
    - The Admin is created from these values, so a stranger who opens the site first cannot claim the setup page.
-6. **Deploy.** When the status turns green (healthy), open https://jjs.ahmad-zaven.io and log in.
+6. **Deploy.** When the status turns green (healthy), open https://dashboard.jjs-sy.com and log in.
 
 Every `git push` to `main` redeploys automatically when the GitHub App is connected. If it doesn't, turn on **Auto Deploy** in the app settings.
 
@@ -120,12 +120,13 @@ One app serves all three. Each address opens its own part:
 | `https://portal.jjs-sy.com` | Client portal |
 
 1. **DNS** (at the registrar or Cloudflare): A records `@`, `www`, `dashboard`, `portal` → the VPS IP. On Cloudflare keep them **DNS only** (grey cloud) until Coolify has the certificates.
-2. **Coolify → the app → Domains:** `https://jjs-sy.com,https://www.jjs-sy.com,https://dashboard.jjs-sy.com,https://portal.jjs-sy.com` (keep the old domain in the list for a while; it keeps working as before).
+2. **Coolify → the app → Domains:** `https://jjs-sy.com,https://www.jjs-sy.com,https://dashboard.jjs-sy.com,https://portal.jjs-sy.com`.
 3. **Environment variables:**
    ```
    JJS_MENU_HOST=jjs-sy.com
    JJS_DASHBOARD_HOST=dashboard.jjs-sy.com
    JJS_PORTAL_HOST=portal.jjs-sy.com
+   JJS_PUSH_SUBJECT=https://jjs-sy.com
    ```
 4. **Redeploy.**
 5. In the app: **Settings → Printing → Receipt link address** = `https://portal.jjs-sy.com`, and **Settings → Public menu** switched on.

@@ -10,7 +10,7 @@ import { getSetting, setSetting } from "../lib/settings.js";
  */
 
 /** Apple refuses keys signed with a localhost / made-up contact, so this must be a real address. */
-const SUBJECT = process.env.JJS_PUSH_SUBJECT || "https://jjs.ahmad-zaven.io";
+const SUBJECT = process.env.JJS_PUSH_SUBJECT || "https://jjs-sy.com";
 const TTL_SECONDS = 24 * 3600;
 const SEND_TIMEOUT_MS = 10_000;
 

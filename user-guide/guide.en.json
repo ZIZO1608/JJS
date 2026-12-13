@@ -46,7 +46,7 @@
         {
           "id": "install",
           "title": "Put JJ's ERP on the shop computer",
-          "intro": "JJ's ERP lives online at `https://jjs.ahmad-zaven.io`. Nothing needs to be installed from a USB: you open the address and install it as an app. Every update arrives by itself.",
+          "intro": "JJ's ERP lives online at `https://dashboard.jjs-sy.com`. Nothing needs to be installed from a USB: you open the address and install it as an app. Every update arrives by itself.",
           "tasks": [
             {
               "id": "install-app",
@@ -60,7 +60,7 @@
               ],
               "steps": [
                 "Open **Chrome**.",
-                "In the address bar, type `https://jjs.ahmad-zaven.io` and press `Enter`. The sign-in screen opens.",
+                "In the address bar, type `https://dashboard.jjs-sy.com` and press `Enter`. The sign-in screen opens.",
                 "At the right end of the address bar, click the small **Install** icon (a screen with an arrow). If you don't see it, click the **⋮** menu → **Cast, save and share** → **Install page as app**.",
                 "Click **Install**.",
                 {
@@ -266,7 +266,7 @@
                 },
                 "Type the shop's WhatsApp number in **WhatsApp number on receipts**. Leave it empty to use the shop phone.",
                 "Type a short line in **Line under the shop name**, for example `Instagram @jjsdeli`.",
-                "Keep **Digital receipt QR** ticked. In **Receipt link address**, type `https://jjs.ahmad-zaven.io`.",
+                "Keep **Digital receipt QR** ticked. In **Receipt link address**, type `https://portal.jjs-sy.com`.",
                 "Press **Save**.",
                 {
                   "text": "Print any receipt to check it. It shows the logo, the items, the total, a **PAID** stamp, a QR that opens this receipt online, and a QR to order on WhatsApp.",
@@ -295,7 +295,7 @@
         {
           "id": "start",
           "title": "Open the shop and sign in",
-          "intro": "JJ's ERP works online at `https://jjs.ahmad-zaven.io`. Everyone signs in with their own username, on the shop computer or on a phone.",
+          "intro": "JJ's ERP works online at `https://dashboard.jjs-sy.com`. Everyone signs in with their own username, on the shop computer or on a phone.",
           "tasks": [
             {
               "id": "start-shop",
@@ -305,7 +305,7 @@
               "steps": [
                 "Double-click **JJ's ERP** on the desktop (or click it on the taskbar).",
                 {
-                  "text": "If the icon is missing, open Chrome and go to `https://jjs.ahmad-zaven.io`.",
+                  "text": "If the icon is missing, open Chrome and go to `https://dashboard.jjs-sy.com`.",
                   "tip": "On a phone, open the same address and choose **Add to Home Screen** once."
                 }
               ],
@@ -1680,7 +1680,7 @@
     },
     {
       "action": "Open JJ's ERP",
-      "how": "Double-click **JJ's ERP** on the desktop, or open `https://jjs.ahmad-zaven.io`"
+      "how": "Double-click **JJ's ERP** on the desktop, or open `https://dashboard.jjs-sy.com`"
     },
     {
       "action": "Swap the printer roll",
