@@ -20,7 +20,7 @@ export const pathFor = (m: Module) =>
     daily_close: "/close",
     clients: "/clients",
     menu: "/products",
-    warehouse: "/warehouse",
+    warehouse: "/materials",
     purchasing: "/purchasing",
     costing: "/costing",
     expenses: "/expenses",
@@ -34,13 +34,12 @@ export const pathFor = (m: Module) =>
   } as Record<Module, string>)[m];
 
 /** Screens that are not a permission module of their own: they follow another module's permission. */
-type Extra = "day" | "deliveries" | "distribution" | "production" | "requests";
+type Extra = "day" | "deliveries" | "distribution" | "requests";
 type NavKey = Module | Extra;
 const EXTRA: Record<Extra, { module: Module; action?: "edit"; to: string; ar: string; en: string }> = {
   day: { module: "dashboard", to: "/day", ar: "يومي", en: "My day" },
   deliveries: { module: "orders", action: "edit", to: "/deliveries", ar: "طلبات التسليم", en: "Deliveries" },
   distribution: { module: "orders", action: "edit", to: "/distribution", ar: "التوزيع", en: "Distribution" },
-  production: { module: "warehouse", to: "/production", ar: "الإنتاج", en: "Production" },
   // answering client requests is for whoever may edit orders (admin, manager)
   requests: { module: "orders", action: "edit", to: "/requests", ar: "طلبات الزبائن", en: "Client requests" },
 };
@@ -49,11 +48,11 @@ const isExtra = (k: NavKey): k is Extra => k in EXTRA;
 const FULL_GROUPS: NavKey[][] = [
   ["home", "day"],
   ["orders", "deliveries", "requests", "distribution", "daily_close", "clients"],
-  ["production", "menu", "warehouse", "purchasing", "costing"],
+  ["menu", "warehouse", "purchasing", "costing"],
   ["expenses", "assets", "people", "reports"],
   ["users", "roles", "audit", "settings"],
 ];
-const SIMPLE_ITEMS: NavKey[] = ["home", "day", "orders", "deliveries", "requests", "production", "warehouse", "distribution", "clients", "daily_close", "expenses", "reports"];
+const SIMPLE_ITEMS: NavKey[] = ["home", "day", "orders", "deliveries", "requests", "warehouse", "distribution", "clients", "daily_close", "expenses", "reports"];
 
 function RateChip() {
   const { t } = useI18n();

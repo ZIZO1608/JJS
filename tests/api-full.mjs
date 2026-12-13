@@ -239,6 +239,17 @@ await step("purchase: stock in, weighted average cost, paid from main box", asyn
   assert.ok(near(after.avgCostUsd, 10, 0.001), `avg cost ${after.avgCostUsd} (half at 9, half at 11)`);
 });
 
+await step("materials: a box material, received and bought without choosing a place", async () => {
+  const m = ok(await admin("POST", "/stock/items", { kind: "packaging", nameAr: "علب كرتون", nameEn: "Paper boxes", unitCode: "box", avgCostUsd: 2 }), 201).row;
+  assert.equal(m.unitCode, "box");
+  ok(await admin("POST", "/stock/receive", { itemId: m.id, qty: 5, unitCostUsd: 2 }), 201);
+  const sup = ok(await admin("GET", "/purchases/suppliers")).rows[0];
+  ok(await admin("POST", "/purchases", { supplierId: sup.id, currency: "USD", lines: [{ itemId: m.id, qty: 5, unitPrice: 4 }] }), 201);
+  const after = ok(await admin("GET", "/stock/items")).rows.find((i) => i.id === m.id);
+  assert.ok(near(after.qty, 10, 0.001), `qty ${after.qty}`);
+  assert.ok(near(after.avgCostUsd, 3, 0.001), `avg cost ${after.avgCostUsd}`);
+});
+
 await step("expense with + Add new item, paid from main box", async () => {
   const cats = ok(await admin("GET", "/lookups?type=expense_category")).items;
   const it = ok(await admin("POST", "/lookups", { listType: "expense_item", nameAr: "صيانة البرّاد", nameEn: "Fridge repair" }), 201).item;

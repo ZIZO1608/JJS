@@ -9,24 +9,12 @@ import { useData } from "../lib/useData";
 import type { PeriodReport } from "../lib/types";
 import { payStatusLabel, timeOf, type OrderRow } from "./orders/shared";
 
-interface AlertBatch {
-  id: string;
-  batchCode: string;
-  nameAr: string;
-  nameEn: string;
-  unitCode: string;
-  qtyLeft: number;
-  expiresAt: string | null;
-}
 interface Dashboard {
   date: string;
   today: PeriodReport;
   week: { date: string; salesUsd: number; orders: number }[];
   recent: (OrderRow & { createdAt?: string })[];
   alerts: {
-    expired: AlertBatch[];
-    expiresToday: AlertBatch[];
-    lowStock: { id: string; nameAr: string; nameEn: string; unitCode: string; qty: number; minLevel: number }[];
     nearCreditLimit: { id: string; name: string; balanceUsd: number; limitUsd: number }[];
     repCash: { id: string; nameAr: string; nameEn: string; currency: Currency; balance: number }[];
     overdueClients?: { id: string; name: string; balanceUsd: number; overdueDays: number }[];
@@ -64,7 +52,7 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
   const dueExp = a.dueExpenses ?? [];
   const supOverdue = a.suppliersOverdueUsd ?? 0;
   const alertCount =
-    a.expired.length + a.expiresToday.length + a.lowStock.length + a.nearCreditLimit.length + a.repCash.length + overdue.length + dueExp.length + (supOverdue > 0.009 ? 1 : 0);
+    a.nearCreditLimit.length + a.repCash.length + overdue.length + dueExp.length + (supOverdue > 0.009 ? 1 : 0);
   const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(lang === "ar" ? "ar-SY-u-nu-latn" : "en-GB", { weekday: "short", day: "numeric" });
 
   return (
@@ -93,27 +81,6 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
         <section className="card mb-4 border-warn/60">
           <h2 className="mb-2 font-semibold">{tr("تنبيهات", "Needs attention")}</h2>
           <ul className="grid gap-1.5 text-sm">
-            {a.expired.length > 0 && (
-              <li>
-                <Link to="/warehouse/fridge" className="text-bad hover:underline">
-                  {tr("منتهي الصلاحية", "Expired")}: {a.expired.map((b) => `${pick(b)} (${b.batchCode})`).join("، ")}
-                </Link>
-              </li>
-            )}
-            {a.expiresToday.length > 0 && (
-              <li>
-                <Link to="/warehouse/fridge" className="text-warn hover:underline">
-                  {tr("ينتهي اليوم", "Expires today")}: {a.expiresToday.map((b) => `${pick(b)} (${b.batchCode})`).join("، ")}
-                </Link>
-              </li>
-            )}
-            {a.lowStock.length > 0 && (
-              <li>
-                <Link to="/warehouse/items" className="text-warn hover:underline">
-                  {tr("مخزون قليل", "Low stock")}: {a.lowStock.map((i) => `${pick(i)} ${qty(i.qty)}/${qty(i.minLevel)} ${i.unitCode}`).join("، ")}
-                </Link>
-              </li>
-            )}
             {a.nearCreditLimit.map((c) => (
               <li key={c.id}>
                 <Link to={`/clients/${c.id}`} className="text-warn hover:underline">

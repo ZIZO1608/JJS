@@ -124,7 +124,7 @@ export interface Warehouse extends Named {
 export interface StockItem extends Named {
   kind: "ingredient" | "packaging" | "product";
   productId: string | null;
-  unitCode: "kg" | "g" | "l" | "ml" | "pc" | "pack" | "carton";
+  unitCode: "kg" | "g" | "l" | "ml" | "pc" | "pack" | "carton" | "box";
   packUnit: string;
   packSize: number;
   supplierId: string | null;

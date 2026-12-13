@@ -8,12 +8,11 @@ import { DashboardPage } from "./Dashboard";
 import { FiveAnswersCard } from "./five/FiveAnswers";
 
 /** What each big button on the simple home is for (manager & members). */
-const SIMPLE_TILES: { m: Module; icon?: "production" | "distribution" | "deliveries"; to?: string; ar: string; en: string; titleAr?: string; titleEn?: string }[] = [
+const SIMPLE_TILES: { m: Module; icon?: "distribution" | "deliveries"; to?: string; ar: string; en: string; titleAr?: string; titleEn?: string }[] = [
   { m: "orders", to: "/orders/new", titleAr: "فاتورة جديدة", titleEn: "New invoice", ar: "فاتورة لمحل أو زبون، دفع كامل أو جزئي، واطبعها", en: "Invoice a shop or client, full or part payment, and print it" },
   { m: "orders", icon: "deliveries", to: "/deliveries", titleAr: "طلبات التسليم", titleEn: "Deliveries", ar: "اطبع الطلب، علّم إنو تسلّم، وسجّل إذا استلمت المصاري", en: "Print the order, tick it delivered, and say if you got the money" },
-  { m: "warehouse", icon: "production", to: "/production/new", titleAr: "إنتاج الصبح", titleEn: "Morning production", ar: "اعمل دفعة بكل الأصناف واطبع الملصقات", en: "Make the batch for every product and print labels" },
   { m: "orders", icon: "distribution", to: "/distribution/route", titleAr: "خط التوزيع", titleEn: "Route sheet", ar: "المحلات اليوم، بالأمانة، والمرتجعات", en: "Today's shops, consignment and returns" },
-  { m: "warehouse", ar: "البرّاد، الهدر والجرد", en: "Fridge, waste and counts" },
+  { m: "warehouse", ar: "المواد: أضف مادة واستلم كمية", en: "Materials: add one and receive stock" },
   { m: "clients", ar: "سجّل دفعة من زبون وشوف رصيده", en: "Record a client's payment and see the balance" },
   { m: "orders", ar: "طلبات اليوم والتوصيل", en: "Today's orders and deliveries" },
   { m: "expenses", ar: "سجّل مصروف انصرف اليوم", en: "Record money spent today" },
@@ -62,11 +61,6 @@ export function HomePage() {
             {can("orders", "create") && (
               <Link to="/orders/new" className="btn btn-primary">
                 {tr("+ طلب جديد", "+ New order")}
-              </Link>
-            )}
-            {can("warehouse", "create") && (
-              <Link to="/production/new" className="btn">
-                {tr("إنتاج وملصقات", "Make & label")}
               </Link>
             )}
             {can("orders", "view") && (

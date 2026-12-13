@@ -135,56 +135,6 @@ function BoxFlow({ f }: { f: NonNullable<DayView["cashFlow"]> }) {
   );
 }
 
-/** Made vs sold, straight from the stock moves. */
-function MadeVsSold({ rows }: { rows: NonNullable<DayView["production"]> }) {
-  const { tr, pick } = useI18n();
-  if (!rows.length) return null;
-  return (
-    <div className="card overflow-x-auto">
-      <h3 className="mb-2 font-semibold">{tr("المُنتَج مقابل المباع", "Made vs sold")}</h3>
-      <table className="w-full text-sm">
-        <thead>
-          <tr>
-            <th className="th">{tr("الصنف", "Product")}</th>
-            <th className="th text-end">{tr("من أمس", "From yesterday")}</th>
-            <th className="th text-end">{tr("انصنع", "Made")}</th>
-            <th className="th text-end">{tr("انباع", "Sold")}</th>
-            <th className="th text-end">{tr("بالأمانة", "Consigned")}</th>
-            <th className="th text-end">{tr("رجع", "Returned")}</th>
-            <th className="th text-end">{tr("تالف", "Wasted")}</th>
-            <th className="th text-end">{tr("باقي", "Left")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.productId ?? i}>
-              <td className="td font-semibold">{pick(r)}</td>
-              <td className="td text-end num">{qty(r.opening)}</td>
-              <td className="td text-end num">{qty(r.made)}</td>
-              <td className="td text-end num">
-                {qty(r.fromFridge)}
-                {r.madeFresh > 0 && (
-                  <span className="text-xs text-faint">
-                    {" "}
-                    (+{qty(r.madeFresh)} {tr("طازة", "fresh")})
-                  </span>
-                )}
-              </td>
-              <td className="td text-end num">{qty(r.consigned)}</td>
-              <td className="td text-end num">{qty(r.returnedIn)}</td>
-              <td className={`td text-end num ${r.wasted > 0 ? "text-bad" : ""}`}>{qty(r.wasted)}</td>
-              <td className="td text-end num font-semibold">{qty(r.closing)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.some((r) => Math.abs(r.counted) > 0.001) && (
-        <p className="mt-2 text-xs text-muted">{tr("في فروقات جرد مسجّلة: شوف المستودع ← الحركات.", "Count differences were recorded: see Warehouse → Moves.")}</p>
-      )}
-    </div>
-  );
-}
-
 /** "+12%" against the day before, when there is a day before to compare with. */
 function Trend({ now, before }: { now: number; before: number }) {
   const { tr } = useI18n();
@@ -513,7 +463,6 @@ export function DailyClosePage() {
   };
 
   const [taken, setTaken] = useState<Record<string, boolean>>({});
-  const [trash, setTrash] = useState<Record<string, boolean>>({});
   const d = view.data;
   const box = d?.mainBox;
   const isToday = date === today();
@@ -530,8 +479,6 @@ export function DailyClosePage() {
   // the server leaves the expected amount out for whoever counts blind; it shows once the day is closed
   const blind = box?.expected === null;
   const expected = box?.expected != null ? Math.round((box.expected + handedTotal) * 100) / 100 : 0;
-  const leftovers = d?.leftovers ?? [];
-  const wasteIds = isToday ? leftovers.filter((b) => trash[b.batchId] ?? b.expired).map((b) => b.batchId) : [];
   const c = num(counted);
   const diff = box && !blind && !Number.isNaN(c) ? Math.round((c - expected) * 100) / 100 : null;
   const big = simple;
@@ -540,7 +487,7 @@ export function DailyClosePage() {
     <div>
       <PageHeader
         title={tr("إقفال اليوم", "Close the day")}
-        subtitle={tr("علّم كاش المندوبين، عدّ الصندوق، قرر شو بيضل بالبرّاد — وكبسة وحدة بتقفل كل شي.", "Tick the delivery cash, count the box, decide what stays in the fridge — one button does it all.")}
+        subtitle={tr("علّم كاش المندوبين، عدّ الصندوق — وكبسة وحدة بتقفل كل شي.", "Tick the delivery cash, count the box — one button does it all.")}
         actions={
           <div className="flex items-center gap-2">
             {can("daily_close", "edit") && isToday && (
@@ -587,7 +534,6 @@ export function DailyClosePage() {
           </div>
           <DayStory r={d.day.totals ?? d.report} h={d.highlights} date={date} closed showCollected />
           <DaySummary r={d.day.totals ?? d.report} cash={d.day.totals?.cash} />
-          {d.production && <MadeVsSold rows={d.production} />}
         </div>
       ) : (
         <div className="grid gap-4">
@@ -596,7 +542,6 @@ export function DailyClosePage() {
             steps={[
               { label: tr("كاش المندوبين", "Delivery cash"), done: repCash.length === 0 || repCash.every((r) => taken[r.boxId] ?? true) },
               { label: tr("عدّ الصندوق", "Count the box"), done: counted !== "" && !Number.isNaN(c) },
-              ...(isToday && leftovers.length > 0 ? [{ label: tr("البرّاد", "The fridge"), done: Object.keys(trash).length > 0 || leftovers.every((b) => b.expired) }] : []),
               { label: tr("اقفل اليوم", "Lock the day"), done: false },
             ]}
           />
@@ -675,43 +620,6 @@ export function DailyClosePage() {
             </div>
           </section>
 
-          {/* part 3: what is left in the fridge */}
-          {isToday && leftovers.length > 0 && (
-            <section className="card">
-              <h2 className={`mb-1 font-bold ${big ? "text-xl" : "text-lg"}`}>3 · {tr("شو ضل بالبرّاد؟", "What's left in the fridge?")}</h2>
-              <p className="mb-3 text-sm text-muted">{tr("المنتهي معلّم للزبالة لحالو. غيّر اللي بدك.", "Expired ones are already marked for the trash. Change any you like.")}</p>
-              <div className="grid gap-2">
-                {leftovers.map((b) => {
-                  const toTrash = trash[b.batchId] ?? b.expired;
-                  return (
-                    <div key={b.batchId} className="flex flex-wrap items-center gap-3 rounded-xl border border-line px-3 py-2">
-                      <div className="min-w-0">
-                        <div className="font-semibold">
-                          {pick(b)} · <span className="num">{qty(b.qty)}</span>
-                        </div>
-                        <div className="text-xs text-muted">
-                          <span className="ltr">{b.batchCode}</span>
-                          {b.expiresAt && ` · ${tr("بتخلص", "expires")} ${fmtDate(b.expiresAt, true)}`}
-                          {b.expired && <span className="ms-1 font-semibold text-bad">{tr("منتهي", "expired")}</span>}
-                        </div>
-                      </div>
-                      <div className="ms-auto inline-flex rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={pick(b)}>
-                        <button type="button" role="radio" aria-checked={!toTrash} onClick={() => setTrash({ ...trash, [b.batchId]: false })} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${!toTrash ? "bg-surface text-good shadow-sm" : "text-muted"}`}>
-                          🧊 {tr("لبكرا", "Keep")}
-                        </button>
-                        <button type="button" role="radio" aria-checked={toTrash} onClick={() => setTrash({ ...trash, [b.batchId]: true })} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${toTrash ? "bg-surface text-bad shadow-sm" : "text-muted"}`}>
-                          🗑️ {tr("للزبالة", "Trash")}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {d.production && d.production.length > 0 && !simple && <MadeVsSold rows={d.production} />}
-
           {/* last: one button does it all */}
           <section className="card border-ink/30">
             <h2 className={`mb-2 font-bold ${big ? "text-xl" : "text-lg"}`}>{tr("اقفل اليوم", "Lock the day")}</h2>
@@ -724,7 +632,6 @@ export function DailyClosePage() {
             <ul className="mb-3 grid gap-1 text-sm">
               <li className={handover.length ? "text-good" : "text-muted"}>{handover.length ? `✓ ${tr(`استلام كاش من ${handover.length} مندوب`, `Receive cash from ${handover.length} delivery person(s)`)}` : `· ${tr("ما في كاش مندوبين", "No delivery cash")}`}</li>
               <li className={counted !== "" && !Number.isNaN(c) ? "text-good" : "text-warn"}>{counted !== "" && !Number.isNaN(c) ? `✓ ${tr("الصندوق معدود", "Cash counted")}` : `• ${tr("لسا ما عدّيت الصندوق", "Cash not counted yet")}`}</li>
-              {wasteIds.length > 0 && <li className="text-bad">🗑️ {tr(`${wasteIds.length} دفعة للزبالة`, `${wasteIds.length} batch(es) to the trash`)}</li>}
             </ul>
             <p className="mb-3 text-xs text-muted">
               {tr(
@@ -807,9 +714,9 @@ export function DailyClosePage() {
           onYes={() => {
             setConfirm(null);
             void run(
-              () => post(`/days/${date}/close`, { counted: c, handoverBoxIds: handover.map((r) => r.boxId), wasteBatchIds: wasteIds }),
+              () => post(`/days/${date}/close`, { counted: c, handoverBoxIds: handover.map((r) => r.boxId) }),
               tr("تم إقفال اليوم", "Day closed"),
-            ).then(() => (setCounted(""), setTaken({}), setTrash({})));
+            ).then(() => (setCounted(""), setTaken({})));
           }}
         />
       )}

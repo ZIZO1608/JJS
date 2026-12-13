@@ -8,7 +8,7 @@ import { can, requirePerm } from "../lib/auth.js";
 import { assertDayOpen, localDate, round4 } from "../lib/biz.js";
 import { crudRouter } from "../lib/crud.js";
 import { h, HttpError, notFound, nowIso, parse } from "../lib/util.js";
-import { addStock, itemQty, produceBatch, takeFromBatch, takeStock } from "../services/stock.js";
+import { addStock, defaultLocation, itemQty, produceBatch, takeFromBatch, takeStock } from "../services/stock.js";
 
 export const stockRouter = Router();
 const names = { nameAr: z.string().trim().min(1).max(80), nameEn: z.string().trim().min(1).max(80) };
@@ -45,7 +45,7 @@ stockRouter.use(
 const itemSchema = z.object({
   kind: z.enum(["ingredient", "packaging"]),
   ...names,
-  unitCode: z.enum(["kg", "g", "l", "ml", "pc", "pack", "carton"]),
+  unitCode: z.enum(["kg", "g", "l", "ml", "pc", "pack", "carton", "box"]),
   minLevel: z.number().min(0).default(0),
   packUnit: z.string().trim().max(30).default(""),
   packSize: z.number().min(0).default(0),
@@ -53,6 +53,9 @@ const itemSchema = z.object({
   avgCostUsd: z.number().min(0).default(0),
   active: z.boolean().default(true),
 });
+
+/** "box" joins the unit list in the schema; the cast keeps this compiling on a schema that has not got it yet. */
+type ItemUnit = (typeof items.$inferInsert)["unitCode"];
 
 const itemOut = (i: typeof items.$inferSelect) => {
   const qty = round4(itemQty(db, i.id));
@@ -82,7 +85,7 @@ stockRouter.post(
     if (!can(req.user, "costing", "see_cost")) body.avgCostUsd = 0;
     const id = crypto.randomUUID();
     db.transaction((tx) => {
-      tx.insert(items).values({ id, ...body }).run();
+      tx.insert(items).values({ id, ...body, unitCode: body.unitCode as ItemUnit }).run();
       writeAudit(tx, { userId: req.user!.id, action: "create", entity: "item", entityId: id, after: body });
     });
     res.status(201).json({ row: itemOut(db.select().from(items).where(eq(items.id, id)).get()!) });
@@ -205,14 +208,14 @@ stockRouter.post(
   requirePerm("warehouse", "create"),
   h((req, res) => {
     const body = parse(
-      z.object({ itemId: z.string(), locationId: z.string(), qty: z.number().positive(), unitCostUsd: z.number().min(0).optional(), expiresAt: z.string().nullable().optional(), note: z.string().max(200).optional() }),
+      z.object({ itemId: z.string(), locationId: z.string().optional(), qty: z.number().positive(), unitCostUsd: z.number().min(0).optional(), expiresAt: z.string().nullable().optional(), note: z.string().max(200).optional() }),
       req.body,
     );
     const item = db.select().from(items).where(eq(items.id, body.itemId)).get();
     if (!item) throw notFound("item");
     const out = db.transaction((tx) => {
       assertDayOpen(tx, localDate());
-      const r = addStock(tx, { itemId: body.itemId, locationId: body.locationId, qty: body.qty, unitCostUsd: (can(req.user, "costing", "see_cost") ? body.unitCostUsd : undefined) ?? item.avgCostUsd, type: "adjust", expiresAt: body.expiresAt ?? null }, ctxOf(req, "receive", body.note));
+      const r = addStock(tx, { itemId: body.itemId, locationId: body.locationId ?? defaultLocation(tx), qty: body.qty, unitCostUsd: (can(req.user, "costing", "see_cost") ? body.unitCostUsd : undefined) ?? item.avgCostUsd, type: "adjust", expiresAt: body.expiresAt ?? null }, ctxOf(req, "receive", body.note));
       writeAudit(tx, { userId: req.user!.id, action: "create", entity: "stock.receive", entityId: r.batchId, after: body });
       return r;
     });
@@ -337,8 +340,7 @@ stockRouter.post(
       const diff = round4(body.counted - have);
       if (diff < 0) takeStock(tx, { itemId: item.id, qty: -diff, type: "count", skipExpired: false }, { ...ctx, note: "stock count" });
       if (diff > 0) {
-        const loc = body.locationId ?? tx.select({ id: locations.id }).from(locations).where(isNull(locations.deletedAt)).get()?.id;
-        if (!loc) throw new HttpError(409, "no_location", "Add a location first.");
+        const loc = body.locationId ?? defaultLocation(tx);
         addStock(tx, { itemId: item.id, locationId: loc, qty: diff, unitCostUsd: item.avgCostUsd, type: "count" }, ctx);
       }
       // A count of 0 also clears the remaining batches so nothing ghost is left.

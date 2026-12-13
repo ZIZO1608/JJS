@@ -42,7 +42,6 @@ const PeoplePage = lazy(() => loadPeople().then((m) => ({ default: m.PeoplePage 
 const loadPrint = () => import("./pages/print/Print");
 const PrintClientReport = lazy(() => loadPrint().then((m) => ({ default: m.PrintClientReport })));
 const PrintClientsSheet = lazy(() => loadPrint().then((m) => ({ default: m.PrintClientsSheet })));
-const PrintLabels = lazy(() => loadPrint().then((m) => ({ default: m.PrintLabels })));
 const PrintReceipt = lazy(() => loadPrint().then((m) => ({ default: m.PrintReceipt })));
 const PrintReport = lazy(() => loadPrint().then((m) => ({ default: m.PrintReport })));
 const PrintStatement = lazy(() => loadPrint().then((m) => ({ default: m.PrintStatement })));
@@ -59,14 +58,12 @@ const loadSettings = () => import("./pages/settings/Settings");
 const SettingsPage = lazy(() => loadSettings().then((m) => ({ default: m.SettingsPage })));
 const loadUsers = () => import("./pages/Users");
 const UsersPage = lazy(() => loadUsers().then((m) => ({ default: m.UsersPage })));
-const loadWarehouse = () => import("./pages/warehouse/Warehouse");
-const WarehousePage = lazy(() => loadWarehouse().then((m) => ({ default: m.WarehousePage })));
+const loadMaterials = () => import("./pages/materials/Materials");
+const MaterialsPage = lazy(() => loadMaterials().then((m) => ({ default: m.MaterialsPage })));
 const loadDistribution = () => import("./pages/distribution/Distribution");
 const DistributionPage = lazy(() => loadDistribution().then((m) => ({ default: m.DistributionPage })));
 const loadPrintroute = () => import("./pages/distribution/PrintRoute");
 const PrintRouteSheet = lazy(() => loadPrintroute().then((m) => ({ default: m.PrintRouteSheet })));
-const loadProduction = () => import("./pages/production/Production");
-const ProductionPage = lazy(() => loadProduction().then((m) => ({ default: m.ProductionPage })));
 const loadRequests = () => import("./pages/requests/Requests");
 const RequestsPage = lazy(() => loadRequests().then((m) => ({ default: m.RequestsPage })));
 
@@ -103,7 +100,6 @@ export function App() {
           <Routes>
           {/* print views: no menus, sized for the printer */}
           <Route path="print/receipt/:id" element={g("orders", <PrintReceipt />)} />
-          <Route path="print/labels" element={g("warehouse", <PrintLabels />)} />
           <Route path="print/statement/:id" element={g("clients", <PrintStatement />)} />
           <Route path="print/invoice-design/:id" element={g("clients", <PrintInvoiceDesign />, "edit")} />
           <Route path="print/report" element={g("reports", <PrintReport />)} />
@@ -121,13 +117,15 @@ export function App() {
             <Route path="requests" element={g("orders", <RequestsPage />, "edit")} />
             <Route path="close" element={g("daily_close", <DailyClosePage />)} />
             <Route path="distribution/*" element={g("orders", <DistributionPage />, "edit")} />
-            <Route path="production/*" element={g("warehouse", <ProductionPage />)} />
+            {/* the warehouse and production screens are gone; old links land on Materials / Home */}
+            <Route path="production/*" element={<Navigate to="/" replace />} />
             <Route path="clients" element={g("clients", <ClientsPage />)} />
             <Route path="clients/:id" element={g("clients", <ClientDetailPage />)} />
             <Route path="products/*" element={g("menu", <MenuPage />)} />
             {/* the staff products page used to live at /menu (now the public menu page) */}
             <Route path="menu/*" element={<OldMenuLink />} />
-            <Route path="warehouse/*" element={g("warehouse", <WarehousePage />)} />
+            <Route path="materials" element={g("warehouse", <MaterialsPage />)} />
+            <Route path="warehouse/*" element={<Navigate to="/materials" replace />} />
             <Route path="purchasing/*" element={g("purchasing", <PurchasingPage />)} />
             <Route path="costing/*" element={g("costing", <CostingPage />)} />
             <Route path="expenses" element={g("expenses", <ExpensesPage />)} />

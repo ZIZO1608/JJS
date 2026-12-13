@@ -180,7 +180,7 @@ export function ensureProductItem(tx: Q, productId: string) {
   return id;
 }
 
-/** The first fridge location, used as the default place for finished products. */
+/** The first fridge location, used as the default place for finished products (any place when there is no fridge). */
 export function defaultFridgeLocation(tx: Q) {
   const row = tx
     .select({ id: locations.id })
@@ -189,7 +189,27 @@ export function defaultFridgeLocation(tx: Q) {
     .where(and(eq(warehouses.kind, "fridge"), isNull(locations.deletedAt), eq(locations.active, true)))
     .orderBy(asc(warehouses.sort), asc(locations.createdAt))
     .get();
-  return row?.id ?? null;
+  return row?.id ?? defaultLocation(tx);
+}
+
+/**
+ * The place stock goes when nobody chooses one. The shop no longer manages places in the app,
+ * so this takes the first active place and quietly creates one ("Store · General") when there is none.
+ */
+export function defaultLocation(tx: Q) {
+  const row = tx
+    .select({ id: locations.id })
+    .from(locations)
+    .innerJoin(warehouses, eq(locations.warehouseId, warehouses.id))
+    .where(and(isNull(locations.deletedAt), eq(locations.active, true), isNull(warehouses.deletedAt)))
+    .orderBy(asc(warehouses.sort), asc(locations.createdAt))
+    .get();
+  if (row) return row.id;
+  const whId = newId();
+  tx.insert(warehouses).values({ id: whId, nameAr: "المخزن", nameEn: "Store", kind: "store" }).run();
+  const id = newId();
+  tx.insert(locations).values({ id, warehouseId: whId, nameAr: "عام", nameEn: "General" }).run();
+  return id;
 }
 
 /**

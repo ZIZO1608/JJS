@@ -11,8 +11,8 @@ import { money, num, pct, qty as fq, today, usd, type Currency } from "../lib/fo
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import { useData } from "../lib/useData";
-import type { CashBox, Location, StockItem, Warehouse } from "../lib/types";
-import { ActionDialog, Check, CurrencySelect, DeleteConfirm, NumInput, RowActions, unitOf, useSaver } from "./kit";
+import type { CashBox, StockItem } from "../lib/types";
+import { ActionDialog, Check, CostInput, CurrencySelect, DeleteConfirm, NumInput, RowActions, unitCostFrom, unitOf, useSaver, type CostMode } from "./kit";
 
 type Item = StockItem & { packUnit?: string; packSize?: number; supplierId?: string | null };
 
@@ -48,7 +48,7 @@ interface PurchaseRow {
   note: string;
 }
 interface PurchaseDetail extends PurchaseRow {
-  lines: { id: string; itemId: string; nameAr: string; nameEn: string; unitCode: string; qty: number; unitPrice: number; expiresAt: string | null; location: { nameAr: string; nameEn: string } }[];
+  lines: { id: string; itemId: string; nameAr: string; nameEn: string; unitCode: string; qty: number; unitPrice: number }[];
 }
 
 /** Shrink a photo of an invoice to a JPEG data URL (≤1600 px, ≲1 MB). */
@@ -108,15 +108,6 @@ function PhotoPick({ value, onChange }: { value: string; onChange: (v: string) =
     </div>
   );
 }
-
-const usePlaces = () => {
-  const locs = useData<{ rows: Location[] }>("/stock/locations");
-  const whs = useData<{ rows: Warehouse[] }>("/stock/warehouses");
-  return (locs.data?.rows ?? [])
-    .filter((l) => l.active)
-    .map((l) => ({ ...l, wh: whs.data?.rows.find((w) => w.id === l.warehouseId) }))
-    .filter((l) => l.wh);
-};
 
 /* ---------- list ---------- */
 /** Two buttons: pay in dollars or in Syrian pounds, whatever the bill was written in. */
@@ -227,7 +218,6 @@ function DetailDialog({ id, onClose, onPay }: { id: string; onClose: () => void;
                     {fq(l.qty)} {unitOf(l.unitCode, lang)}
                   </td>
                   <td className="td num ltr">× {money(l.unitPrice, p.currency, lang)}</td>
-                  <td className="td text-muted">{pick(l.location)}</td>
                 </tr>
               ))}
             </tbody>
@@ -339,11 +329,13 @@ interface Line {
   itemId: string;
   qty: string;
   inPacks: boolean;
+  /** What was typed: the price of one unit (or pack), or the line's total, as `priceMode` says. */
   unitPrice: string;
-  locationId: string;
-  expires: string;
+  priceMode: CostMode;
 }
-const emptyLine = (): Line => ({ itemId: "", qty: "", inPacks: false, unitPrice: "", locationId: "", expires: "" });
+const emptyLine = (): Line => ({ itemId: "", qty: "", inPacks: false, unitPrice: "", priceMode: "unit" });
+/** The line's price per unit (or per pack when bought in packs). */
+const lineUnitPrice = (l: Line) => unitCostFrom(l.priceMode, l.unitPrice, num(l.qty) || 0);
 
 function NewTab() {
   const { tr, pick, lang, err } = useI18n();
@@ -353,19 +345,18 @@ function NewTab() {
   const items = useData<{ rows: Item[] }>("/stock/items");
   const suppliers = useData<{ rows: Supplier[] }>("/purchases/suppliers");
   const boxes = useData<{ rows: CashBox[] }>("/money/boxes");
-  const places = usePlaces();
   const [f, setF] = useState({ supplierId: "", supplierRef: "", currency: (s?.defaultCurrency ?? "SYP") as Currency, discount: "", discountMode: "amount" as "pct" | "amount", transport: "", dueDate: "", paid: "", boxId: "", note: "", photo: "" });
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [busy, setBusy] = useState(false);
   const itemList = (items.data?.rows ?? []).filter((i) => i.kind !== "product" && i.active);
   const byId = new Map(itemList.map((i) => [i.id, i]));
-  const sub = lines.reduce((t, l) => t + (num(l.qty) || 0) * (num(l.unitPrice) || 0), 0);
+  const sub = lines.reduce((t, l) => t + (l.priceMode === "total" ? num(l.unitPrice) || 0 : (num(l.qty) || 0) * (num(l.unitPrice) || 0)), 0);
   const discountMode: DiscountMode = f.discountMode === "pct" ? "pct" : f.currency;
   const discountRead = readDiscount(discountMode, f.discount, f.currency, sub);
   // The server keeps the amount, so a percentage becomes money here.
   const discountValue = discountRead.pct > 0 ? Math.round(sub * discountRead.pct) / 100 : discountRead.amount;
   const total = Math.max(0, sub - discountValue + (num(f.transport) || 0));
-  const valid = lines.filter((l) => l.itemId && num(l.qty) > 0 && l.unitPrice !== "" && l.locationId);
+  const valid = lines.filter((l) => l.itemId && num(l.qty) > 0 && l.unitPrice !== "" && !Number.isNaN(lineUnitPrice(l)));
   const setLine = (i: number, p: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const fx = useData<{ rate: number | null }>("/fx/current");
   /** The material's current cost as a starting price, per unit or per pack, in this invoice's currency. */
@@ -376,7 +367,8 @@ function NewTab() {
     return fx.data?.rate ? String(Math.round(cost * fx.data.rate)) : "";
   };
   /** Fills the price while it is still empty or still our own suggestion, never over what was typed. */
-  const repriced = (l: Line, it: Item | undefined, inPacks: boolean) => (l.unitPrice === "" || l.unitPrice === costPrice(byId.get(l.itemId), l.inPacks) ? costPrice(it, inPacks) : l.unitPrice);
+  const repriced = (l: Line, it: Item | undefined, inPacks: boolean) =>
+    l.priceMode === "unit" && (l.unitPrice === "" || l.unitPrice === costPrice(byId.get(l.itemId), l.inPacks)) ? costPrice(it, inPacks) : l.unitPrice;
   const supplier = suppliers.data?.rows.find((x) => x.id === f.supplierId);
   const save = async () => {
     setBusy(true);
@@ -392,7 +384,7 @@ function NewTab() {
         boxId: num(f.paid) > 0 ? f.boxId : null,
         note: f.note,
         photo: f.photo,
-        lines: valid.map((l) => ({ itemId: l.itemId, qty: num(l.qty), inPacks: l.inPacks, unitPrice: num(l.unitPrice), locationId: l.locationId, expiresAt: l.expires ? new Date(`${l.expires}T23:59:00`).toISOString() : null })),
+        lines: valid.map((l) => ({ itemId: l.itemId, qty: num(l.qty), inPacks: l.inPacks, unitPrice: lineUnitPrice(l) })),
       });
       toast(tr(`انحفظت فاتورة الشراء #${r.purchase.number}`, `Purchase #${r.purchase.number} saved`));
       nav("/purchasing/list");
@@ -432,7 +424,7 @@ function NewTab() {
           const it = byId.get(l.itemId);
           const pack = it?.packSize && it.packSize > 0 ? it : null;
           return (
-            <div key={i} className="grid gap-2 rounded-xl border border-line p-3 md:grid-cols-[2fr_1fr_1fr_1.4fr_1fr_auto] md:items-end">
+            <div key={i} className="grid gap-2 rounded-xl border border-line p-3 md:grid-cols-[2fr_1fr_2fr_auto] md:items-end">
               <Field label={tr("المادة", "Item")} htmlFor={`np-i${i}`}>
                 <Select id={`np-i${i}`} value={l.itemId} onChange={(e) => setLine(i, { itemId: e.target.value, inPacks: false, unitPrice: repriced(l, byId.get(e.target.value), false) })}>
                   <option value="">—</option>
@@ -446,27 +438,22 @@ function NewTab() {
               <Field label={tr("الكمية", "Qty")} htmlFor={`np-q${i}`} hint={pack ? undefined : it ? unitOf(it.unitCode, lang) : undefined}>
                 <NumInput id={`np-q${i}`} value={l.qty} onChange={(v) => setLine(i, { qty: v })} />
               </Field>
-              <Field label={l.inPacks && pack ? tr(`سعر ${pack.packUnit || "العبوة"}`, `Price per ${pack.packUnit || "pack"}`) : tr("سعر الوحدة", "Unit price")} htmlFor={`np-p${i}`}>
-                <NumInput id={`np-p${i}`} value={l.unitPrice} onChange={(v) => setLine(i, { unitPrice: v })} />
-              </Field>
-              <Field label={tr("المكان", "Place")} htmlFor={`np-l${i}`}>
-                <Select id={`np-l${i}`} value={l.locationId} onChange={(e) => setLine(i, { locationId: e.target.value })}>
-                  <option value="">—</option>
-                  {places.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {pick(p.wh!)} · {pick(p)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={tr("ينتهي (اختياري)", "Expires (optional)")} htmlFor={`np-e${i}`}>
-                <TextInput id={`np-e${i}`} type="date" value={l.expires} onChange={(e) => setLine(i, { expires: e.target.value })} />
+              <Field label={tr("السعر", "Price")} htmlFor={`np-p${i}`}>
+                <CostInput
+                  id={`np-p${i}`}
+                  mode={l.priceMode}
+                  value={l.unitPrice}
+                  qty={num(l.qty) || 0}
+                  unit={l.inPacks && pack ? pack.packUnit || "pack" : it?.unitCode ?? "pc"}
+                  currency={f.currency}
+                  onChange={(m, v) => setLine(i, { priceMode: m, unitPrice: v })}
+                />
               </Field>
               <button className="btn btn-ghost btn-danger px-2 py-2" aria-label={tr("حذف السطر", "Remove line")} onClick={() => setLines(lines.length > 1 ? lines.filter((_, j) => j !== i) : [emptyLine()])}>
                 ✕
               </button>
               {pack && (
-                <div className="md:col-span-6">
+                <div className="md:col-span-4">
                   <Check checked={l.inPacks} onChange={(v) => setLine(i, { inPacks: v, unitPrice: repriced(l, it, v) })}>
                     {tr(`بالـ${pack.packUnit || "عبوة"} (1 = ${pack.packSize} ${unitOf(pack.unitCode, lang)})`, `In ${pack.packUnit || "packs"} (1 = ${pack.packSize} ${unitOf(pack.unitCode, lang)})`)}
                     {l.inPacks && num(l.qty) > 0 && <span className="text-faint"> → {fq(num(l.qty) * (pack.packSize ?? 1))} {unitOf(pack.unitCode, lang)}</span>}

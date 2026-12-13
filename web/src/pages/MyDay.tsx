@@ -190,7 +190,7 @@ export function MyDayPage() {
             <DayBox
               k="used"
               n={4}
-              label={tr("طلع من المستودع", "Used from warehouse")}
+              label={tr("المواد اللي انصرفت", "Materials used")}
               value={data.used.usd !== null ? usd(used) : tr(`${Math.round(used)} مادة`, `${Math.round(used)} items`)}
               sub={data.used.usd !== null ? tr(`${data.used.count} مادة`, `${data.used.count} items`) : undefined}
               onOpen={() => setOpen("used")}
@@ -227,7 +227,7 @@ function Details({ k, data, unit, onClose }: { k: BoxKey; data: Day; unit: (u: s
     profit: tr("الربح", "Profit"),
     net: tr("الصافي", "Net"),
     made: tr("شو عملنا", "What we made"),
-    used: tr("طلع من المستودع", "Used from warehouse"),
+    used: tr("المواد اللي انصرفت", "Materials used"),
     cash: tr("الصندوق", "Cash box"),
   };
   return (
@@ -287,7 +287,7 @@ function Details({ k, data, unit, onClose }: { k: BoxKey; data: Day; unit: (u: s
             {data.used.usd !== null && <Row label={tr("المجموع", "Total")} value={usd(data.used.usd)} strong />}
           </div>
         ) : (
-          <Empty text={tr("ما طلع شي من المستودع", "Nothing left the warehouse")} />
+          <Empty text={tr("ما انصرف شي من المواد", "No materials were used")} />
         ))}
       {k === "cash" && (
         <div className="grid gap-4">

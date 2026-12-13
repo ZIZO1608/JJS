@@ -1,8 +1,8 @@
-/* Small building blocks shared by the menu, warehouse, purchasing, costing and settings screens. */
+/* Small building blocks shared by the menu, materials, purchasing, costing and settings screens. */
 import { useState, type ReactNode } from "react";
 import { ConfirmDialog, Field, Modal, Select, TextInput } from "../components/ui";
 import { ApiError, del } from "../lib/api";
-import { UNIT_LABEL, num, qty as fmtQty, usd, type Currency } from "../lib/format";
+import { UNIT_LABEL, money, num, qty as fmtQty, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import type { StockItem } from "../lib/types";
@@ -72,8 +72,68 @@ export function NumInput({ value, onChange, id, step = "any", min = 0, className
 
 const EXTRA_UNITS: Record<string, { ar: string; en: string }> = { pack: { ar: "عبوة", en: "pack" }, carton: { ar: "كرتونة", en: "carton" } };
 export const unitOf = (code: string, lang: "ar" | "en") => UNIT_LABEL[code]?.[lang] ?? EXTRA_UNITS[code]?.[lang] ?? code;
-/** Units an item can be counted in. */
-export const ALL_UNITS = ["kg", "g", "l", "ml", "pc", "pack", "carton"] as const;
+/** Units a material can be counted in: kilo, box, piece. Older items may still carry another unit; it is shown as it is. */
+export const MATERIAL_UNITS = ["kg", "box", "pc"] as const;
+
+/** How a cost is typed: the whole amount paid, or the price of one unit. */
+export type CostMode = "total" | "unit";
+
+/** The unit cost from what was typed (a total is divided by the quantity). NaN when it cannot be worked out yet. */
+export function unitCostFrom(mode: CostMode, value: string, qty: number) {
+  const v = num(value);
+  if (Number.isNaN(v) || v < 0) return NaN;
+  if (mode === "unit") return v;
+  return qty > 0 ? v / qty : NaN;
+}
+
+/**
+ * Cost typed either as the total price or as the cost per unit, with the other one worked out live
+ * ("5 kg, total 50,000 → 10,000 per kg"). Switching keeps the same money: the typed value is converted.
+ */
+export function CostInput({
+  id,
+  mode,
+  value,
+  qty,
+  unit,
+  currency,
+  onChange,
+}: {
+  id: string;
+  mode: CostMode;
+  value: string;
+  qty: number;
+  unit: string;
+  currency: Currency;
+  onChange: (mode: CostMode, value: string) => void;
+}) {
+  const { tr, lang } = useI18n();
+  const u = unitOf(unit, lang);
+  const v = num(value);
+  const hasQty = qty > 0;
+  const round = (x: number) => String(currency === "SYP" ? Math.round(x) : +x.toFixed(4));
+  const switchTo = (m: CostMode) => {
+    if (m === mode) return;
+    if (Number.isNaN(v) || !hasQty) return onChange(m, value);
+    onChange(m, round(m === "unit" ? v / qty : v * qty));
+  };
+  let other: string | null = null;
+  if (!Number.isNaN(v) && hasQty) other = mode === "total" ? tr(`= ${money(v / qty, currency, lang)} لكل ${u}`, `= ${money(v / qty, currency, lang)} per ${u}`) : tr(`= ${money(v * qty, currency, lang)} الإجمالي`, `= ${money(v * qty, currency, lang)} in total`);
+  else if (mode === "total" && !hasQty) other = tr("اكتب الكمية لنحسب كلفة الوحدة", "Type the quantity to work out the unit cost");
+  return (
+    <div className="grid gap-1.5">
+      <div className="inline-flex w-full rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("طريقة إدخال السعر", "How the price is typed")}>
+        {(["total", "unit"] as const).map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => switchTo(m)} className={`flex-1 rounded-md px-2 py-1.5 text-sm font-semibold ${mode === m ? "bg-surface text-ink shadow-sm" : "text-muted"}`}>
+            {m === "total" ? tr("السعر الإجمالي", "Total price") : tr(`الكلفة للوحدة (${u})`, `Cost per unit (${u})`)}
+          </button>
+        ))}
+      </div>
+      <NumInput id={id} value={value} onChange={(x) => onChange(mode, x)} placeholder="0" />
+      {other && <span className="text-xs text-muted num">{other}</span>}
+    </div>
+  );
+}
 
 /** Save / cancel footer for dialogs. */
 export function DialogFooter({ onCancel, onSave, disabled, busy, saveLabel }: { onCancel: () => void; onSave: () => void; disabled?: boolean; busy?: boolean; saveLabel?: string }) {

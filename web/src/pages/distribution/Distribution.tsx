@@ -318,7 +318,7 @@ function ConsignmentsTab() {
       {settle && <SettleDialog c={settle} onClose={() => setSettle(null)} onDone={() => (setSettle(null), void list.reload())} />}
       {cancel && (
         <ConfirmDialog
-          text={tr(`إلغاء C${cancel.number}؟ البضاعة بترجع للبرّاد.`, `Cancel C${cancel.number}? The goods go back to the fridge.`)}
+          text={tr(`إلغاء C${cancel.number}؟ البضاعة بترجع للبيع.`, `Cancel C${cancel.number}? The goods come back for sale.`)}
           onClose={() => setCancel(null)}
           onConfirm={async () => {
             try {

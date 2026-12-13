@@ -31,7 +31,7 @@ npm run dist:win     # Windows installer (.exe) in release/ — run this on Wind
 
 On first open you see **Set up JJ's ERP**: enter the business name and create the Admin account. Then:
 
-1. **Settings → Network & cloud → Load sample data** if you want to try everything with a sample menu, stock, clients and a delivery person (only on an empty menu). Or build the real menu in **Menu**.
+1. **Settings → Network & cloud → Load sample data** if you want to try everything with a sample menu, materials, clients and a delivery person (only on an empty menu). Or build the real menu in **Menu**.
 2. **Settings → Currency** — set the rate API (or a manual rate) before selling in SYP.
 3. **Settings → Money** — set the opening balance of the cash box.
 4. **Users** — add the manager and the members. They get the simple screens.
@@ -43,15 +43,15 @@ On first open you see **Set up JJ's ERP**: enter the business name and create th
 | Orders | 3-step order screen (who → items → pay) with big buttons, add-ons like double filling, barcode scanner for product codes, live price check, receipt printing (58/80 mm). Walk-in, client, free trial and staff purchases. Pickup or delivery with the delivery person. Cash, Sham Cash, on credit, deduct from salary — all editable. Cancel puts stock, money and debt back. Standing orders due today show on top. |
 | Daily close | Receive cash from the delivery person, count the cash box, see the difference, close the day (locks it), print the day report. Only Admin reopens a day. |
 | Clients | Each client has a box (balance): orders on credit charge it, payments and top-ups add to it. Credit limit with optional block. Tiers (e.g. Favourite 10%), special prices, monthly subscriptions with included items, loyalty (buy 100 → 5 free, editable), standing orders by weekday, statement print, analytics. |
-| Menu | Categories, products (code, price, shelf life, allergens, photo), add-on groups with min/max and their own recipes, product recipes (ingredients + packaging). |
-| Warehouse | Fridges, freezer and store with places inside. Make products (ingredients go out, a dated batch goes into the fridge) and print expiry labels with barcode. Scan a label to find the batch. Waste with reasons, moves, counts, receiving. Sales take from the fridge first (oldest first), the rest is made fresh. |
-| Purchasing | Suppliers, purchase invoices into chosen places with expiry, paid now or later, weighted average cost. |
+| Menu | Categories, products (code, price, allergens, photo), add-on groups with min/max and their own recipes, product recipes (ingredients + packaging). |
+| Materials | Ingredients and packaging in kg, box or piece: list with the quantity on hand and cost, add / edit, and **Receive** (quantity + total price or cost per unit). No places, batches or expiry dates: each sale takes its recipe's materials out of stock in the background. |
+| Purchasing | Suppliers, purchase invoices (each line priced as a total or per unit), paid now or later, weighted average cost. |
 | Costing | Real cost and margin of every product, packaging share, ingredient prices, monthly overheads per item, prep list for tomorrow from standing orders. |
 | Expenses | Category + item dropdowns with **+ Add new**, paid from a cash box. |
 | Assets | Equipment with price and useful life: monthly depreciation (استهلاك), book value. |
 | People | Employees, pay model chosen by the admin (fixed, commission, both: % of delivered sales + $ per converted client), advances (سلف), monthly payroll that settles advances and staff purchases, sales-call log with free trials and follow-ups. |
 | Reports | Any date range: sales, discounts, tax, delivery, cost, gross profit, expenses, waste, depreciation, salaries, net; by payment method, product, category, client; trials and conversions; unpaid balances. CSV export (opens in Excel with Arabic). |
-| Dashboard | Today, last 7 days, alerts (expired, expires today, low stock, near credit limit, cash with the delivery person), cash boxes, who owes money. |
+| Dashboard | Today, last 7 days, alerts (near credit limit, late payers, cash with the delivery person), cash boxes, who owes money. |
 | Settings | Business, lists, currency and rate API, taxes (% or fixed), cash boxes and payment methods, loyalty and order rules, tiers and subscription plans, printing sizes, LAN access, cloud copy, backups. |
 | Users & roles | Admin, Manager, Member plus custom roles with a permission grid. Anyone without **see costs** gets the simple big-button screens. Every change is in the audit log. |
 
@@ -61,20 +61,18 @@ On first open you see **Set up JJ's ERP**: enter the business name and create th
 | --- | --- |
 | Invoice of 600,000 paid 400,000 | New order → payment method + **Paid now**. The rest goes on the shop's account; the invoice prints paid / remaining and the balance before and after. |
 | Different prices per client type | Settings → Price lists (distributor, big shop, small shop…). Order of priority: the client's own price → their price list → the menu price. Every change is in the audit log. |
-| Returns (30 delivered, 25 sold, 5 back) | Distribution → Returns, or a client's page. Each line goes **back to the fridge** or **waste**, chosen each time. The client is credited, refunded from a box, or nothing. |
+| Returns (30 delivered, 25 sold, 5 back) | Distribution → Returns, or a client's page. Each line goes **back for sale** or **waste**, chosen each time. The client is credited, refunded from a box, or nothing. |
 | Shops that pay only for what they sold | Mark the client **consignment**. Distribution → Consignment: leave goods, then **settle**: count what came back, the sold part becomes an invoice at the agreed price. |
-| Daily production (50 + 30 + 40 + 20) | Production → New run. Materials needed vs in stock are shown before you confirm; one batch per product with its own labels. |
-| Batch log & which shops got it | Production → Trace a batch (scan the label). |
 | Distribution lines, rep settlement | Distribution → Route sheet (printable), Daily close → each rep's cash, returns and road expenses. Reps can be added and removed in People. |
 | Supplier invoice no., discount, transport, due date, photo, debts | Purchasing. Discount and transport are spread over the lines' real cost. Supplier balances, statement, pay oldest first. |
-| Units: kg, g, L, ml, piece, pack, carton | Items have a base unit and an optional pack (e.g. Bag = 10 rolls). Purchases can be entered in packs. |
+| Units | Materials are counted in kg, box or piece. |
 | Waste % and other direct cost in a recipe | Menu → product → recipe line waste %, and extra cost per piece. |
 | Price of turkey goes up | The purchase records a price change; Costing → Price changes shows which products lost margin and the price that brings it back to the target. Old invoices never change. |
 | Recurring rent/salaries, paid vs due, who paid, beneficiary | Expenses → Monthly expenses; due expenses are created on their day and paid later. |
 | Personal withdrawals | Daily close / Settings → Money → Withdraw. They lower the box, not the profit, and have their own report. |
 | Late payers | Each client has payment terms (days). Ageing shows the oldest unpaid invoice and days late; alerts and the route sheet show it. |
-| Tasting and internal use | Order type **Internal** (no money, cost recorded) and Warehouse → internal use of materials. |
-| The 20 reports + 3 extra | Reports: daily/monthly, P&L, product cost and margin, purchases, expenses, stock moves, waste, client and supplier debts, cash flow, per shop, best and least profitable, month comparison, production vs sales, withdrawals, delivery cost, profit by product/client/period, price changes, shop profitability, forecast. CSV export. |
+| Tasting and internal use | Order type **Internal** (no money, cost recorded). |
+| The 20 reports + 3 extra | Reports: daily/monthly, P&L, product cost and margin, purchases, expenses, waste, client and supplier debts, cash flow, per shop, best and least profitable, month comparison, withdrawals, delivery cost, profit by product/client/period, price changes, shop profitability, forecast. CSV export. |
 | "Five questions at the end of the day" | Home → Your day in five answers (also on the phone dashboard and as a WhatsApp message). |
 | Restore a backup | Settings → Backups → Restore: applied when the app is opened again; the replaced data is kept as a backup. |
 

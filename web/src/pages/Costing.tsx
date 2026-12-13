@@ -417,9 +417,6 @@ function PrepTab() {
         <Field label={tr("اليوم", "Day")} htmlFor="pp-d">
           <TextInput id="pp-d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Link to="/production/new" className="btn btn-primary">
-          {tr("افتح دفعة إنتاج", "Open production run")}
-        </Link>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card">
