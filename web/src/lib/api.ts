@@ -18,6 +18,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired after every successful write. */
+export const DATA_CHANGED = "jjs:data-changed";
+/** Fired when data changed behind the open page (undo / redo): every useData fetches again. */
+export const RELOAD_DATA = "jjs:reload-data";
+
 /** How long one request may take before we give up (slow connections). Uploads and backups get longer. */
 const TIMEOUT_MS = 25_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -56,6 +61,8 @@ export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: st
     if (res.status === 401 && json.error === "not_logged_in") window.dispatchEvent(new Event("jjs:logged-out"));
     throw new ApiError(res.status, json.error ?? "generic", json.message ?? "Request failed", json.issues);
   }
+  // the admin's undo buttons re-check what can be undone after every change
+  if (method !== "GET") window.dispatchEvent(new Event(DATA_CHANGED));
   return json as T;
 }
 

@@ -236,7 +236,7 @@ menuRouter.put(
     db.transaction((tx) => {
       saveProduct(tx, id, body, false);
       if (!can(req.user, "costing", "see_cost")) tx.update(products).set({ extraCostUsd: before.extraCostUsd }).where(eq(products.id, id)).run();
-      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "product", entityId: id, before: { ...before, photo: "" }, after: { ...body, photo: body.photo ? "(image)" : "" } });
+      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "product", entityId: id, before: { ...before, photo: "" }, rowBefore: before, after: { ...body, photo: body.photo ? "(image)" : "" } });
     });
     res.json({ row: productOut(db.select().from(products).where(eq(products.id, id)).get()!) });
   }),
@@ -269,7 +269,7 @@ menuRouter.delete(
     db.transaction((tx) => {
       tx.update(products).set({ deletedAt: nowIso(), active: false, updatedAt: nowIso(), syncedAt: null }).where(eq(products.id, id)).run();
       tx.update(items).set({ active: false, updatedAt: nowIso(), syncedAt: null }).where(eq(items.productId, id)).run();
-      writeAudit(tx, { userId: req.user!.id, action: "delete", entity: "product", entityId: id, before: { ...before, photo: "" } });
+      writeAudit(tx, { userId: req.user!.id, action: "delete", entity: "product", entityId: id, before: { ...before, photo: "" }, rowBefore: before });
     });
     res.json({ ok: true });
   }),
