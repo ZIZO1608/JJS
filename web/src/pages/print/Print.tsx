@@ -707,8 +707,9 @@ function ReceiptFooter({ p, lang, linkUrl }: { p: Partial<AppSettings["printing"
 }
 
 /**
- * The paper invoice is short on purpose: shop, number, items and the total. Payments, balances and the details of
- * every add-on live on the digital invoice behind the QR.
+ * The paper invoice is a small ticket, like a kitchen chit: logo and shop on one row with the order number, how it
+ * was paid in a box, then item and quantity, the time, the total and one QR. Prices per line, add-ons, discounts and
+ * payments live on the digital invoice behind the QR.
  */
 function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; s: AppSettings | null; width: number; tpl: InvoiceTemplate }) {
   const t = L(lang);
@@ -716,13 +717,10 @@ function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; 
   const o = rc.order;
   const m = (v: number) => money(v, o.currency, lang);
   const box = receiptBox(rc.printing, width);
-  const row = (a: ReactNode, b: ReactNode) => (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[13px]">
-      <span>{a}</span>
-      <span className="num ltr ms-auto whitespace-nowrap">{b}</span>
-    </div>
-  );
-  const extras = o.discount > 0 || o.taxes.length > 0 || o.deliveryFee > 0;
+  const when = new Date(o.createdAt ?? `${o.businessDate}T12:00:00`);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const stamp = `${pad(when.getMonth() + 1)}.${pad(when.getDate())}.${when.getFullYear()}-${pad(when.getHours())}:${pad(when.getMinutes())}:${pad(when.getSeconds())}`;
+  const pay = o.status === "cancelled" ? null : o.method ? pk(o.method) : o.paymentStatus === "free" ? t("مجاني", "Free") : null;
   return (
     <div
       id="print-root"
@@ -730,52 +728,44 @@ function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; 
       style={{ ...RECEIPT_STYLE, width: `${box.content}mm`, transform: box.x ? `translateX(${box.x}mm)` : undefined }}
     >
       <ReceiptFit width={width} content={box.content}>
-      {/* Logo and shop name, straight on the paper */}
-      <div className="text-center">
-        {tpl.showLogo && <Logo s={s} className="mx-auto mb-0.5 h-12 w-auto" style={LOGO_INK} />}
-        <div className="text-[19px] font-black leading-tight">{pk(rc.business)}</div>
-        {rc.business.phone && (
-          <div className="text-[12px] font-bold">
-            ☎ <span className="ltr">{rc.business.phone}</span>
+      {/* Shop and order number on one row, the logo on the other side */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 leading-tight">
+          <div className="text-[17px] font-bold">{pk(rc.business)}</div>
+          {rc.client && <div className="truncate text-[14px]">{rc.client.name}</div>}
+          <div className="text-[19px] font-bold">
+            {t("الطلب", "Order")}: <span className="num ltr">{o.number}</span>
           </div>
-        )}
+        </div>
+        {tpl.showLogo && <Logo s={s} className="h-11 w-auto shrink-0" style={LOGO_INK} />}
       </div>
-
-      {/* Invoice number, date, client */}
-      <div className="mt-1.5 flex items-baseline justify-between gap-2 border-y-2 border-black py-0.5">
-        <span className="num ltr text-[17px] font-black">#{o.number}</span>
-        <span className="num text-[12px] font-bold">{dateL(lang, o.createdAt ?? o.businessDate, true)}</span>
-      </div>
-      {rc.client && <div className="mt-0.5 truncate text-[13px] font-bold">{rc.client.name}</div>}
-      {o.type !== "normal" && <div className="mt-0.5 text-center text-[13px] font-bold">★ {discountWords(o.type, t) || o.type} ★</div>}
+      <div className="mt-1.5 border-t-2 border-black" />
+      {o.type !== "normal" && <div className="mt-1 text-[13px] font-bold">★ {discountWords(o.type, t) || o.type}</div>}
       {o.status === "cancelled" && <Cancelled lang={lang} />}
-      {tpl.intro && <div className="mt-1 whitespace-pre-line text-[12px]">{tpl.intro}</div>}
-
-      {/* Lines: quantity, name, amount */}
-      <div className="mt-1">
-        {rc.lines.map((l) => (
-          <div key={l.id} className="flex items-baseline gap-1.5 py-[1px] text-[14px]">
-            <span className="num ltr shrink-0 font-bold">{l.qty}×</span>
-            <span className="min-w-0 flex-1 font-bold leading-tight">{pk(l)}</span>
-            <span className="num ltr whitespace-nowrap">{m(l.lineTotal)}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Totals */}
-      {extras && (
-        <div className="mt-1 border-t border-dashed border-black pt-1">
-          {row(t("المجموع الفرعي", "Subtotal"), m(o.subtotal))}
-          {o.discount > 0 && row(t("خصم", "Discount"), `− ${m(o.discount)}`)}
-          {o.taxes.map((x) => row(`${pk(x)}${x.kind === "percent" ? ` ${x.value}%` : ""}`, m(x.amount)))}
-          {o.deliveryFee > 0 && row(t("التوصيل", "Delivery"), m(o.deliveryFee))}
+      {pay && (
+        <div className="mt-1.5 flex">
+          <span className="rounded-[4px] border-2 border-black px-2 py-0.5 text-[15px] font-bold">{pay}</span>
         </div>
       )}
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-y-2 border-black py-1">
-        <span className="text-[16px] font-black">{t("المجموع", "TOTAL")}</span>
-        <span className="num ltr whitespace-nowrap text-[21px] font-black">{m(o.total)}</span>
+
+      {/* Item | quantity */}
+      <div className="mt-1.5 flex items-stretch border-b-2 border-black text-[13px] font-bold">
+        <span className="flex-1 pb-0.5">{t("المادة", "Item")}</span>
+        <span className="w-12 border-s-2 border-black pb-0.5 text-center">{t("الكمية", "Qty")}</span>
       </div>
-      {o.currency === "SYP" && o.fxRate ? <div className="mt-0.5 text-end text-[12px] num ltr">≈ {usd(o.totalUsd)}</div> : null}
+      {rc.lines.map((l) => (
+        <div key={l.id} className="flex items-baseline border-b border-dashed border-black py-0.5 text-[14px]">
+          <span className="min-w-0 flex-1 leading-tight">{pk(l)}</span>
+          <span className="num w-12 text-center font-bold">{l.qty}</span>
+        </div>
+      ))}
+
+      <div className="mt-1 flex items-center justify-between gap-2 border-b-2 border-black py-1">
+        <span className="text-[15px] font-bold">{t("المجموع", "Total")}</span>
+        <span className="num ltr whitespace-nowrap text-[19px] font-black">{m(o.total)}</span>
+      </div>
+      <div className="num ltr mt-1 text-[12px]">{stamp}</div>
+      {tpl.intro && <div className="mt-1 whitespace-pre-line text-[12px]">{tpl.intro}</div>}
 
       <div className="mt-2">
         <ReceiptFooter p={tpl.footer ? { ...rc.printing, receiptFooterAr: tpl.footer, receiptFooterEn: tpl.footer } : rc.printing} lang={lang} linkUrl={o.status === "cancelled" ? "" : receiptLinkUrl(rc.printing, rc.link)} />

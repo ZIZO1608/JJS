@@ -35,6 +35,49 @@ import { publicReceiptRouter } from "./routes/publicReceipt.js";
 import { notificationsRouter, requestsRouter } from "./routes/requests.js";
 import { undoRouter } from "./routes/undo.js";
 
+const cleanHost = (v: string | undefined) => (v ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+
+/**
+ * One server, three addresses: the public menu (e.g. jjs-sy.com), the staff dashboard (dashboard.jjs-sy.com) and
+ * the client portal (portal.jjs-sy.com). Each address opens its own part, and a link to another part is sent to
+ * the right address. With no JJS_*_HOST set (or on any other address) nothing changes.
+ */
+function siteHosts(): express.RequestHandler {
+  const menu = cleanHost(process.env.JJS_MENU_HOST);
+  const portal = cleanHost(process.env.JJS_PORTAL_HOST);
+  const dash = cleanHost(process.env.JJS_DASHBOARD_HOST);
+  // files and data every part needs, on every address
+  const shared = /^\/(api|assets|r)(\/|$)|^\/(sw\.js|[\w.-]+\.(webmanifest|png|ico|svg|txt|json))$/;
+  return (req, res, next) => {
+    if (!menu && !portal && !dash) return next();
+    if ((req.method !== "GET" && req.method !== "HEAD") || shared.test(req.path)) return next();
+    const host = cleanHost(req.hostname);
+    const to = (h: string, path: string) => res.redirect(302, `${req.protocol}://${h}${path}`);
+    const qs = req.originalUrl.slice(req.path.length);
+    const isMenu = req.path === "/menu" || req.path === "/menu/";
+    const isPortal = req.path === "/portal" || req.path.startsWith("/portal/");
+    if (menu && host === menu) {
+      if (req.path === "/") return res.redirect(302, `/menu${qs}`);
+      if (isMenu) return next();
+      if (isPortal && portal) return to(portal, req.originalUrl);
+      if (dash) return to(dash, req.originalUrl);
+      return next();
+    }
+    if (portal && host === portal) {
+      if (req.path === "/") return res.redirect(302, `/portal${qs}`);
+      if (isPortal) return next();
+      if (isMenu && menu) return to(menu, req.originalUrl);
+      if (dash) return to(dash, req.originalUrl);
+      return next();
+    }
+    if (dash && host === dash) {
+      if (isMenu && menu) return to(menu, req.originalUrl);
+      if (isPortal && portal) return to(portal, req.originalUrl);
+    }
+    next();
+  };
+}
+
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
@@ -58,6 +101,7 @@ export function createApp() {
     // a file from an older version: a plain 404 (the page then reloads itself), never the app page
     app.use("/assets", (_req, res) => res.status(404).end());
   }
+  app.use(siteHosts());
   app.use(express.json({ limit: "6mb" }));
   app.use(cookieParser());
   app.use(sessionMiddleware);
