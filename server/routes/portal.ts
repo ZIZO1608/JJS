@@ -12,7 +12,7 @@ import { loyaltyStatus, subscriptionStatus } from "../services/clients.js";
 import { clientBalanceUsd } from "../services/money.js";
 import { listNotifications, markRead, markReadFor, unreadCount } from "../services/notifications.js";
 import { assertOrderQtys } from "../services/orders.js";
-import { approveQuote, createOrderReport, createOrderRequest, createSubscriptionRequest, deliveryPersonOf, portalQuote, quoteOf, rejectQuote, showsPrices } from "../services/portal.js";
+import { approveQuote, createOrderReport, createOrderRequest, createSubscriptionRequest, deliveryPersonOf, editOrderRequest, editStateOf, orderAsLines, portalQuote, quoteOf, rejectQuote, showsPrices } from "../services/portal.js";
 import { receiptOf } from "./orders.js";
 
 /**
@@ -91,7 +91,8 @@ portalRouter.put(
   }),
 );
 
-const requestOut = (r: typeof orderRequests.$inferSelect, order?: typeof orders.$inferSelect | null) => ({
+type EditState = ReturnType<ReturnType<typeof editStateOf>>;
+const requestOut = (r: typeof orderRequests.$inferSelect, order: typeof orders.$inferSelect | null | undefined, edit: EditState) => ({
   id: r.id,
   number: r.number,
   status: r.status,
@@ -109,6 +110,7 @@ const requestOut = (r: typeof orderRequests.$inferSelect, order?: typeof orders.
   approvedAt: r.approvedAt,
   clientReply: r.clientReply,
   order: order ? { id: order.id, number: order.number, status: order.status, total: order.total, currency: order.currency, paymentStatus: order.paymentStatus, updatedAt: order.updatedAt } : null,
+  ...edit,
 });
 
 const ordersById = (ids: (string | null)[]) => {
@@ -119,7 +121,8 @@ const ordersById = (ids: (string | null)[]) => {
 const myRequests = (clientId: string, limit: number) => {
   const rows = db.select().from(orderRequests).where(and(eq(orderRequests.clientId, clientId), isNull(orderRequests.deletedAt))).orderBy(desc(orderRequests.number)).limit(limit).all();
   const byId = ordersById(rows.map((r) => r.orderId));
-  return rows.map((r) => requestOut(r, r.orderId ? byId.get(r.orderId) : null));
+  const edit = editStateOf(db, clientId, rows);
+  return rows.map((r) => requestOut(r, r.orderId ? byId.get(r.orderId) : null, edit(r)));
 };
 
 const subscriptionOut = (clientId: string) => {
@@ -285,7 +288,39 @@ portalRouter.get(
       .orderBy(desc(orderReports.createdAt))
       .all();
     const taxes = !order && (r.status === "quoted" || r.status === "approved") ? (quoteOf(r)?.taxes ?? []) : [];
-    res.json({ request: { ...requestOut(r, order), lines, totals, taxes, delivery: deliveryPersonOf(db, r.orderId), reports } });
+    res.json({ request: { ...requestOut(r, order, editStateOf(db, req.portalClient!.clientId, [r])(r)), lines, totals, taxes, delivery: deliveryPersonOf(db, r.orderId), reports } });
+  }),
+);
+
+/** What the client starts from when changing this request: its cart now (or the invoice's, once it is an order). */
+portalRouter.get(
+  "/order-requests/:id/edit-draft",
+  h((req, res) => {
+    const clientId = req.portalClient!.clientId;
+    const r = ownRequest(clientId, String(req.params.id));
+    const state = editStateOf(db, clientId, [r])(r);
+    if (!state.editable) throw new HttpError(409, "not_editable", "This order can't be changed any more.");
+    const order = state.editable === "order" && r.orderId ? db.select().from(orders).where(eq(orders.id, r.orderId)).get() : null;
+    res.json({
+      mode: state.editable,
+      number: r.number,
+      orderNumber: order?.number ?? state.editOf?.number ?? null,
+      fulfilment: order?.fulfilment ?? r.fulfilment,
+      paymentChoice: r.paymentChoice,
+      note: r.note,
+      lines: order ? orderAsLines(db, order.id) : JSON.parse(r.linesJson),
+    });
+  }),
+);
+
+/** The client changes a waiting request, or asks to change an order already made (staff accept or decline). */
+portalRouter.put(
+  "/order-requests/:id",
+  h((req, res) => {
+    const body = parse(quoteSchema.extend({ paymentChoice: z.enum(["on_account", "on_delivery"]), note: z.string().trim().max(250).default("") }), req.body);
+    assertOrderQtys(body.lines);
+    const id = ownRequest(req.portalClient!.clientId, String(req.params.id)).id;
+    res.json(db.transaction((tx) => editOrderRequest(tx, req.portalClient!.clientId, id, body)));
   }),
 );
 

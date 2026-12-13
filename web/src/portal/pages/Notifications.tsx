@@ -10,6 +10,8 @@ const ICON: Record<string, string> = {
   order_quoted: "💰",
   order_accepted: "✅",
   order_declined: "❌",
+  order_edit_accepted: "✅",
+  order_edit_declined: "✎",
   order_delivered: "🎉",
   order_cancelled: "⚠️",
   sub_accepted: "⭐",

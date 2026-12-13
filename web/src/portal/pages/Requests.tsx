@@ -49,9 +49,42 @@ export function RequestsPage() {
       ) : (
         <div className="grid gap-2">
           {rows.map((r) => (
-            <RequestRow key={r.id} r={r} ago={ago(r.createdAt)} money={money(r)} />
+            <div key={r.id} className="grid gap-1">
+              <RequestRow r={r} ago={ago(r.createdAt)} money={money(r)} />
+              <EditStrip r={r} />
+            </div>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Where the client's change stands, and the button to change the order. Nothing when neither applies. */
+function EditStrip({ r, big = false }: { r: PortalRequest; big?: boolean }) {
+  const { tr } = useI18n();
+  const e = r.orderEdit;
+  const waiting = !!e && (e.status === "pending" || e.status === "quoted" || e.status === "approved");
+  const declined = e?.status === "declined";
+  if (!r.editable && !waiting && !declined) return null;
+  return (
+    <div className={`flex flex-wrap items-center gap-2 ${big ? "" : "px-1"}`}>
+      {waiting && (
+        <Link to={`/portal/orders/${e.id}`} className={`min-w-0 flex-1 rounded-xl bg-warn/10 px-3 py-2 font-semibold text-warn ${big ? "" : "text-xs"}`}>
+          ⏳ {tr("تعديلك بانتظار موافقة المحل", "Edit waiting for the shop's approval")}
+        </Link>
+      )}
+      {!waiting && declined && (
+        <Link to={`/portal/orders/${e.id}`} className={`min-w-0 flex-1 rounded-xl bg-bad/10 px-3 py-2 font-semibold text-bad ${big ? "" : "text-xs"}`}>
+          ✕ {tr("ما انقبل التعديل", "Edit declined")}
+          {e.declineReason ? `: ${e.declineReason}` : ""}
+          <span className="block font-normal text-muted">{tr("طلبك الأصلي باقي متل ما هو", "Your original order stays as it was")}</span>
+        </Link>
+      )}
+      {r.editable && (
+        <Link to={`/portal/order?edit=${r.id}`} className={`btn shrink-0 ${big ? "w-full !py-3" : "!py-1.5 text-sm"}`}>
+          ✎ {r.editable === "order" ? tr("تعديل الطلب", "Edit order") : tr("تعديل", "Edit")}
+        </Link>
       )}
     </div>
   );
@@ -340,6 +373,23 @@ export function RequestDetailPage() {
         </h1>
         <StageChip stage={stage} />
       </div>
+
+      {r.editOf && (
+        <div className="rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm">
+          ✎ {tr(`هاد تعديل على الفاتورة #${r.editOf.number}.`, `This is a change of invoice #${r.editOf.number}.`)}{" "}
+          {stage === "waiting" || stage === "pricing" || stage === "quoted"
+            ? tr("لحتى يوافق المحل بتضل الفاتورة متل ما هي.", "Until the shop approves it, the invoice stays as it is.")
+            : stage === "declined"
+              ? tr("المحل ما قبله، فطلبك الأصلي باقي متل ما هو.", "The shop declined it, so your original order stays as it was.")
+              : r.status === "accepted"
+                ? tr("المحل قبله وصار عندك فاتورة جديدة.", "The shop accepted it: you have a new invoice.")
+                : ""}
+        </div>
+      )}
+      {!r.editOf && r.editedAt && (stage === "waiting" || stage === "pricing") && (
+        <div className="rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm">✎ {tr("عدّلت هالطلب، وهو بانتظار موافقة المحل.", "You edited this order: it is waiting for the shop's approval.")}</div>
+      )}
+      <EditStrip r={r} big />
 
       {stage === "quoted" && r.totals && <QuoteCard r={r} busy={busy} onApprove={() => void approve()} onReject={() => setRejecting(true)} />}
 

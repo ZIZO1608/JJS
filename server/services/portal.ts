@@ -1,13 +1,14 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { formatMoney, type Currency } from "../../shared/money.js";
-import { clientAccounts, clients, employees, orderReports, orderRequests, orders, paymentMethods, subscriptionPlans, subscriptionRequests } from "../db/schema.js";
-import { localDate, nextNumber, rateFor, roundMoney, type Q } from "../lib/biz.js";
+import { clientAccounts, clients, employees, orderLines, orderReports, orderRequests, orders, paymentMethods, returns, subscriptionPlans, subscriptionRequests } from "../db/schema.js";
+import { writeAudit } from "../lib/audit.js";
+import { assertDayOpen, localDate, nextNumber, rateFor, roundMoney, type Q } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
 import { HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
 import { startSubscription, subscriptionStatus } from "./clients.js";
 import { notifyClient, notifyStaff } from "./notifications.js";
-import { createOrder, priceOrder, type OrderInput } from "./orders.js";
+import { cancelOrder, createOrder, priceOrder, type OrderInput, type OrderOptions } from "./orders.js";
 
 export type RequestLine = { productId: string; qty: number; optionIds: string[] };
 
@@ -177,19 +178,35 @@ const orderInputOf = (tx: Q, r: RequestRow): OrderInput => {
   return { ...toOrderInput(r.clientId, { fulfilment: r.fulfilment, lines: linesOf(r), note }), methodId: creditMethod.id, paidAmount: 0 };
 };
 
-/** Makes the real order from the approved prices: stock, the client's account and the receipt in one go. */
+/**
+ * Makes the real order for a request: stock, the client's account and the receipt in one go.
+ * A change to an order already made first cancels that order (stock, money and debt go back),
+ * then the new one is made, so the old and new never both count.
+ */
+function placeOrder(tx: Q, r: RequestRow, userId: string, opts: OrderOptions = {}, extra: Partial<OrderInput> = {}) {
+  const input: OrderInput = { ...orderInputOf(tx, r), ...extra };
+  let replaced: typeof orders.$inferSelect | null = null;
+  if (r.editOfOrderId) {
+    const old = tx.select().from(orders).where(and(eq(orders.id, r.editOfOrderId), isNull(orders.deletedAt))).get();
+    if (!old || old.status !== "confirmed")
+      throw new HttpError(409, "edit_order_closed", `Invoice #${old?.number ?? ""} was already ${old?.status ?? "removed"}, so this change can't replace it. Decline the change.`);
+    replaced = cancelOrder(tx, old.id, userId, `Replaced by the client's change (request #${r.number})`);
+    input.note = [`✎ بدل الفاتورة #${old.number} / Replaces #${old.number}`, input.note].filter(Boolean).join(" · ").slice(0, 300);
+  }
+  const order = createOrder(tx, input, userId, { source: "portal", ...opts });
+  // Every request that pointed at the old invoice now follows the new one.
+  if (replaced) tx.update(orderRequests).set({ orderId: order.id, updatedAt: nowIso(), syncedAt: null }).where(eq(orderRequests.orderId, replaced.id)).run();
+  tx.update(orderRequests).set({ status: "accepted", decidedBy: userId, decidedAt: nowIso(), orderId: order.id, updatedAt: nowIso(), syncedAt: null }).where(eq(orderRequests.id, r.id)).run();
+  return { order, replaced };
+}
+
+/** Makes the real order from the approved prices. */
 function placeQuotedOrder(tx: Q, r: RequestRow, userId: string) {
   const q = quoteOf(r);
   if (!q) throw new HttpError(409, "no_quote", "This request has no prices yet.");
-  const order = createOrder(tx, { ...orderInputOf(tx, r), deliveryFee: q.deliveryFee }, userId, {
-    source: "portal",
-    presetPrices: q.prices,
-    presetCurrency: q.currency,
-    presetRate: q.rate,
-    presetDeliveryFee: q.deliveryFee,
-  });
-  tx.update(orderRequests).set({ status: "accepted", decidedBy: userId, decidedAt: nowIso(), orderId: order.id, quotedTotal: order.priced.total, updatedAt: nowIso(), syncedAt: null }).where(eq(orderRequests.id, r.id)).run();
-  return order;
+  const out = placeOrder(tx, r, userId, { presetPrices: q.prices, presetCurrency: q.currency, presetRate: q.rate, presetDeliveryFee: q.deliveryFee }, { deliveryFee: q.deliveryFee });
+  tx.update(orderRequests).set({ quotedTotal: out.order.priced.total }).where(eq(orderRequests.id, r.id)).run();
+  return out;
 }
 
 /** The client said yes. The order is made right away; if it can't be (day closed, credit limit…) staff finish it. */
@@ -204,7 +221,7 @@ export function approveQuote(tx: Q, clientId: string, id: string) {
   let problem = "";
   try {
     // A savepoint: if making the order fails, the client's approval above is still kept.
-    order = tx.transaction((sp) => placeQuotedOrder(sp, r, r.quotedBy!));
+    order = tx.transaction((sp) => placeQuotedOrder(sp, r, r.quotedBy!).order);
   } catch (e) {
     if (!(e instanceof HttpError)) throw e;
     problem = e.message;
@@ -255,45 +272,207 @@ export function rejectQuote(tx: Q, clientId: string, id: string, reason: string)
 /** Staff accept: the request becomes a real order (stock, client account, receipt) in one go. */
 export function acceptOrderRequest(tx: Q, id: string, userId: string) {
   const r = requestRow(tx, id);
-  let order: ReturnType<typeof createOrder>;
-  if (r.status === "approved") order = placeQuotedOrder(tx, r, userId);
+  let placed: ReturnType<typeof placeOrder>;
+  if (r.status === "approved") placed = placeQuotedOrder(tx, r, userId);
   else if (r.status !== "pending") throw answered();
   else if (r.needsPrice) throw new HttpError(409, "needs_price", "Send this client the prices first: they approve them before it becomes an order.");
-  else {
-    order = createOrder(tx, orderInputOf(tx, r), userId, { source: "portal" });
-    tx.update(orderRequests).set({ status: "accepted", decidedBy: userId, decidedAt: nowIso(), orderId: order.id, updatedAt: nowIso(), syncedAt: null }).where(eq(orderRequests.id, id)).run();
-  }
-  notifyClient(tx, r.clientId, {
-    kind: "order_accepted",
-    titleAr: `تم قبول طلبك #${r.number} ✅`,
-    titleEn: `Your order #${r.number} was accepted ✅`,
-    bodyAr: `الفاتورة #${order.number} · ${formatMoney(order.priced.total, order.priced.currency, "ar")}`,
-    bodyEn: `Invoice #${order.number} · ${formatMoney(order.priced.total, order.priced.currency, "en")}`,
-    link: `/portal/orders/${id}`,
-    refId: id,
-  });
-  return { request: r, order };
+  else placed = placeOrder(tx, r, userId);
+  const { order, replaced } = placed;
+  const total = (lang: "ar" | "en") => formatMoney(order.priced.total, order.priced.currency, lang);
+  notifyClient(
+    tx,
+    r.clientId,
+    replaced
+      ? {
+          kind: "order_edit_accepted",
+          titleAr: `تم قبول تعديلك على الفاتورة #${replaced.number} ✅`,
+          titleEn: `Your change to invoice #${replaced.number} was accepted ✅`,
+          bodyAr: `الفاتورة الجديدة #${order.number} · ${total("ar")}`,
+          bodyEn: `New invoice #${order.number} · ${total("en")}`,
+          link: `/portal/orders/${id}`,
+          refId: id,
+        }
+      : {
+          kind: "order_accepted",
+          titleAr: `تم قبول طلبك #${r.number} ✅`,
+          titleEn: `Your order #${r.number} was accepted ✅`,
+          bodyAr: `الفاتورة #${order.number} · ${total("ar")}`,
+          bodyEn: `Invoice #${order.number} · ${total("en")}`,
+          link: `/portal/orders/${id}`,
+          refId: id,
+        },
+  );
+  return { request: r, order, replaced };
 }
 
 export function declineOrderRequest(tx: Q, id: string, userId: string, reason: string) {
   const r = requestRow(tx, id);
-  if (r.status !== "pending" && r.status !== "quoted" && r.status !== "approved") throw answered();
+  if (!isOpen(r.status)) throw answered();
+  // A new order needs a reason; for a change the client still has the order they had, so it's optional.
+  if (!r.editOfOrderId && reason.length < 2) throw new HttpError(400, "reason_required", "Write a short reason: the client sees it.");
   tx.update(orderRequests).set({ status: "declined", decidedBy: userId, decidedAt: nowIso(), declineReason: reason, updatedAt: nowIso(), syncedAt: null }).where(eq(orderRequests.id, id)).run();
-  notifyClient(tx, r.clientId, {
-    kind: "order_declined",
-    titleAr: `تعذّر قبول طلبك #${r.number}`,
-    titleEn: `Your order #${r.number} was declined`,
-    bodyAr: reason,
-    bodyEn: reason,
-    link: `/portal/orders/${id}`,
+  const old = r.editOfOrderId ? tx.select({ number: orders.number }).from(orders).where(eq(orders.id, r.editOfOrderId)).get() : null;
+  notifyClient(
+    tx,
+    r.clientId,
+    r.editOfOrderId
+      ? {
+          kind: "order_edit_declined",
+          titleAr: `ما انقبل تعديلك على الفاتورة #${old?.number ?? ""}`,
+          titleEn: `Your change to invoice #${old?.number ?? ""} was declined`,
+          bodyAr: [reason, "طلبك الأصلي باقي متل ما هو"].filter(Boolean).join(" · "),
+          bodyEn: [reason, "Your original order stays as it was"].filter(Boolean).join(" · "),
+          link: `/portal/orders/${id}`,
+          refId: id,
+        }
+      : {
+          kind: "order_declined",
+          titleAr: `تعذّر قبول طلبك #${r.number}`,
+          titleEn: `Your order #${r.number} was declined`,
+          bodyAr: reason,
+          bodyEn: reason,
+          link: `/portal/orders/${id}`,
+          refId: id,
+        },
+  );
+  return r;
+}
+
+/* ---------- the client changes an order ---------- */
+export type EditInput = { fulfilment: "pickup" | "delivery"; paymentChoice: "on_account" | "on_delivery"; note: string; lines: RequestLine[] };
+
+/** Requests still waiting on someone: the client may change them, and staff may still answer them. */
+export const OPEN_REQUEST_STATUSES = ["pending", "quoted", "approved"] as const;
+const isOpen = (s: RequestRow["status"]) => (OPEN_REQUEST_STATUSES as readonly string[]).includes(s);
+
+/** The change waiting on this order, if any: one at a time. */
+export const openEditOf = (tx: Q, orderId: string) =>
+  tx.select().from(orderRequests).where(and(eq(orderRequests.editOfOrderId, orderId), inArray(orderRequests.status, [...OPEN_REQUEST_STATUSES]), isNull(orderRequests.deletedAt))).get();
+
+/** An order the client may still change: theirs, from the portal, not delivered or cancelled, on an open day. */
+function editableOrder(tx: Q, clientId: string, orderId: string, exceptRequestId?: string) {
+  const o = tx.select().from(orders).where(and(eq(orders.id, orderId), isNull(orders.deletedAt))).get();
+  if (!o || o.clientId !== clientId || o.source !== "portal") throw notFound("order");
+  if (o.status === "delivered") throw new HttpError(409, "order_delivered", "This order was already delivered, so it can't be changed.");
+  if (o.status === "cancelled") throw new HttpError(409, "order_cancelled", "This order was cancelled, so it can't be changed.");
+  try {
+    assertDayOpen(tx, o.businessDate);
+    assertDayOpen(tx, localDate());
+  } catch (e) {
+    if (e instanceof HttpError && e.code === "day_closed") throw new HttpError(409, "shop_day_closed", "The shop already closed that day's accounts: call the shop to change this order.");
+    throw e;
+  }
+  if (tx.select({ id: returns.id }).from(returns).where(and(eq(returns.orderId, o.id), isNull(returns.deletedAt))).get())
+    throw new HttpError(409, "order_returned", "Part of this order was already returned, so it can't be changed here. Call the shop.");
+  const open = openEditOf(tx, o.id);
+  if (open && open.id !== exceptRequestId) throw new HttpError(409, "edit_pending", `A change to this order is already waiting for the shop (request #${open.number}).`);
+  return o;
+}
+
+const snapshotOf = (r: RequestRow) => ({ fulfilment: r.fulfilment, paymentChoice: r.paymentChoice, note: r.note, lines: linesOf(r) });
+
+/** The lines of an invoice as a cart: what the client starts from when changing it. */
+export const orderAsLines = (tx: Q, orderId: string): RequestLine[] =>
+  tx
+    .select({ productId: orderLines.productId, qty: orderLines.qty, optionsJson: orderLines.optionsJson })
+    .from(orderLines)
+    .where(eq(orderLines.orderId, orderId))
+    .all()
+    .map((l) => ({ productId: l.productId, qty: l.qty, optionIds: (JSON.parse(l.optionsJson) as { id?: string }[]).map((o) => o.id ?? "").filter(Boolean) }));
+
+/**
+ * The client changes what they asked for.
+ * Still waiting (pending, priced or approved-not-placed) → changed in place, back to "pending" (prices asked again).
+ * Already an order → a new request "change of invoice #N" that staff accept (the order is replaced) or decline.
+ */
+export function editOrderRequest(tx: Q, clientId: string, id: string, p: EditInput) {
+  if (!p.lines.length) throw new HttpError(400, "empty_order", "Add at least one item.");
+  const r = requestRow(tx, id);
+  if (r.clientId !== clientId) throw notFound("request");
+  if (isOpen(r.status)) return editWaitingRequest(tx, r, p);
+  if (r.status === "accepted" && r.orderId) return requestOrderEdit(tx, r, r.orderId, p);
+  throw new HttpError(409, "not_editable", "This order can't be changed any more.");
+}
+
+function editWaitingRequest(tx: Q, r: RequestRow, p: EditInput) {
+  // A change of an invoice keeps the way it is paid; it must still be changeable.
+  const paymentChoice = r.editOfOrderId ? r.paymentChoice : p.paymentChoice;
+  if (r.editOfOrderId) editableOrder(tx, r.clientId, r.editOfOrderId, r.id);
+  const q = portalQuote(tx, r.clientId, p);
+  const needsPrice = !showsPrices(tx, r.clientId);
+  const at = nowIso();
+  tx.update(orderRequests)
+    .set({ status: "pending", fulfilment: p.fulfilment, paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice, quoteJson: "", quotedBy: null, quotedAt: null, approvedAt: null, clientReply: "", editedAt: at, updatedAt: at, syncedAt: null })
+    .where(eq(orderRequests.id, r.id))
+    .run();
+  // The version staff saw before is kept here: the requests page shows what changed.
+  writeAudit(tx, { userId: null, action: "edit", entity: "order_request", entityId: r.id, before: { ...snapshotOf(r), status: r.status, byClient: true }, after: { fulfilment: p.fulfilment, paymentChoice, note: p.note, lines: p.lines, status: "pending", byClient: true } });
+  const name = clientName(tx, r.clientId);
+  notifyStaff(tx, {
+    kind: "request_edited",
+    titleAr: `✎ ${name} عدّل الطلب #${r.number}`,
+    titleEn: `✎ ${name} edited request #${r.number}`,
+    bodyAr: needsPrice ? `${q.itemsCount} قطعة · حط الأسعار من جديد` : `${q.itemsCount} قطعة · ${formatMoney(q.total, q.currency, "ar")}`,
+    bodyEn: needsPrice ? `${q.itemsCount} items · set the prices again` : `${q.itemsCount} items · ${formatMoney(q.total, q.currency, "en")}`,
+    link: `/requests?id=${r.id}`,
+    refId: r.id,
+  });
+  return { id: r.id, number: r.number, needsPrice, quote: needsPrice ? null : q, editOf: null as number | null };
+}
+
+function requestOrderEdit(tx: Q, r: RequestRow, orderId: string, p: EditInput) {
+  const o = editableOrder(tx, r.clientId, orderId);
+  const q = portalQuote(tx, r.clientId, p);
+  const needsPrice = !showsPrices(tx, r.clientId);
+  const id = newId();
+  const number = nextNumber(tx, orderRequests, orderRequests.number);
+  tx.insert(orderRequests)
+    .values({ id, number, clientId: r.clientId, fulfilment: p.fulfilment, paymentChoice: r.paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice, editOfOrderId: o.id })
+    .run();
+  writeAudit(tx, { userId: null, action: "create", entity: "order_request", entityId: id, before: { order: o.number, fulfilment: o.fulfilment, lines: orderAsLines(tx, o.id), byClient: true }, after: { fulfilment: p.fulfilment, note: p.note, lines: p.lines, byClient: true } });
+  const name = clientName(tx, r.clientId);
+  notifyStaff(tx, {
+    kind: "order_edit",
+    titleAr: `✎ ${name} بدو يعدّل الفاتورة #${o.number}`,
+    titleEn: `✎ ${name} wants to change invoice #${o.number}`,
+    bodyAr: `طلب تعديل #${number} · ${q.itemsCount} قطعة${needsPrice ? " · حط الأسعار" : ` · ${formatMoney(q.total, q.currency, "ar")}`}`,
+    bodyEn: `Change request #${number} · ${q.itemsCount} items${needsPrice ? " · set the prices" : ` · ${formatMoney(q.total, q.currency, "en")}`}`,
+    link: `/requests?id=${id}`,
     refId: id,
   });
-  return r;
+  return { id, number, needsPrice, quote: needsPrice ? null : q, editOf: o.number as number | null };
+}
+
+/** What the client sees about changing a request: can they, and how did their last change go. */
+export function editStateOf(tx: Q, clientId: string, rows: RequestRow[]) {
+  const edits = tx
+    .select({ id: orderRequests.id, number: orderRequests.number, status: orderRequests.status, declineReason: orderRequests.declineReason, editOfOrderId: orderRequests.editOfOrderId })
+    .from(orderRequests)
+    .where(and(eq(orderRequests.clientId, clientId), isNotNull(orderRequests.editOfOrderId), ne(orderRequests.status, "cancelled"), isNull(orderRequests.deletedAt)))
+    .orderBy(desc(orderRequests.number))
+    .all();
+  const orderIds = [...new Set(rows.flatMap((r) => [r.orderId, r.editOfOrderId]).filter((x): x is string => !!x))];
+  const ords = new Map((orderIds.length ? tx.select({ id: orders.id, number: orders.number, status: orders.status, source: orders.source }).from(orders).where(inArray(orders.id, orderIds)).all() : []).map((o) => [o.id, o]));
+  return (r: RequestRow) => {
+    const order = r.orderId ? ords.get(r.orderId) : undefined;
+    // The newest change asked on this request's invoice (other than this request itself).
+    const last = r.orderId ? edits.find((e) => e.editOfOrderId === r.orderId && e.id !== r.id) : undefined;
+    const lastOpen = !!last && isOpen(last.status);
+    const editable: "request" | "order" | null = isOpen(r.status) ? "request" : r.status === "accepted" && order?.status === "confirmed" && order.source === "portal" && !lastOpen ? "order" : null;
+    const of = r.editOfOrderId ? ords.get(r.editOfOrderId) : undefined;
+    return {
+      editable,
+      editedAt: r.editedAt,
+      editOf: of ? { id: of.id, number: of.number } : null,
+      orderEdit: last && last.status !== "accepted" ? { id: last.id, number: last.number, status: last.status, declineReason: last.declineReason } : null,
+    };
+  };
 }
 
 /** Called when staff deliver or cancel an order that came from the portal. */
 export function notifyOrderStatus(tx: Q, orderId: string, status: "delivered" | "cancelled", reason = "") {
-  const r = tx.select().from(orderRequests).where(eq(orderRequests.orderId, orderId)).get();
+  // The first request for this invoice: a change of an order points at the same invoice too.
+  const r = tx.select().from(orderRequests).where(eq(orderRequests.orderId, orderId)).orderBy(asc(orderRequests.number)).get();
   if (!r) return;
   notifyClient(tx, r.clientId, status === "delivered"
     ? { kind: "order_delivered", titleAr: `تم تسليم طلبك #${r.number} 🎉`, titleEn: `Your order #${r.number} was delivered 🎉`, link: `/portal/orders/${r.id}`, refId: r.id }
@@ -302,7 +481,7 @@ export function notifyOrderStatus(tx: Q, orderId: string, status: "delivered" | 
 
 /** Tells a portal client who is bringing their order, with the phone number to reach them. */
 export function notifyDeliveryAssigned(tx: Q, orderId: string, employeeId: string) {
-  const r = tx.select().from(orderRequests).where(eq(orderRequests.orderId, orderId)).get();
+  const r = tx.select().from(orderRequests).where(eq(orderRequests.orderId, orderId)).orderBy(asc(orderRequests.number)).get();
   const e = tx.select({ name: employees.name, phone: employees.phone }).from(employees).where(eq(employees.id, employeeId)).get();
   if (!r || !e) return;
   notifyClient(tx, r.clientId, {
