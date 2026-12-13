@@ -92,10 +92,11 @@ await step("QR room: find an order by number gets its invoice link", async () =>
   S.link = r.link;
 });
 
-await step("digital invoice: list price per line, and the Sham Cash QR once uploaded", async () => {
+await step("digital invoice: list price per line, the shop's Sham Cash QR from the start, and a new upload replaces it", async () => {
   let rc = ok(await anyone("GET", `/public/receipts/${S.link}`)).receipt;
   assert.ok(rc.lines.every((l) => typeof l.listPrice === "number"));
-  assert.deepEqual(rc.payQrs, []);
+  assert.equal(rc.payQrs.length, 1, "the shop's Sham Cash QR is filled in at start");
+  assert.ok(rc.payQrs[0].qrImage.startsWith("data:image/png;base64,"));
   const sham = S.methods.find((m) => m.systemKey === "sham");
   const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
   ok(await admin("PUT", `/money/methods/${sham.id}`, { nameAr: sham.nameAr, nameEn: sham.nameEn, kind: sham.kind, boxId: sham.boxId, sort: sham.sort, active: true, qrImage: png }));

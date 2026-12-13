@@ -4,6 +4,7 @@ import { checkPassword, hashPassword, markTempPassword } from "../lib/auth.js";
 import { newId } from "../lib/util.js";
 import { db } from "./client.js";
 import { getSetting, setSetting } from "../lib/settings.js";
+import { SHAM_CASH_QR } from "./shamQr.js";
 import { cashBoxes, clientAccounts, clients, clientTiers, locations, lookups, paymentMethods, permissions, roles, users, warehouses } from "./schema.js";
 
 const SYSTEM_ROLES: { key: SystemRoleKey; nameAr: string; nameEn: string }[] = [
@@ -120,6 +121,13 @@ export function seed() {
     if (getSetting("seed.version") < 4) {
       tx.update(lookups).set({ active: false }).where(and(eq(lookups.listType, "expense_category"), inArray(lookups.nameEn, ["Rent & bills", "Delivery & scooter"]))).run();
       setSetting("seed.version", 4, tx);
+    }
+
+    // v5: the shop's Sham Cash QR, once, only if nobody uploaded one yet.
+    if (getSetting("seed.version") < 5) {
+      const sham = tx.select().from(paymentMethods).where(eq(paymentMethods.systemKey, "sham")).get();
+      if (sham && !sham.qrImage) tx.update(paymentMethods).set({ qrImage: SHAM_CASH_QR }).where(eq(paymentMethods.id, sham.id)).run();
+      setSetting("seed.version", 5, tx);
     }
   });
 }
