@@ -2,20 +2,38 @@ import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { clients, options, orderReports, orderRequests, orders, products, subscriptionPlans, subscriptionRequests, users } from "../db/schema.js";
+import { auditLog, clients, options, orderLines, orderReports, orderRequests, orders, products, subscriptionPlans, subscriptionRequests, users } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { requireAuth, requirePerm } from "../lib/auth.js";
 import { h, HttpError, parse } from "../lib/util.js";
 import { clientBalanceUsd } from "../services/money.js";
 import { listNotifications, markRead, unreadCount } from "../services/notifications.js";
-import { acceptOrderRequest, acceptSubscriptionRequest, buildQuote, declineOrderRequest, declineSubscriptionRequest, quotableRequest, quoteOf, resolveOrderReport, sendQuote, suggestedQuote, type RequestLine } from "../services/portal.js";
+import { acceptOrderRequest, acceptSubscriptionRequest, buildQuote, declineOrderRequest, declineSubscriptionRequest, OPEN_REQUEST_STATUSES, quotableRequest, quoteOf, resolveOrderReport, sendQuote, suggestedQuote, type RequestLine } from "../services/portal.js";
 
 /** Staff side of the client portal: the requests inbox. */
 export const requestsRouter = Router();
 
 const statusQuery = z.object({ status: z.enum(["pending", "accepted", "declined", "cancelled", "all"]).default("pending") });
 /** Order requests still open: new ones, priced ones waiting for the client, and approved ones to finish. */
-const OPEN_ORDER_STATUSES = ["pending", "quoted", "approved"] as const;
+const OPEN_ORDER_STATUSES = OPEN_REQUEST_STATUSES;
+
+/** What the client had before they changed a waiting request: the newest snapshot the portal saved. */
+const previousVersions = (ids: string[]) => {
+  const out = new Map<string, { fulfilment: "pickup" | "delivery"; note: string; lines: RequestLine[] }>();
+  if (!ids.length) return out;
+  const rows = db
+    .select({ entityId: auditLog.entityId, beforeJson: auditLog.beforeJson })
+    .from(auditLog)
+    .where(and(eq(auditLog.entity, "order_request"), eq(auditLog.action, "edit"), isNull(auditLog.userId), inArray(auditLog.entityId, ids)))
+    .orderBy(desc(auditLog.createdAt))
+    .all();
+  for (const a of rows) {
+    if (!a.entityId || out.has(a.entityId) || !a.beforeJson) continue;
+    const b = JSON.parse(a.beforeJson) as { byClient?: boolean; fulfilment: "pickup" | "delivery"; note: string; lines: RequestLine[] };
+    if (b.byClient && Array.isArray(b.lines)) out.set(a.entityId, { fulfilment: b.fulfilment, note: b.note ?? "", lines: b.lines });
+  }
+  return out;
+};
 
 requestsRouter.get(
   "/counts",
@@ -44,12 +62,38 @@ requestsRouter.get(
       .limit(200)
       .all();
     const lines = rows.map((x) => JSON.parse(x.r.linesJson) as RequestLine[]);
-    const productIds = [...new Set(lines.flat().map((l) => l.productId))];
-    const optionIds = [...new Set(lines.flat().flatMap((l) => l.optionIds))];
+    const previous = previousVersions(rows.filter((x) => x.r.editedAt).map((x) => x.r.id));
+    const allLines = [...lines.flat(), ...[...previous.values()].flatMap((p) => p.lines)];
+    const productIds = [...new Set(allLines.map((l) => l.productId))];
+    const optionIds = [...new Set(allLines.flatMap((l) => l.optionIds))];
     const prodNames = new Map((productIds.length ? db.select({ id: products.id, nameAr: products.nameAr, nameEn: products.nameEn }).from(products).where(inArray(products.id, productIds)).all() : []).map((p) => [p.id, p]));
     const optNames = new Map((optionIds.length ? db.select({ id: options.id, nameAr: options.nameAr, nameEn: options.nameEn }).from(options).where(inArray(options.id, optionIds)).all() : []).map((o) => [o.id, o]));
-    const orderIds = rows.map((x) => x.r.orderId).filter((x): x is string => !!x);
-    const linked = new Map((orderIds.length ? db.select({ id: orders.id, number: orders.number, status: orders.status }).from(orders).where(inArray(orders.id, orderIds)).all() : []).map((o) => [o.id, o]));
+    const named = (ls: RequestLine[]) =>
+      ls.map((l) => ({
+        productId: l.productId,
+        qty: l.qty,
+        nameAr: prodNames.get(l.productId)?.nameAr ?? "—",
+        nameEn: prodNames.get(l.productId)?.nameEn ?? "—",
+        options: l.optionIds.map((o) => optNames.get(o) ?? { id: o, nameAr: "", nameEn: "" }),
+      }));
+    const orderIds = rows.flatMap((x) => [x.r.orderId, x.r.editOfOrderId]).filter((x): x is string => !!x);
+    const linked = new Map((orderIds.length ? db.select({ id: orders.id, number: orders.number, status: orders.status, total: orders.total, currency: orders.currency, fulfilment: orders.fulfilment }).from(orders).where(inArray(orders.id, orderIds)).all() : []).map((o) => [o.id, o]));
+    // The invoice a change would replace, line by line, for the old-vs-new comparison.
+    const editOfIds = [...new Set(rows.map((x) => x.r.editOfOrderId).filter((x): x is string => !!x))];
+    const oldLines = editOfIds.length ? db.select().from(orderLines).where(inArray(orderLines.orderId, editOfIds)).all() : [];
+    const editOf = (orderId: string) => {
+      const o = linked.get(orderId);
+      if (!o) return null;
+      return {
+        ...o,
+        lines: oldLines
+          .filter((l) => l.orderId === orderId)
+          .map((l) => {
+            const opts = JSON.parse(l.optionsJson) as { id: string; nameAr: string; nameEn: string }[];
+            return { productId: l.productId, qty: l.qty, nameAr: l.nameAr, nameEn: l.nameEn, options: opts.map((o) => ({ id: o.id, nameAr: o.nameAr, nameEn: o.nameEn })) };
+          }),
+      };
+    };
     res.json({
       rows: rows.map((x, i) => ({
         ...x.r,
@@ -60,13 +104,9 @@ requestsRouter.get(
         quote: quoteOf(x.r),
         quoteJson: undefined,
         order: x.r.orderId ? (linked.get(x.r.orderId) ?? null) : null,
-        lines: lines[i]!.map((l) => ({
-          productId: l.productId,
-          qty: l.qty,
-          nameAr: prodNames.get(l.productId)?.nameAr ?? "—",
-          nameEn: prodNames.get(l.productId)?.nameEn ?? "—",
-          options: l.optionIds.map((o) => optNames.get(o) ?? { id: o, nameAr: "", nameEn: "" }),
-        })),
+        lines: named(lines[i]!),
+        editOf: x.r.editOfOrderId ? editOf(x.r.editOfOrderId) : null,
+        previous: previous.has(x.r.id) ? { ...previous.get(x.r.id)!, lines: named(previous.get(x.r.id)!.lines) } : null,
       })),
     });
   }),
@@ -79,10 +119,11 @@ requestsRouter.post(
     const id = String(req.params.id);
     const out = db.transaction((tx) => {
       const r = acceptOrderRequest(tx, id, req.user!.id);
-      writeAudit(tx, { userId: req.user!.id, action: "create", entity: "order", entityId: r.order.id, after: { fromRequest: r.request.number, number: r.order.number, total: r.order.priced.total, currency: r.order.priced.currency, source: "portal" } });
-      return r.order;
+      if (r.replaced) writeAudit(tx, { userId: req.user!.id, action: "delete", entity: "order", entityId: r.replaced.id, before: { number: r.replaced.number, total: r.replaced.total }, after: { reason: `Replaced by #${r.order.number} (client's change, request #${r.request.number})` } });
+      writeAudit(tx, { userId: req.user!.id, action: "create", entity: "order", entityId: r.order.id, after: { fromRequest: r.request.number, number: r.order.number, total: r.order.priced.total, currency: r.order.priced.currency, source: "portal", replaces: r.replaced?.number } });
+      return r;
     });
-    res.json({ orderId: out.id, number: out.number });
+    res.json({ orderId: out.order.id, number: out.order.number, replacedNumber: out.replaced?.number ?? null });
   }),
 );
 
@@ -132,7 +173,8 @@ requestsRouter.post(
   requirePerm("orders", "edit"),
   h((req, res) => {
     const id = String(req.params.id);
-    const { reason } = parse(z.object({ reason: z.string().trim().min(2).max(200) }), req.body);
+    // Required for a new order (checked in the service); optional when declining a change of an order.
+    const { reason } = parse(z.object({ reason: z.string().trim().max(200).default("") }), req.body ?? {});
     db.transaction((tx) => {
       const r = declineOrderRequest(tx, id, req.user!.id, reason);
       writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "order_request", entityId: id, after: { number: r.number, status: "declined", reason } });

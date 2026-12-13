@@ -32,6 +32,14 @@ export interface PortalRequest {
   approvedAt: string | null;
   clientReply: string;
   order: { id: string; number: number; status: "confirmed" | "delivered" | "cancelled"; total: number; currency: Currency; paymentStatus: string; updatedAt: string } | null;
+  /** request: still waiting, changed in place. order: an invoice the shop must approve the change of. */
+  editable: "request" | "order" | null;
+  /** The client changed it after sending. */
+  editedAt: string | null;
+  /** This request is a change of that invoice. */
+  editOf: { id: string; number: number } | null;
+  /** The newest change asked on this request's invoice: waiting, or declined with a reason. */
+  orderEdit: { id: string; number: number; status: RequestStatus; declineReason: string } | null;
 }
 
 export interface PortalNotification {

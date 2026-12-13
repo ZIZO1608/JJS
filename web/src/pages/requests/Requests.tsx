@@ -12,6 +12,13 @@ import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 
 type Status = "pending" | "quoted" | "approved" | "accepted" | "declined" | "cancelled";
+interface ReqLine {
+  productId: string;
+  qty: number;
+  nameAr: string;
+  nameEn: string;
+  options: { id?: string; nameAr: string; nameEn: string }[];
+}
 interface OrderRequest {
   id: string;
   number: number;
@@ -31,8 +38,13 @@ interface OrderRequest {
   createdAt: string;
   balanceUsd: number | null;
   order: { id: string; number: number; status: string } | null;
-  lines: { productId: string; qty: number; nameAr: string; nameEn: string; options: { nameAr: string; nameEn: string }[] }[];
+  lines: ReqLine[];
   needsPrice: boolean;
+  /** The client changed this waiting request; `previous` is what it was before. */
+  editedAt: string | null;
+  previous: { fulfilment: "pickup" | "delivery"; note: string; lines: ReqLine[] } | null;
+  /** A change of an invoice already made: accepting replaces that invoice, declining leaves it as it was. */
+  editOf: { id: string; number: number; status: string; total: number; currency: Currency; fulfilment: "pickup" | "delivery"; lines: ReqLine[] } | null;
   quote: { currency: Currency; prices: number[]; deliveryFee: number; lines: { unitPrice: number; lineTotal: number }[]; total: number } | null;
   quotedAt: string | null;
   clientReply: string;
@@ -82,7 +94,7 @@ const REASONS = [
   { ar: "يرجى تسديد الرصيد المستحق أولاً", en: "Please settle your balance first" },
 ];
 
-function DeclineDialog({ title, onConfirm, onClose }: { title: string; onConfirm: (reason: string) => Promise<void>; onClose: () => void }) {
+function DeclineDialog({ title, onConfirm, onClose, optional = false, label }: { title: string; onConfirm: (reason: string) => Promise<void>; onClose: () => void; optional?: boolean; label?: string }) {
   const { tr, pick } = useI18n();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,13 +109,13 @@ function DeclineDialog({ title, onConfirm, onClose }: { title: string; onConfirm
           </button>
           <button
             className="btn btn-primary !border-bad !bg-bad !text-white"
-            disabled={busy || reason.trim().length < 2}
+            disabled={busy || (!optional && reason.trim().length < 2)}
             onClick={async () => {
               setBusy(true);
               await onConfirm(reason.trim()).finally(() => setBusy(false));
             }}
           >
-            {tr("رفض الطلب", "Decline")}
+            {label ?? tr("رفض الطلب", "Decline")}
           </button>
         </>
       }
@@ -115,7 +127,7 @@ function DeclineDialog({ title, onConfirm, onClose }: { title: string; onConfirm
           </button>
         ))}
       </div>
-      <Field label={tr("السبب (يراه الزبون)", "Reason (the client sees it)")} htmlFor="decline-reason">
+      <Field label={optional ? tr("السبب (اختياري، يراه الزبون)", "Reason (optional, the client sees it)") : tr("السبب (يراه الزبون)", "Reason (the client sees it)")} htmlFor="decline-reason">
         <TextInput id="decline-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </Modal>
@@ -292,6 +304,71 @@ function PriceDialog({ r, onClose, onSent }: { r: OrderRequest; onClose: () => v
   );
 }
 
+const lineKey = (l: ReqLine) => `${l.productId}|${l.options.map((o) => o.id ?? o.nameEn).sort().join(",")}`;
+
+/** Old vs new, line by line: added, removed, quantity changed, and anything else the client changed. */
+function ChangeDiff({ title, before, after, fulfilment, note }: { title: string; before: ReqLine[]; after: ReqLine[]; fulfilment?: { from: string; to: string }; note?: { from: string; to: string } }) {
+  const { tr, pick } = useI18n();
+  const sum = (ls: ReqLine[]) => {
+    const m = new Map<string, ReqLine>();
+    for (const l of ls) {
+      const k = lineKey(l);
+      const hit = m.get(k);
+      m.set(k, hit ? { ...hit, qty: hit.qty + l.qty } : l);
+    }
+    return m;
+  };
+  const was = sum(before);
+  const now = sum(after);
+  const rows: { line: ReqLine; from: number; to: number }[] = [];
+  for (const [k, l] of now) rows.push({ line: l, from: was.get(k)?.qty ?? 0, to: l.qty });
+  for (const [k, l] of was) if (!now.has(k)) rows.push({ line: l, from: l.qty, to: 0 });
+  const name = (l: ReqLine) => (
+    <>
+      {pick(l)}
+      {l.options.length > 0 && <span className="text-muted"> — {l.options.map((o) => pick(o)).join("، ")}</span>}
+    </>
+  );
+  const fulfilmentLabel = (f: string) => (f === "delivery" ? tr("توصيل", "Delivery") : tr("استلام", "Pick up"));
+  return (
+    <div className="mt-3 rounded-lg border border-brand/40 bg-brand/5 p-3 text-sm">
+      <div className="mb-1.5 font-bold">✎ {title}</div>
+      <ul className="grid gap-1">
+        {rows.map(({ line, from, to }, i) => (
+          <li key={i} className={`flex items-start gap-2 ${from === to ? "text-muted" : ""}`}>
+            {from === 0 ? (
+              <span className="chip shrink-0 !bg-good/15 !font-bold !text-good">{tr("جديد", "Added")}</span>
+            ) : to === 0 ? (
+              <span className="chip shrink-0 !bg-bad/15 !font-bold !text-bad">{tr("انشال", "Removed")}</span>
+            ) : from !== to ? (
+              <span className="chip shrink-0 !bg-warn/15 !font-bold !text-warn">{tr("الكمية", "Qty")}</span>
+            ) : (
+              <span className="chip shrink-0">{tr("متل ما هو", "Same")}</span>
+            )}
+            <span className={`min-w-0 ${to === 0 ? "line-through" : ""}`}>
+              <span className="font-bold num">{from !== to && from > 0 && to > 0 ? <span className="ltr inline-block">{from} → {to}</span> : (to || from)}×</span> {name(line)}
+            </span>
+          </li>
+        ))}
+        {fulfilment && fulfilment.from !== fulfilment.to && (
+          <li className="flex items-start gap-2">
+            <span className="chip shrink-0 !bg-warn/15 !font-bold !text-warn">{tr("الاستلام", "Fulfilment")}</span>
+            <span className="ltr inline-block">{fulfilmentLabel(fulfilment.from)} → {fulfilmentLabel(fulfilment.to)}</span>
+          </li>
+        )}
+        {note && note.from !== note.to && (
+          <li className="flex items-start gap-2">
+            <span className="chip shrink-0 !bg-warn/15 !font-bold !text-warn">{tr("الملاحظة", "Note")}</span>
+            <span className="min-w-0">
+              {note.from && <span className="text-muted line-through">{note.from}</span>} {note.to || tr("(بلا ملاحظة)", "(no note)")}
+            </span>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
 function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: boolean; onChanged: () => void }) {
   const { tr, pick, lang, err } = useI18n();
   const toast = useToast();
@@ -302,8 +379,12 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
   const accept = async () => {
     setBusy(true);
     try {
-      const out = await post<{ number: number }>(`/requests/orders/${r.id}/accept`);
-      toast(tr(`تم القبول — فاتورة #${out.number}`, `Accepted — invoice #${out.number}`));
+      const out = await post<{ number: number; replacedNumber: number | null }>(`/requests/orders/${r.id}/accept`);
+      toast(
+        out.replacedNumber
+          ? tr(`تم قبول التعديل — فاتورة #${out.number} بدل #${out.replacedNumber}`, `Change accepted — invoice #${out.number} replaces #${out.replacedNumber}`)
+          : tr(`تم القبول — فاتورة #${out.number}`, `Accepted — invoice #${out.number}`),
+      );
       onChanged();
     } catch (e) {
       toast(err(e), "error");
@@ -323,6 +404,8 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
             <span className="text-lg font-bold num">#{r.number}</span>
             <StatusChip s={r.status} />
             {r.needsPrice && r.status === "pending" && <span className="chip !bg-brand/15 !font-bold !text-brand">💰 {tr("بدو أسعار", "Needs prices")}</span>}
+            {r.editOf && <span className="chip !bg-brand/15 !font-bold !text-brand">✎ {tr(`تعديل الفاتورة #${r.editOf.number}`, `Edit of order #${r.editOf.number}`)}</span>}
+            {!r.editOf && r.editedAt && <span className="chip !bg-brand/15 !font-bold !text-brand">{tr("معدّل ✎", "edited ✎")}</span>}
             <span className="text-sm text-faint">{ago(r.createdAt)}</span>
           </div>
           <Link to={`/clients/${r.clientId}`} className="block font-semibold hover:underline">
@@ -350,6 +433,25 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
         ))}
       </ul>
 
+      {r.editOf && (
+        <ChangeDiff
+          title={tr(`شو تغيّر عن الفاتورة #${r.editOf.number} (${money(r.editOf.total, r.editOf.currency, lang)})`, `What changed from invoice #${r.editOf.number} (${money(r.editOf.total, r.editOf.currency, lang)})`)}
+          before={r.editOf.lines}
+          after={r.lines}
+          fulfilment={{ from: r.editOf.fulfilment, to: r.fulfilment }}
+        />
+      )}
+      {r.editOf && open && (
+        <p className="mt-2 text-xs text-muted">
+          {r.editOf.status === "confirmed"
+            ? tr(`القبول بيلغي الفاتورة #${r.editOf.number} (بترجع البضاعة والحساب) وبيعمل فاتورة جديدة بهالأصناف. الرفض بيخلّي الفاتورة متل ما هي.`, `Accepting cancels invoice #${r.editOf.number} (stock and the client's account go back) and makes a new invoice with these items. Declining leaves the invoice as it is.`)
+            : tr(`الفاتورة #${r.editOf.number} ما عادت مفتوحة، فما فيك تقبل التعديل. ارفضه.`, `Invoice #${r.editOf.number} is no longer open, so this change can't be accepted. Decline it.`)}
+        </p>
+      )}
+      {!r.editOf && r.previous && open && (
+        <ChangeDiff title={tr("الزبون عدّل الطلب: شو تغيّر", "The client edited this request: what changed")} before={r.previous.lines} after={r.lines} fulfilment={{ from: r.previous.fulfilment, to: r.fulfilment }} note={{ from: r.previous.note, to: r.note }} />
+      )}
+
       <div className="mt-3 flex flex-wrap gap-1.5 text-sm">
         <span className="chip">{r.fulfilment === "delivery" ? `🛵 ${tr("توصيل", "Delivery")}` : `🛍️ ${tr("استلام", "Pick up")}`}</span>
         <span className={`chip ${r.paymentChoice === "on_delivery" ? "!bg-warn/15 !text-warn" : ""}`}>{r.paymentChoice === "on_delivery" ? `💵 ${tr("الدفع عند الاستلام", "Pay on delivery")}` : `📒 ${tr("على الحساب", "On account")}`}</span>
@@ -371,7 +473,7 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
           </button>
           {r.status === "approved" || (r.status === "pending" && !r.needsPrice) ? (
             <button className="btn btn-primary !border-good !bg-good !py-2.5 font-bold !text-white" disabled={busy} onClick={() => void accept()}>
-              ✓ {r.status === "approved" ? tr("اعمل الطلب", "Place order") : tr("قبول", "Accept")}
+              ✓ {r.status === "approved" ? tr("اعمل الطلب", "Place order") : r.editOf ? tr("قبول التعديل", "Accept change") : tr("قبول", "Accept")}
             </button>
           ) : (
             <button className={`btn !py-2.5 font-bold ${r.status === "pending" ? "btn-primary" : ""}`} disabled={busy} onClick={() => setPricing(true)}>
@@ -404,7 +506,9 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
       )}
       {declining && (
         <DeclineDialog
-          title={tr(`رفض الطلب #${r.number}`, `Decline request #${r.number}`)}
+          title={r.editOf ? tr(`رفض تعديل الفاتورة #${r.editOf.number}`, `Decline the change of invoice #${r.editOf.number}`) : tr(`رفض الطلب #${r.number}`, `Decline request #${r.number}`)}
+          optional={!!r.editOf}
+          label={r.editOf ? tr("رفض التعديل", "Decline change") : undefined}
           onClose={() => setDeclining(false)}
           onConfirm={async (reason) => {
             try {

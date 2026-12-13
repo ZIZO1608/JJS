@@ -238,6 +238,8 @@ export function RequestRow({ r, ago, money }: { r: PortalRequest; ago: string; m
         <div className="truncate text-sm text-faint">
           {r.itemsCount} {tr("قطعة", "items")} · {ago}
         </div>
+        {r.editOf && <div className="truncate text-xs font-semibold text-brand">✎ {tr(`تعديل الفاتورة #${r.editOf.number}`, `Change of invoice #${r.editOf.number}`)}</div>}
+        {!r.editOf && r.editedAt && <div className="truncate text-xs font-semibold text-brand">✎ {tr("معدّل", "Edited")}</div>}
       </div>
       <div className="font-bold num ltr">{money}</div>
     </Link>

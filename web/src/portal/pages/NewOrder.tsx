@@ -2,12 +2,13 @@ import { ORDER_QTY_MAX, ORDER_QTY_STEP, toOrderQty } from "@shared/orderQty";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { QtySelect, Spinner } from "../../components/ui";
-import { post } from "../../lib/api";
+import { post, put } from "../../lib/api";
 import { money, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import { discountWords } from "../../pages/orders/shared";
+import { EditBanner, useEditDraft, useEditTitle } from "../editDraft";
 import { Sheet, useMoney } from "../shared";
 
 interface MenuOption {
@@ -199,7 +200,10 @@ export function NewOrderPage() {
   const { data: menu } = useData<Menu>("/portal/menu");
   const [cat, setCat] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [cart, setCart] = useState<CartLine[]>(readDraft);
+  // ?edit=<requestId>: the cart starts from that request (or its invoice) and is sent as a change.
+  const { editId, draft: editDraft } = useEditDraft();
+  const editTitle = useEditTitle(editDraft);
+  const [cart, setCart] = useState<CartLine[]>(() => (editId ? [] : readDraft()));
   const [picking, setPicking] = useState<MenuProduct | null>(null);
   const [checkout, setCheckout] = useState(false);
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">("pickup");
@@ -208,10 +212,19 @@ export function NewOrderPage() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState("");
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState<{ id: string; number: number; needsPrice: boolean } | null>(null);
+  const [sent, setSent] = useState<{ id: string; number: number; needsPrice: boolean; editOf?: number | null } | null>(null);
   const showPrices = menu?.showPrices ?? true;
 
-  useEffect(() => saveDraft(cart), [cart]);
+  useEffect(() => {
+    if (!editId) saveDraft(cart);
+  }, [cart, editId]);
+  useEffect(() => {
+    if (!editDraft) return;
+    setCart(editDraft.lines.map((l) => ({ key: keyOf(l.productId, l.optionIds), productId: l.productId, optionIds: l.optionIds, qty: l.qty })));
+    setFulfilment(editDraft.fulfilment);
+    setPayment(editDraft.paymentChoice);
+    setNote(editDraft.note);
+  }, [editDraft]);
 
   // live price from the server (the client's own prices, discounts, subscription, taxes)
   useEffect(() => {
@@ -243,9 +256,13 @@ export function NewOrderPage() {
         <div className="portal-pop grid h-24 w-24 place-items-center rounded-full bg-good/15 text-5xl" aria-hidden>
           ✓
         </div>
-        <h1 className="mt-5 text-2xl font-bold">{sent.needsPrice ? tr("وصل طلبك للمحل!", "Your list reached the shop!") : tr("تم إرسال طلبك!", "Order sent!")}</h1>
+        <h1 className="mt-5 text-2xl font-bold">{editId ? tr("وصل تعديلك للمحل!", "Your change reached the shop!") : sent.needsPrice ? tr("وصل طلبك للمحل!", "Your list reached the shop!") : tr("تم إرسال طلبك!", "Order sent!")}</h1>
         <p className="mt-2 max-w-xs text-muted">
-          {sent.needsPrice
+          {editId
+            ? sent.editOf
+              ? tr(`المحل لازم يوافق على تعديل الفاتورة #${sent.editOf}. لحتى يوافق بتضل الفاتورة متل ما هي، ورح يوصلك إشعار 🔔.`, `The shop approves your change to invoice #${sent.editOf} first. Until then the invoice stays as it is; you'll get a notification 🔔.`)
+              : tr(`طلب #${sent.number} رجع للمحل ليوافق عليه من جديد. رح يوصلك إشعار 🔔.`, `Order #${sent.number} went back to the shop to approve again. You'll get a notification 🔔.`)
+            : sent.needsPrice
             ? tr(`المحل عم يجهّز أسعار طلب #${sent.number}. رح يوصلك إشعار 🔔 لتشوفها وتوافق.`, `The shop is pricing request #${sent.number}. You'll get a notification 🔔 to see the prices and approve them.`)
             : tr(`طلب #${sent.number} بانتظار موافقة المحل. سنرسل لك إشعاراً فور الرد.`, `Request #${sent.number} is waiting for the shop. You'll get a notification as soon as they answer.`)}
         </p>
@@ -260,7 +277,7 @@ export function NewOrderPage() {
       </div>
     );
   }
-  if (!menu) return <Spinner />;
+  if (!menu || (editId && !editDraft)) return <Spinner />;
 
   const groupsOf = (p: MenuProduct) => menu.groups.filter((g) => p.groupIds.includes(g.id) && g.options.length);
   const qtyOf = (productId: string) => cart.filter((l) => l.productId === productId).reduce((s, l) => s + l.qty, 0);
@@ -288,7 +305,8 @@ export function NewOrderPage() {
   const send = async () => {
     setSending(true);
     try {
-      const r = await post<{ id: string; number: number; needsPrice: boolean }>("/portal/order-requests", { fulfilment, paymentChoice: payment, note, lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds })) });
+      const body = { fulfilment, paymentChoice: payment, note, lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds })) };
+      const r = editId ? await put<{ id: string; number: number; needsPrice: boolean; editOf: number | null }>(`/portal/order-requests/${editId}`, body) : await post<{ id: string; number: number; needsPrice: boolean }>("/portal/order-requests", body);
       setCart([]);
       setNote("");
       setCheckout(false);
@@ -303,7 +321,8 @@ export function NewOrderPage() {
 
   return (
     <div>
-      <h1 className="mb-3 text-2xl font-bold">{tr("القائمة", "Menu")}</h1>
+      <h1 className="mb-3 text-2xl font-bold">{editTitle ?? tr("القائمة", "Menu")}</h1>
+      {editDraft && <EditBanner draft={editDraft} />}
       <input className="input mb-3 !rounded-full !py-2.5 !text-base" placeholder={tr("ابحث…", "Search…")} value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {[{ id: "all", nameAr: "الكل", nameEn: "All" }, ...menu.categories].map((c) => (
@@ -388,7 +407,7 @@ export function NewOrderPage() {
                 <>💰 {tr("ابعت واطلب الأسعار", "Send & ask for prices")}</>
               ) : (
                 <>
-                  {tr("أرسل الطلب", "Send order")} · <span className="num ltr">{quote ? m(quote.total, quote.currency) : ""}</span>
+                  {editId ? tr("ابعت التعديل", "Send change") : tr("أرسل الطلب", "Send order")} · <span className="num ltr">{quote ? m(quote.total, quote.currency) : ""}</span>
                 </>
               )}
             </button>
@@ -433,15 +452,16 @@ export function NewOrderPage() {
             ]}
           />
 
-          <h3 className="mb-2 mt-5 font-bold">{tr("الدفع", "Payment")}</h3>
-          <Toggle
+          {/* A change of an invoice keeps the way it is paid. */}
+          {editDraft?.mode !== "order" && <h3 className="mb-2 mt-5 font-bold">{tr("الدفع", "Payment")}</h3>}
+          {editDraft?.mode !== "order" && <Toggle
             value={payment}
             onChange={setPayment}
             items={[
               { key: "on_account", icon: "📒", label: tr("على الحساب", "On my account"), sub: tr("يُضاف لرصيدك", "Added to your balance") },
               { key: "on_delivery", icon: "💵", label: tr("عند الاستلام", "Pay on delivery"), sub: tr("ادفع عند الاستلام", "Pay when you receive it") },
             ]}
-          />
+          />}
 
           <h3 className="mb-2 mt-5 font-bold">{tr("ملاحظة", "Note")}</h3>
           <textarea className="input min-h-[72px] !text-base" maxLength={250} placeholder={tr("مثلاً: بدون بصل، الساعة 1 ظهراً…", "e.g. no onions, at 1 pm…")} value={note} onChange={(e) => setNote(e.target.value)} />
