@@ -22,7 +22,7 @@
       },
       {
         "title": "Working at the counter or in the kitchen?",
-        "text": "**Daily work** covers orders, clients, production, the fridge, expenses and closing the day."
+        "text": "**Daily work** covers orders, clients, materials, expenses and closing the day."
       },
       {
         "title": "Running the shop?",
@@ -465,7 +465,7 @@
                       },
                       {
                         "key": "tabs",
-                        "label": "The Member's menu: Orders, Production, Warehouse & fridge, Distribution"
+                        "label": "The Member's menu: Orders, Materials, Distribution"
                       }
                     ]
                   }
@@ -643,7 +643,7 @@
                   }
                 }
               ],
-              "result": "The screen shows *Order saved* with the order number. The money is in the cash box and the products are taken from the fridge (oldest first).",
+              "result": "The screen shows *Order saved* with the order number. The money is in the cash box and the materials in the recipe are taken from stock.",
               "tip": "In **3 Pay**, tick *Print the receipt automatically* once. From then on the receipt prints as soon as you confirm."
             },
             {
@@ -970,152 +970,36 @@
           ]
         },
         {
-          "id": "kitchen",
-          "title": "Production and the fridge",
-          "intro": "In the morning you make the day's products. Each product made becomes a dated batch in the fridge with its own label.",
+          "id": "materials",
+          "title": "Materials",
+          "intro": "Materials are the ingredients and packaging the kitchen buys. Each one has a unit (kg, box or piece), the quantity on hand and its cost.",
           "tasks": [
             {
-              "id": "production",
-              "title": "Make the morning production",
-              "goal": "Record what the kitchen makes today, so stock and costs stay right.",
-              "time": "3 min",
-              "new_page": true,
-              "steps": [
-                {
-                  "text": "Click **Production** in the menu. For each product, type how many you are making in [[qty]] or use **+**.",
-                  "shot": {
-                    "id": "production",
-                    "frame": "plain",
-                    "callouts": [
-                      {
-                        "key": "qty",
-                        "label": "How many to make"
-                      },
-                      {
-                        "key": "materials",
-                        "label": "**Materials needed** — what this uses and what is in stock"
-                      },
-                      {
-                        "key": "by",
-                        "label": "**Made by**"
-                      },
-                      {
-                        "key": "place",
-                        "label": "**Put in** — which fridge"
-                      },
-                      {
-                        "key": "confirm",
-                        "label": "**Confirm production**"
-                      }
-                    ],
-                    "size": "tall"
-                  }
-                },
-                "Check **Materials needed**. If a material is short, it is shown before you confirm.",
-                "Choose who made it in **Made by** and where it goes in **Put in**.",
-                "Press **Confirm production**, then **Print all labels** and stick a label on each pack."
-              ],
-              "result": "The materials leave the store and the products appear in **Warehouse & fridge** with their expiry date.",
-              "note": "When you sell, the system takes from the oldest batch in the fridge first."
-            },
-            {
-              "id": "batch",
-              "title": "Check a batch, print labels, move or count it",
-              "goal": "See what is in the fridge, when it expires, and work with one batch.",
-              "steps": [
-                {
-                  "text": "Click **Warehouse & fridge**. Scan a label into [[scan]], or click a batch [[batch]].",
-                  "shot": {
-                    "id": "warehouse",
-                    "frame": "plain",
-                    "callouts": [
-                      {
-                        "key": "tabs",
-                        "label": "Tabs — **Fridge & stock**, **Make**, **Items**, **Moves**, **Places**"
-                      },
-                      {
-                        "key": "scan",
-                        "label": "Scan a label or type a batch number"
-                      },
-                      {
-                        "key": "batch",
-                        "label": "A batch — how many are left and when it expires"
-                      }
-                    ],
-                    "size": "tall"
-                  }
-                },
-                {
-                  "text": "Choose what to do:",
-                  "sub": [
-                    "**Print labels** — print more labels for this batch.",
-                    "**Move** — put it in another fridge or shelf.",
-                    "**Count** — fix the quantity after counting.",
-                    "**Who got this batch?** — every shop that received it."
-                  ],
-                  "shot": {
-                    "id": "batch",
-                    "size": "small",
-                    "frame": "plain",
-                    "callouts": [
-                      {
-                        "key": "labels",
-                        "label": "**Print labels**"
-                      },
-                      {
-                        "key": "waste",
-                        "label": "**Waste**"
-                      },
-                      {
-                        "key": "move",
-                        "label": "**Move**"
-                      },
-                      {
-                        "key": "count",
-                        "label": "**Count**"
-                      },
-                      {
-                        "key": "who",
-                        "label": "**Who got this batch?**"
-                      }
-                    ]
-                  }
-                }
-              ],
-              "new_page": true
-            },
-            {
-              "id": "waste",
-              "title": "Record waste",
-              "goal": "Use this when products expire, fall or are thrown away. It keeps stock and profit honest.",
+              "id": "material",
+              "title": "Add a material",
+              "goal": "Add an ingredient or packaging so recipes, purchases and costs can use it.",
               "time": "1 min",
               "steps": [
-                "Open the batch in **Warehouse & fridge** and press **Waste**.",
-                {
-                  "text": "Type how many in [[qty]] and choose the reason in [[reason]].",
-                  "shot": {
-                    "id": "waste",
-                    "frame": "plain",
-                    "callouts": [
-                      {
-                        "key": "qty",
-                        "label": "Quantity wasted"
-                      },
-                      {
-                        "key": "reason",
-                        "label": "**Reason** — expired, damaged…"
-                      },
-                      {
-                        "key": "save",
-                        "label": "**Record waste**"
-                      }
-                    ]
-                  }
-                },
-                "Press **Record waste**."
+                "Click **Materials** in the menu, then **+ Material**.",
+                "Choose the kind and the unit (**kg**, **Box** or **pc**) and type the Arabic and English names.",
+                "If you already have some, type the **quantity on hand now**. For the price, choose **Total price** (what you paid for all of it) or **Cost per unit**: the other one is worked out for you.",
+                "Press **Save**."
               ],
-              "result": "The quantity leaves the fridge and appears in the waste report.",
-              "new_page": true
+              "result": "The material is in the list with its quantity and cost per unit.",
+              "tip": "Example: 5 kg for a total of 50,000 shows 10,000 per kg."
+            },
+            {
+              "id": "receive",
+              "title": "Receive stock",
+              "goal": "Add stock that came in without a purchase invoice (opening stock, a gift…).",
+              "time": "1 min",
+              "steps": [
+                "In **Materials**, press **Receive** on the material's row.",
+                "Type the quantity and the price, as a **Total price** or a **Cost per unit**.",
+                "Press **Receive**."
+              ],
+              "result": "The quantity goes up and the cost per unit is updated.",
+              "note": "Normal buying from a supplier goes in **Purchasing**."
             }
           ]
         },
@@ -1313,7 +1197,6 @@
                 {
                   "text": "Choose the category [[cat]], and type the names and the price [[price]].",
                   "sub": [
-                    "**Shelf life (hours)** sets the expiry date on the labels.",
                     "Lower down, the recipe lists each ingredient and packaging with its quantity. The cost per piece updates as you type."
                   ],
                   "shot": {
@@ -1376,7 +1259,7 @@
                     "size": "tall"
                   }
                 },
-                "Add a line for each item: the item, quantity, unit price, where it goes and the expiry date.",
+                "Add a line for each item: the item, the quantity and the price (choose **Total price** or **Cost per unit**).",
                 "Fill the discount and transport if any — they are spread over the items' real cost.",
                 "Type what you paid now. If you pay later, set the due date.",
                 "Press **Save purchase**."
@@ -1421,7 +1304,7 @@
                   }
                 },
                 "For each shop: **Invoice** to sell, **Consignment** to leave goods, or **Return** when goods come back.",
-                "On a return, choose for each line: back to the fridge, or waste. Then choose whether the client is credited or refunded."
+                "On a return, choose for each line: back for sale, or waste. Then choose whether the client is credited or refunded."
               ],
               "note": "To settle a consignment: open the **Consignment** tab, count what came back, and the sold part becomes an invoice at the agreed price.",
               "new_page": true
@@ -1824,12 +1707,12 @@
       "how": "**Clients** → the client → **Record payment**"
     },
     {
-      "action": "Morning production",
-      "how": "**Production** → quantities → **Confirm production** → **Print all labels**"
+      "action": "Add a material",
+      "how": "**Materials** → **+ Material** → **Save**"
     },
     {
-      "action": "Record waste",
-      "how": "**Warehouse & fridge** → the batch → **Waste**"
+      "action": "Receive stock",
+      "how": "**Materials** → the material → **Receive**"
     },
     {
       "action": "Record an expense",
@@ -1980,8 +1863,8 @@
       "definition": "The most a client may owe. It can warn or block new credit."
     },
     {
-      "term": "Batch",
-      "definition": "One lot of a product made at one time, with its own number, label and expiry."
+      "term": "Material",
+      "definition": "An ingredient or packaging the kitchen buys, counted in kg, box or piece."
     },
     {
       "term": "Consignment",

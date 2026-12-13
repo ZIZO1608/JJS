@@ -85,22 +85,8 @@ function Rows({ rows }: { rows: [ReactNode, ReactNode, string?][] }) {
   );
 }
 
-type Extra = "production" | "cashflow" | "months" | "delivery";
+type Extra = "cashflow" | "months" | "delivery";
 
-interface ProdRow {
-  productId: string | null;
-  nameAr: string;
-  nameEn: string;
-  opening: number;
-  made: number;
-  fromFridge: number;
-  madeFresh: number;
-  consigned: number;
-  consignSold: number;
-  returnedIn: number;
-  wasted: number;
-  closing: number;
-}
 interface CashFlow {
   boxes: { id: string; nameAr: string; nameEn: string; currency: Currency; opening: number; moves: { type: string; amount: number; usd: number; n: number }[]; closing: number }[];
   byType: { type: string; usd: number }[];
@@ -133,12 +119,10 @@ function ExtraReports({ from, to, U }: { from: string; to: string; U: (v: number
   const { can } = useAuth();
   const seeCost = can("costing", "see_cost");
   const [open, setOpen] = useState<Extra | null>(null);
-  const prod = useData<{ rows: ProdRow[] }>(open === "production" ? `/reports/production?from=${from}&to=${to}` : null);
   const cash = useData<CashFlow>(open === "cashflow" ? `/reports/cashflow?from=${from}&to=${to}` : null);
   const months = useData<{ rows: MonthRow[] }>(open === "months" ? "/reports/months?n=6" : null);
   const dc = useData<DeliveryCost>(open === "delivery" ? `/reports/delivery-cost?from=${from}&to=${to}` : null);
   const tabs: [Extra, string, boolean][] = [
-    ["production", tr("المنتَج مقابل المباع", "Made vs sold"), true],
     ["cashflow", tr("التدفق النقدي", "Cash flow"), seeCost],
     ["months", tr("مقارنة الأشهر", "Month comparison"), seeCost],
     ["delivery", tr("تكلفة التوصيل", "Delivery cost"), seeCost],
@@ -156,54 +140,6 @@ function ExtraReports({ from, to, U }: { from: string; to: string; U: (v: number
             </button>
           ))}
       </div>
-
-      {open === "production" &&
-        (!prod.data ? (
-          <Spinner />
-        ) : prod.data.rows.length === 0 ? (
-          <Empty text={tr("ما في حركة منتجات بالفترة", "No product moves in this period")} />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr>
-                  <th className="th">{tr("الصنف", "Product")}</th>
-                  <th className="th text-end">{tr("البداية", "Opening")}</th>
-                  <th className="th text-end">{tr("انصنع", "Made")}</th>
-                  <th className="th text-end">{tr("انباع من البرّاد", "Sold from fridge")}</th>
-                  <th className="th text-end">{tr("طازة للطلبات", "Made fresh")}</th>
-                  <th className="th text-end">{tr("بالأمانة", "Consigned")}</th>
-                  <th className="th text-end">{tr("رجع", "Returned")}</th>
-                  <th className="th text-end">{tr("تالف", "Wasted")}</th>
-                  <th className="th text-end">{tr("النهاية", "Closing")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {prod.data.rows.map((r, i) => (
-                  <tr key={r.productId ?? i}>
-                    <td className="td font-semibold">{pick(r)}</td>
-                    <td className="td num text-end">{qty(r.opening)}</td>
-                    <td className="td num text-end">{qty(r.made)}</td>
-                    <td className="td num text-end">{qty(r.fromFridge)}</td>
-                    <td className="td num text-end">{qty(r.madeFresh)}</td>
-                    <td className="td num text-end">
-                      {qty(r.consigned)}
-                      {r.consignSold > 0 && (
-                        <span className="text-xs text-faint">
-                          {" "}
-                          ({tr("انباع", "sold")} {qty(r.consignSold)})
-                        </span>
-                      )}
-                    </td>
-                    <td className="td num text-end">{qty(r.returnedIn)}</td>
-                    <td className={`td num text-end ${r.wasted > 0 ? "text-bad" : ""}`}>{qty(r.wasted)}</td>
-                    <td className="td num text-end font-semibold">{qty(r.closing)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ))}
 
       {open === "cashflow" &&
         (!cash.data ? (
@@ -647,7 +583,7 @@ export function ReportsPage() {
                   />
                   {r.returnedQty && (r.returnedQty.restock > 0 || r.returnedQty.waste > 0) && (
                     <p className="mt-2 text-sm text-muted">
-                      {tr("مرتجعات", "Returned")}: <span className="num">{r.returnedQty.restock}</span> {tr("رجعت للبرّاد", "back to fridge")} ·{" "}
+                      {tr("مرتجعات", "Returned")}: <span className="num">{r.returnedQty.restock}</span> {tr("رجعت للبيع", "back for sale")} ·{" "}
                       <span className="num">{r.returnedQty.waste}</span> {tr("تالفة", "wasted")}
                     </p>
                   )}
@@ -720,7 +656,6 @@ export function ReportsPage() {
                   ["client-debts", tr("ديون الزبائن", "Client debts")],
                   ["supplier-debts", tr("ديون الموردين", "Supplier debts")],
                   ["withdrawals", tr("السحوبات", "Withdrawals")],
-                  ["production", tr("الإنتاج مقابل المبيعات", "Production vs sales")],
                 ] as const
               ).map(([k, label]) => (
                 <a key={k} className="btn py-1.5" href={`/api/reports/export/${k}.csv?from=${from}&to=${to}`}>

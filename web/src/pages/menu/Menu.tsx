@@ -130,7 +130,7 @@ function ProductDialog({ product, categories, groups, items, catGroups, onClose,
       nameEn: f.nameEn,
       price: num(f.price),
       currency: f.currency,
-      shelfLifeHours: Math.round(num(f.shelfLifeHours)),
+      shelfLifeHours: Math.max(1, Math.round(num(f.shelfLifeHours)) || 24),
       allergens: f.allergens,
       photo: f.photo,
       sort: Math.round(num(f.sort) || 0),
@@ -147,7 +147,7 @@ function ProductDialog({ product, categories, groups, items, catGroups, onClose,
   };
 
   return (
-    <ActionDialog wide title={product ? tr("تعديل منتج", "Edit product") : tr("منتج جديد", "New product")} onClose={onClose} onSave={save} busy={busy} disabled={!f.categoryId || !f.nameAr || !f.nameEn || f.price === "" || !f.shelfLifeHours}>
+    <ActionDialog wide title={product ? tr("تعديل منتج", "Edit product") : tr("منتج جديد", "New product")} onClose={onClose} onSave={save} busy={busy} disabled={!f.categoryId || !f.nameAr || !f.nameEn || f.price === ""}>
       <div className="flex gap-4">
         <div className="shrink-0">
           <button type="button" className="grid h-24 w-24 place-items-center overflow-hidden rounded-xl border border-dashed border-line bg-sunken text-xs text-faint" onClick={() => fileRef.current?.click()}>
@@ -195,15 +195,12 @@ function ProductDialog({ product, categories, groups, items, catGroups, onClose,
         </div>
       </div>
       <NameFields f={f} set={setF} errors={errors} idp="p" />
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Field label={tr("السعر", "Price")} htmlFor="p-price" error={errors.price}>
           <NumInput id="p-price" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
         </Field>
         <Field label={tr("العملة", "Currency")} htmlFor="p-cur">
           <CurrencySelect id="p-cur" value={f.currency} onChange={(c) => setF({ ...f, currency: c })} />
-        </Field>
-        <Field label={tr("الصلاحية (ساعات)", "Shelf life (hours)")} htmlFor="p-life" error={errors.shelfLifeHours}>
-          <NumInput id="p-life" step="1" min={1} value={f.shelfLifeHours} onChange={(v) => setF({ ...f, shelfLifeHours: v })} />
         </Field>
         <Field label={tr("الترتيب", "Order")} htmlFor="p-sort">
           <NumInput id="p-sort" step="1" value={f.sort} onChange={(v) => setF({ ...f, sort: v })} />
@@ -818,7 +815,7 @@ function SimpleMenu() {
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">{pick(p)}</div>
                     <div className="text-xs text-faint">
-                      {p.allergens || tr("بلا مسبّبات حساسية", "No allergens")} · {tr(`صلاحية ${p.shelfLifeHours} ساعة`, `${p.shelfLifeHours} h shelf life`)}
+                      {p.allergens || tr("بلا مسبّبات حساسية", "No allergens")}
                     </div>
                   </div>
                   <span className="num ltr font-bold">{money(p.price, p.currency, lang)}</span>

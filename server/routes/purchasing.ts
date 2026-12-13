@@ -9,7 +9,7 @@ import { assertDayOpen, convert, localDate, nextNumber, rateFor, roundMoney, rou
 import { crudRouter } from "../lib/crud.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
 import { payFromBox } from "../services/money.js";
-import { addStock } from "../services/stock.js";
+import { addStock, defaultLocation } from "../services/stock.js";
 import { paySupplier, supplierDue } from "../services/wholesale.js";
 import { getSetting } from "../lib/settings.js";
 
@@ -132,7 +132,8 @@ const lineSchema = z.object({
   /** qty and unitPrice are per pack/carton (the item's pack size converts them to base units). */
   inPacks: z.boolean().default(false),
   unitPrice: z.number().min(0).max(100_000_000),
-  locationId: z.string().min(1),
+  /** Optional: the shop no longer picks places, the default one is used. */
+  locationId: z.string().min(1).optional(),
   expiresAt: z.string().nullable().optional(),
 });
 const purchaseSchema = z.object({
@@ -231,7 +232,7 @@ purchasingRouter.post(
         const item = tx.select().from(items).where(and(eq(items.id, l.itemId), isNull(items.deletedAt))).get();
         if (!item) throw new HttpError(400, "item_not_found", "A line uses an item that does not exist.");
         const perPack = l.inPacks ? item.packSize : 1;
-        if (l.inPacks && !(perPack > 0)) throw new HttpError(400, "no_pack_size", `${item.nameEn} has no pack size. Set it in Warehouse → Items.`);
+        if (l.inPacks && !(perPack > 0)) throw new HttpError(400, "no_pack_size", `${item.nameEn} has no pack size. Set it in Materials.`);
         const qty = round4(l.qty * perPack);
         const unitCostUsd = toUsd((l.unitPrice / perPack) * factor, body.currency, rate);
         if (item.avgCostUsd > 0) {
@@ -239,8 +240,9 @@ purchasingRouter.post(
           if (Math.abs(change) >= alertPct)
             tx.insert(priceChanges).values({ id: newId(), itemId: item.id, oldCostUsd: item.avgCostUsd, newCostUsd: round4(unitCostUsd), changePct: round4(change), purchaseId: id, businessDate: date }).run();
         }
-        const b = addStock(tx, { itemId: l.itemId, locationId: l.locationId, qty, unitCostUsd, type: "purchase", expiresAt: l.expiresAt ?? null }, ctx);
-        tx.insert(purchaseLines).values({ id: newId(), purchaseId: id, itemId: l.itemId, qty, unitPrice: round4(l.unitPrice / perPack), locationId: l.locationId, expiresAt: l.expiresAt ?? null, batchId: b.batchId }).run();
+        const locationId = l.locationId ?? defaultLocation(tx);
+        const b = addStock(tx, { itemId: l.itemId, locationId, qty, unitCostUsd, type: "purchase", expiresAt: l.expiresAt ?? null }, ctx);
+        tx.insert(purchaseLines).values({ id: newId(), purchaseId: id, itemId: l.itemId, qty, unitPrice: round4(l.unitPrice / perPack), locationId, expiresAt: l.expiresAt ?? null, batchId: b.batchId }).run();
         if (body.supplierId && !item.supplierId) tx.update(items).set({ supplierId: body.supplierId }).where(eq(items.id, item.id)).run();
       }
       if (body.paid > 0 && body.boxId) payFromBox(tx, { boxId: body.boxId, type: "purchase", amount: -body.paid, currency: body.currency, rate, refType: "purchase", refId: id, note: `Purchase #${number}`, userId: req.user!.id, date });

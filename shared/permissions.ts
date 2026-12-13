@@ -56,7 +56,7 @@ export const MODULE_LABEL: Record<Module, { ar: string; en: string }> = {
   daily_close: { ar: "الإغلاق اليومي", en: "Daily close" },
   clients: { ar: "الزبائن", en: "Clients" },
   menu: { ar: "القائمة", en: "Menu" },
-  warehouse: { ar: "المستودع والبرّاد", en: "Warehouse & fridge" },
+  warehouse: { ar: "المواد", en: "Materials" },
   purchasing: { ar: "المشتريات", en: "Purchasing" },
   costing: { ar: "التكاليف", en: "Costing" },
   expenses: { ar: "المصاريف", en: "Expenses" },
@@ -73,7 +73,6 @@ export const MODULE_LABEL: Record<Module, { ar: string; en: string }> = {
 export const MODULE_ALSO: Partial<Record<Module, { ar: string; en: string }>> = {
   dashboard: { ar: "العرض يفتح كمان أرقام الرئيسية", en: "View also shows the numbers on Home" },
   orders: { ar: "التعديل يفتح كمان «طلبات الزبائن» و«طلبات التسليم» و«التوزيع»", en: "Edit also opens Client requests, Deliveries and Distribution" },
-  warehouse: { ar: "العرض يفتح كمان «الإنتاج»", en: "View also opens Production" },
 };
 
 export const ACTION_LABEL: Record<Action, { ar: string; en: string }> = {

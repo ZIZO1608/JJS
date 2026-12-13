@@ -172,7 +172,7 @@ export function SalesTab() {
         <Field label={tr("المرتجع افتراضياً", "Returned goods by default")} htmlFor="o-r" hint={tr("الموظف فيه يغيّر كل مرة", "Staff can change it each time")}>
           <Select id="o-r" value={o.defaultReturnAction} onChange={(e) => setO({ ...o, defaultReturnAction: e.target.value as "restock" | "waste" })}>
             <option value="waste">{tr("تالف", "Waste")}</option>
-            <option value="restock">{tr("رجع للبرّاد", "Back to the fridge")}</option>
+            <option value="restock">{tr("رجع للبيع", "Back for sale")}</option>
           </Select>
         </Field>
         <Check checked={o.allowStacking} onChange={(v) => setO({ ...o, allowStacking: v })}>

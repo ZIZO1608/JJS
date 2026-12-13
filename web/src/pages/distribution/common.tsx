@@ -58,7 +58,7 @@ export const STATUS_LABEL: Record<string, { ar: string; en: string }> = {
   credit_s: { ar: "رصيد للزبون", en: "Credit to client" },
   refund: { ar: "استرداد نقدي", en: "Cash refund" },
   none: { ar: "بدون مبلغ", en: "No money" },
-  restock: { ar: "رجع للبرّاد", en: "Back to fridge" },
+  restock: { ar: "رجع للبيع", en: "Back for sale" },
   give: { ar: "لزبون تاني", en: "To another client" },
   waste: { ar: "تالف", en: "Waste" },
 };
@@ -102,7 +102,7 @@ export function ConsignmentDialog({ clientId, onClose, onDone }: { clientId?: st
         </>
       }
     >
-      <p className="mb-3 text-sm text-muted">{tr("البضاعة تطلع من البرّاد هلّق. المحل بيدفع بس على اللي باعه، والباقي برجع بالتسوية.", "The goods leave the fridge now. The shop pays only for what it sells; the rest comes back at settlement.")}</p>
+      <p className="mb-3 text-sm text-muted">{tr("البضاعة بتطلع هلّق. المحل بيدفع بس على اللي باعه، والباقي برجع بالتسوية.", "The goods go out now. The shop pays only for what it sells; the rest comes back at settlement.")}</p>
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <Field label={tr("المحل", "Shop")} htmlFor="cs-client">
           <Select id="cs-client" value={client} onChange={(e) => setClient(e.target.value)}>
@@ -305,7 +305,7 @@ interface OrderDetail {
 type Fate = "restock" | "waste" | "give";
 
 const FATES: { k: Fate; icon: string; ar: string; en: string; tone: string }[] = [
-  { k: "restock", icon: "🧊", ar: "للبرّاد", en: "To fridge", tone: "border-good bg-good/10 text-good" },
+  { k: "restock", icon: "↩️", ar: "رجع للبيع", en: "Back for sale", tone: "border-good bg-good/10 text-good" },
   { k: "waste", icon: "🗑️", ar: "للزبالة", en: "To trash", tone: "border-bad bg-bad/10 text-bad" },
   { k: "give", icon: "🤝", ar: "لزبون تاني", en: "To another client", tone: "border-brand bg-brand/10 text-brand" },
 ];

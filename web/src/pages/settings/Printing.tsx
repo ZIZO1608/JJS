@@ -393,7 +393,7 @@ export function PrintingTab() {
         )}
       </section>
       <section className="card grid gap-3">
-        <h2 className="text-lg font-bold">{tr("ملصقات الصلاحية", "Expiry labels")}</h2>
+        <h2 className="text-lg font-bold">{tr("ملصقات السعر", "Price labels")}</h2>
         <div className="grid grid-cols-2 gap-3">
           <Field label={tr("العرض (مم)", "Width (mm)")} htmlFor="pr-lw">
             <NumInput id="pr-lw" value={f.labelWidthMm} onChange={(v) => setF({ ...f, labelWidthMm: v })} />
@@ -405,8 +405,7 @@ export function PrintingTab() {
         <div className="grid place-items-center rounded-xl bg-sunken p-4">
           <div className="grid content-center gap-0.5 border border-ink bg-white p-1.5 text-[9px] leading-tight text-black" style={{ width: `${w * 3}px`, height: `${h * 3}px` }} aria-label={tr("معاينة الحجم", "Size preview")}>
             <b>Turkey & Cheddar</b>
-            <span>Made 21/10 07:30</span>
-            <b>Use by 22/10 07:30</b>
+            <b>$4.50</b>
             <span className="mt-0.5 h-3 w-3/4 bg-[repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_3px)]" />
           </div>
           <span className="mt-2 text-xs text-faint num ltr">

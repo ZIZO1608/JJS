@@ -12,7 +12,7 @@ import { money, qty as fq, today, usd, type Currency } from "../../lib/format";
 import { useI18n, type Lang } from "../../lib/i18n";
 import { desktop, getRoll, readDevicePrinters, receiptLinkUrl, setRoll, type PrintKind, type RollState } from "../../lib/print";
 import { useData } from "../../lib/useData";
-import type { Batch, PeriodReport } from "../../lib/types";
+import type { PeriodReport } from "../../lib/types";
 import { waLink } from "../distribution/common";
 import { discountWords, type AppliedTax, type LineOption, type OrderRow } from "../orders/shared";
 
@@ -786,7 +786,7 @@ function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; 
 }
 
 /* ------------------------------------------------------------------ */
-/* Expiry labels                                                       */
+/* Label printing (shared by the price labels and the printer test)    */
 /* ------------------------------------------------------------------ */
 
 /** Settings → Printing: shift (+ right / down) and inner margin, all in mm. */
@@ -822,64 +822,6 @@ function Barcode({ value, height }: { value: string; height: number }) {
     }
   }, [value, height]);
   return <svg ref={ref} className="mx-auto block max-w-full" />;
-}
-
-export function PrintLabels() {
-  const [sp] = useSearchParams();
-  const ui = useI18n();
-  const { s } = useAppSettings();
-  const ids = useMemo(() => (sp.get("batches") ?? "").split(",").filter(Boolean), [sp]);
-  const copiesParam = sp.get("copies");
-  const all = useData<{ rows: Batch[] }>("/stock/batches?includeEmpty=1");
-  const w = s?.printing.labelWidthMm ?? 50;
-  const h = s?.printing.labelHeightMm ?? 30;
-  const list = all.data?.rows.filter((b) => ids.includes(b.id)) ?? [];
-  const labels = list.flatMap((b) => {
-    const n = copiesParam ? Math.max(1, Math.min(500, Number(copiesParam) || 1)) : b.item.kind === "product" ? Math.max(1, Math.min(200, Math.round(b.qtyLeft || b.qtyIn))) : 1;
-    return Array.from({ length: n }, (_, i) => ({ b, key: `${b.id}-${i}` }));
-  });
-  const sp2 = useSmartPrint(!!all.data && !!s && labels.length > 0, `size: ${w}mm ${h}mm; margin: 0`, { kind: "label", widthMm: w, heightMm: h });
-  if (!all.data || !s) return <Loading />;
-  const fmt = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  return (
-    <div className="bg-white">
-      <Toolbar onPrint={sp2.print} onDialog={sp2.direct ? sp2.dialog : undefined}>
-        <span className="text-sm text-muted">{ui.tr(`${labels.length} ملصق · ${w}×${h} ملم`, `${labels.length} labels · ${w}×${h} mm`)}</span>
-      </Toolbar>
-      {sp2.panel}
-      {labels.length === 0 && <p className="p-6 text-center text-faint">{ui.tr("ما في دفعات", "No batches")}</p>}
-      <div className="flex flex-col items-center gap-2 print:block print:gap-0">
-        {labels.map(({ b, key }) => (
-          <LabelBox key={key} w={w} h={h} m={labelMargins(s.printing)}>
-            <div className="text-center leading-tight">
-              <div className="truncate text-[9pt] font-bold" dir="rtl">
-                {b.item.nameAr}
-              </div>
-              <div className="truncate text-[7pt]" dir="ltr">
-                {b.item.nameEn}
-              </div>
-            </div>
-            <div className="flex justify-between text-[6.5pt] leading-tight" dir="ltr">
-              <span>
-                PROD <b>{fmt(b.producedAt)}</b>
-              </span>
-              {b.expiresAt && (
-                <span>
-                  EXP <b className="text-[8pt]">{fmt(b.expiresAt)}</b>
-                </span>
-              )}
-            </div>
-            {b.allergens && (
-              <div className="truncate text-center text-[6pt]" dir="ltr">
-                {b.allergens}
-              </div>
-            )}
-            <Barcode value={b.batchCode} height={Math.max(12, Math.round(h * 0.45))} />
-          </LabelBox>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /* ------------------------------------------------------------------ */

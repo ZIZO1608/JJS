@@ -25,11 +25,12 @@ export const addDaysTo = (date: string, days: number) => {
 export const monthStartOf = (date: string) => `${date.slice(0, 7)}-01`;
 
 export const UNIT_LABEL: Record<string, { ar: string; en: string }> = {
-  kg: { ar: "كغ", en: "kg" },
+  kg: { ar: "كيلو", en: "kg" },
   g: { ar: "غ", en: "g" },
   l: { ar: "ليتر", en: "L" },
   ml: { ar: "مل", en: "ml" },
   pc: { ar: "قطعة", en: "pc" },
+  box: { ar: "علبة", en: "Box" },
 };
 
 export const MOVE_LABEL: Record<string, { ar: string; en: string }> = {
