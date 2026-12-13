@@ -108,3 +108,25 @@ The app reads USD to SYP from the Syrian exchange-rates API every 30 minutes. Th
 - On the server: set the environment variable `JJS_FX_API_KEY`.
 
 A manual rate overrides the API until it is cleared on the same screen.
+
+## Three addresses: menu, dashboard, portal (jjs-sy.com)
+
+One app serves all three. Each address opens its own part:
+
+| Address | Opens |
+|---|---|
+| `https://jjs-sy.com` (and `www.`) | Public menu |
+| `https://dashboard.jjs-sy.com` | Staff ERP |
+| `https://portal.jjs-sy.com` | Client portal |
+
+1. **DNS** (at the registrar or Cloudflare): A records `@`, `www`, `dashboard`, `portal` → the VPS IP. On Cloudflare keep them **DNS only** (grey cloud) until Coolify has the certificates.
+2. **Coolify → the app → Domains:** `https://jjs-sy.com,https://www.jjs-sy.com,https://dashboard.jjs-sy.com,https://portal.jjs-sy.com` (keep the old domain in the list for a while; it keeps working as before).
+3. **Environment variables:**
+   ```
+   JJS_MENU_HOST=jjs-sy.com
+   JJS_DASHBOARD_HOST=dashboard.jjs-sy.com
+   JJS_PORTAL_HOST=portal.jjs-sy.com
+   ```
+4. **Redeploy.**
+5. In the app: **Settings → Printing → Receipt link address** = `https://portal.jjs-sy.com`, and **Settings → Public menu** switched on.
+6. Logins, installed app icons and notifications belong to an address: staff log in again on the dashboard address and reinstall the app there, clients do the same on the portal address and turn notifications on again.

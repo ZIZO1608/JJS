@@ -54,6 +54,7 @@ function siteHosts(): express.RequestHandler {
     const host = cleanHost(req.hostname);
     const to = (h: string, path: string) => res.redirect(302, `${req.protocol}://${h}${path}`);
     const qs = req.originalUrl.slice(req.path.length);
+    if (menu && host === `www.${menu}`) return to(menu, req.originalUrl);
     const isMenu = req.path === "/menu" || req.path === "/menu/";
     const isPortal = req.path === "/portal" || req.path.startsWith("/portal/");
     if (menu && host === menu) {
