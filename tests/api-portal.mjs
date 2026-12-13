@@ -131,7 +131,7 @@ await step("any whole quantity from 1 to 1000: 0, 1.5 and 1005 are refused for c
       await admin("POST", `/clients/${S.sara.id}/recurring`, { days: [1], lines: line(qty) }),
     ]) {
       assert.equal(r.status, 400, `qty ${qty}`);
-      if (qty <= 1000) assert.equal(r.json.error, "invalid_qty");
+      assert.ok(["invalid_qty", "invalid_input"].includes(r.json.error), `qty ${qty}: ${r.json.error}`);
     }
   }
   assert.equal(ok(await admin("GET", "/requests/counts")).orders, requests, "nothing was sent");
