@@ -34,7 +34,32 @@ const dateL = (lang: Lang, iso: string, withTime = false) =>
  * Print-only rules for every print view: white page, no buttons, and nothing but the app itself,
  * so icons that browser extensions add to every page (they sit outside #root) never reach the paper.
  */
-const PRINT_CSS = "html, body { background: #fff !important; color: #000 !important; margin: 0 !important; } @media print { .no-print { display: none !important; } body > *:not(#root), html > *:not(head):not(body) { display: none !important; } }";
+const PRINT_CSS =
+  "html, body { background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important; } " +
+  "@media print { .no-print { display: none !important; } body > *:not(#root), html > *:not(head):not(body) { display: none !important; } " +
+  // the app shell's full-height html/body/#root must not stretch the paper or spill a second page
+  "html, body, #root { height: auto !important; min-height: 0 !important; overflow: visible !important; } }";
+
+/** Waits for web fonts and every image on the page (the logo), so the receipt is measured and printed at its final size. */
+async function whenPrintReady() {
+  try {
+    await document.fonts?.ready;
+  } catch {
+    /* no font API: print anyway */
+  }
+  const imgs = Array.from(document.querySelectorAll<HTMLImageElement>("#print-root img"));
+  await Promise.all(
+    imgs.map((img) =>
+      img.complete
+        ? Promise.resolve()
+        : new Promise<void>((res) => {
+            img.addEventListener("load", () => res(), { once: true });
+            img.addEventListener("error", () => res(), { once: true });
+            setTimeout(res, 3000); // a slow logo never blocks the sale
+          }),
+    ),
+  );
+}
 
 /** Sets the paper size and prints once when `ready` turns true. */
 function usePrintOnce(ready: boolean, page: string) {
@@ -121,6 +146,7 @@ function useSmartPrint(ready: boolean, page: string, job: Job | null) {
   };
 
   const start = async () => {
+    await whenPrintReady();
     if (!job) {
       window.print();
       return;
@@ -343,6 +369,14 @@ export function PrintReceipt() {
   const [saving, setSaving] = useState(false);
   useEffect(() => setDoc(fresh()), [fresh]);
   usePrintClean(setEditing);
+  // a clean name in case the print window ever shows its header, and for "Save as PDF"
+  useEffect(() => {
+    const before = document.title;
+    document.title = "JJ's Receipt";
+    return () => {
+      document.title = before;
+    };
+  }, []);
   if (r.error) return <p className="p-6 text-bad">{ui.err(r.error)}</p>;
   if (!rc || !doc) return <Loading />;
   const t = L(lang);
@@ -644,10 +678,26 @@ export function receiptBox(p: Partial<AppSettings["printing"]> | undefined, widt
  */
 function ReceiptFit({ width, content, children }: { width: number; content: number; children: ReactNode }) {
   const design = PRINTABLE_MM[width] ?? width - 8;
-  const zoom = content / design;
-  if (zoom >= 0.999) return <>{children}</>;
-  return <div style={{ width: `${design}mm`, zoom }}>{children}</div>;
+  if (content >= design - 0.001) return <>{children}</>;
+  // the strip is narrower than the design: shrink the whole receipt into what's left inside the side padding
+  return <div style={{ width: `${design}mm`, zoom: (content - 2 * RECEIPT_PAD_MM) / design }}>{children}</div>;
 }
+
+/** Inner space on both sides of the receipt, inside the paper width (never on @page: any page margin brings back the browser's header and footer). */
+const RECEIPT_PAD_MM = 2;
+
+/**
+ * The receipt box. `--paper-width` (set from Settings → Printing: 72 mm on 80 mm paper, 48 mm on 58 mm paper) is the
+ * one width everything follows; `max-width: 100%` lets it shrink rather than get cut if the print window ever adds a margin.
+ */
+const RECEIPT_CSS = `
+.receipt-paper { width: var(--paper-width, 72mm); max-width: 100%; box-sizing: border-box; padding-left: ${RECEIPT_PAD_MM}mm; padding-right: ${RECEIPT_PAD_MM}mm; overflow: hidden; }
+.receipt-paper *, .receipt-paper *::before, .receipt-paper *::after { box-sizing: border-box; }
+.receipt-paper .receipt-wrap { overflow-wrap: anywhere; word-break: break-word; }
+.receipt-paper .receipt-items { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.receipt-paper .receipt-items td, .receipt-paper .receipt-items th { padding-left: 0; padding-right: 0; vertical-align: baseline; }
+.receipt-paper svg, .receipt-paper img { max-width: 100%; }
+`;
 
 /** Tahoma: crisp at small sizes on a 203 dpi head, and it has Arabic. Pure black, no smoothing greys. */
 const RECEIPT_STYLE = { fontFamily: 'Tahoma, "Segoe UI", Arial, sans-serif', color: "#000", WebkitFontSmoothing: "none", printColorAdjust: "exact", WebkitPrintColorAdjust: "exact" } as const;
@@ -704,8 +754,10 @@ function ReceiptFooter({ p, lang, linkUrl }: { p: Partial<AppSettings["printing"
       {thanks && <div className="whitespace-pre-line text-center text-[15px] font-bold">{thanks}</div>}
       {linkUrl && (
         <div className="mt-1.5 flex items-center gap-2.5 rounded-[6px] border-2 border-black p-1.5">
-          <Qr text={linkUrl} sizeMm={22} />
-          <div className="min-w-0 flex-1 leading-tight">
+          <div className="shrink-0">
+            <Qr text={linkUrl} sizeMm={22} />
+          </div>
+          <div className="receipt-wrap min-w-0 flex-1 leading-tight">
             <div className="text-[15px] font-black">{t("امسح وشوف الفاتورة كاملة", "Scan for the full invoice")}</div>
             <div className="mt-0.5 text-[12px]">{t("كل الأصناف والإضافات والخصومات", "Every item, add-on and discount")}</div>
           </div>
@@ -733,20 +785,21 @@ function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; 
   return (
     <div
       id="print-root"
-      className="mx-auto bg-white pb-2 pt-1 leading-snug"
-      style={{ ...RECEIPT_STYLE, width: `${box.content}mm`, transform: box.x ? `translateX(${box.x}mm)` : undefined }}
+      className="receipt-paper mx-auto bg-white pb-2 pt-1 leading-snug"
+      style={{ ...RECEIPT_STYLE, ["--paper-width" as string]: `${box.content}mm`, transform: box.x ? `translateX(${box.x}mm)` : undefined }}
     >
+      <style>{RECEIPT_CSS}</style>
       <ReceiptFit width={width} content={box.content}>
       {/* Shop and order number on one row, the logo on the other side */}
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 leading-tight">
+        <div className="receipt-wrap min-w-0 flex-1 leading-tight">
           <div className="text-[17px] font-bold">{pk(rc.business)}</div>
-          {rc.client && <div className="truncate text-[14px]">{rc.client.name}</div>}
+          {rc.client && <div className="text-[14px]">{rc.client.name}</div>}
           <div className="text-[19px] font-bold">
             {t("الطلب", "Order")}: <span className="num ltr">{o.number}</span>
           </div>
         </div>
-        {tpl.showLogo && <Logo s={s} className="h-11 w-auto shrink-0" style={LOGO_INK} />}
+        {tpl.showLogo && <Logo s={s} className="h-11 w-auto max-w-[22mm] shrink-0 object-contain" style={LOGO_INK} />}
       </div>
       <div className="mt-1.5 border-t-2 border-black" />
       {o.type !== "normal" && <div className="mt-1 text-[13px] font-bold">★ {discountWords(o.type, t) || o.type}</div>}
@@ -757,21 +810,32 @@ function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; 
         </div>
       )}
 
-      {/* Item | quantity */}
-      <div className="mt-1.5 flex items-stretch border-b-2 border-black text-[13px] font-bold">
-        <span className="flex-1 pb-0.5">{t("المادة", "Item")}</span>
-        <span className="w-12 border-s-2 border-black pb-0.5 text-center">{t("الكمية", "Qty")}</span>
-      </div>
-      {rc.lines.map((l) => (
-        <div key={l.id} className="flex items-baseline border-b border-dashed border-black py-0.5 text-[14px]">
-          <span className="min-w-0 flex-1 leading-tight">{pk(l)}</span>
-          <span className="num w-12 text-center font-bold">{l.qty}</span>
-        </div>
-      ))}
+      {/* Item | quantity: fixed columns, so a long name wraps instead of pushing past the paper edge */}
+      <table className="receipt-items mt-1.5">
+        <colgroup>
+          <col style={{ width: "78%" }} />
+          <col style={{ width: "22%" }} />
+        </colgroup>
+        <thead>
+          <tr className="border-b-2 border-black text-[13px] font-bold">
+            <th className="pb-0.5 text-start font-bold">{t("المادة", "Item")}</th>
+            <th className="border-s-2 border-black pb-0.5 text-center font-bold">{t("الكمية", "Qty")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rc.lines.map((l) => (
+            <tr key={l.id} className="border-b border-dashed border-black text-[14px]">
+              <td className="receipt-wrap py-0.5 leading-tight">{pk(l)}</td>
+              <td className="num py-0.5 text-center font-bold">{l.qty}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
-      <div className="mt-1 flex items-center justify-between gap-2 border-b-2 border-black py-1">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-b-2 border-black py-1">
         <span className="text-[15px] font-bold">{t("المجموع", "Total")}</span>
-        <span className="num ltr whitespace-nowrap text-[19px] font-black">{m(o.total)}</span>
+        {/* may wrap between the number and the currency on narrow (58 mm) paper, never past the edge */}
+        <span className="num ltr ms-auto max-w-full text-end text-[19px] font-black">{m(o.total)}</span>
       </div>
       <div className="num ltr mt-1 text-[12px]">{stamp}</div>
       {tpl.intro && <div className="mt-1 whitespace-pre-line text-[12px]">{tpl.intro}</div>}
