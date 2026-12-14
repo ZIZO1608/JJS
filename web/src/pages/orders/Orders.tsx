@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Empty, Modal, PageHeader, Select, Spinner, TextInput } from "../../components/ui";
 import { post } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { addDaysTo, money, qty, today, usd } from "../../lib/format";
+import { addDaysTo, money, qty, showsUsd, today, usd } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { openPrint } from "../../lib/print";
 import { useToast } from "../../lib/toast";
@@ -163,7 +163,7 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
             )}
             <dt className="text-base font-bold">{tr("الإجمالي", "Total")}</dt>
             <dd className="num ltr text-end text-base font-bold">{money(o.total, o.currency, lang)}</dd>
-            {o.currency !== "USD" && (
+            {o.currency !== "USD" && showsUsd() && (
               <>
                 <dt className="text-xs text-faint">USD</dt>
                 <dd className="num ltr text-end text-xs text-faint">{usd(o.totalUsd)}</dd>

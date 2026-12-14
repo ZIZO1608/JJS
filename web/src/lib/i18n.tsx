@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import ar from "../i18n/ar.json";
 import en from "../i18n/en.json";
 import { ApiError } from "./api";
+import { setMoneyLang } from "./format";
 
 export type Lang = "ar" | "en";
 const DICTS = { ar, en } as const;
@@ -46,6 +47,8 @@ const readStored = (): Lang => {
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readStored);
   const dir = lang === "ar" ? "rtl" : "ltr";
+  // amounts formatted without a language follow the screen's
+  setMoneyLang(lang);
 
   useEffect(() => {
     document.documentElement.lang = lang;

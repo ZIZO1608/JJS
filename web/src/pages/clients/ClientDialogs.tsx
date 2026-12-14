@@ -5,13 +5,14 @@ import { LookupSelect } from "../../components/LookupSelect";
 import { Field, Modal, Select, TextInput } from "../../components/ui";
 import { ApiError, post, put } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
-import { money, num, type Currency } from "../../lib/format";
+import { displayRate, money, num, showsUsd, startCurrency, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import type { ClientSummary, Named, PaymentMethod } from "../../lib/types";
 import { useData } from "../../lib/useData";
 import { discountLabel } from "../../components/DiscountInput";
 import type { PortalCredentials } from "./PortalAccess";
+import { usdEntry } from "../kit";
 
 export interface Tier extends Named {
   discountPct: number;
@@ -32,6 +33,7 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
   const tiers = useData<{ rows: Tier[] }>("/clients/tiers");
   const lists = useData<{ rows: PriceListRow[] }>("/clients/price-lists");
   const reps = useData<{ rows: { id: string; name: string }[] }>("/money/reps");
+  const limitEntry = usdEntry(lang);
   const [f, setF] = useState({
     type: client?.type ?? ("business" as ClientSummary["type"]),
     name: client?.name ?? "",
@@ -41,7 +43,7 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
     tierId: client?.tierId ?? "",
     tagId: client?.tagId ?? "",
     receiptLanguage: client?.receiptLanguage ?? ("ar" as "ar" | "en"),
-    creditLimitUsd: String(client?.creditLimitUsd ?? 0),
+    creditLimitUsd: limitEntry.shown(client?.creditLimitUsd ?? 0),
     creditBlock: client?.creditBlock ?? false,
     note: client?.note ?? "",
     active: client?.active ?? true,
@@ -56,13 +58,13 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
     dropPoint: client?.dropPoint ?? false,
     dropCutType: client?.dropCutType ?? ("pct" as ClientSummary["dropCutType"]),
     dropCutValue: String(client?.dropCutValue ?? 0),
-    dropCutCurrency: client?.dropCutCurrency ?? ((app?.defaultCurrency ?? "USD") as Currency),
+    dropCutCurrency: client?.dropCutCurrency ?? startCurrency(app?.defaultCurrency),
     dropMoney: client?.dropMoney ?? ("cash" as ClientSummary["dropMoney"]),
   });
   const [portalAccess, setPortalAccess] = useState(true);
   const [login, setLogin] = useState({ username: "", password: "" });
   const loginOk = !portalAccess || (/^[a-zA-Z0-9._-]{3,40}$/.test(login.username.trim()) && login.password.length >= 6);
-  const [opening, setOpening] = useState({ amount: "", currency: (app?.defaultCurrency ?? "USD") as Currency });
+  const [opening, setOpening] = useState({ amount: "", currency: startCurrency(app?.defaultCurrency) });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -71,7 +73,7 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
     setSaving(true);
     setErrors({});
     try {
-      const limit = num(f.creditLimitUsd);
+      const limit = limitEntry.toUsd(f.creditLimitUsd, client?.creditLimitUsd);
       const terms = num(f.paymentTermsDays);
       const body: Record<string, unknown> = {
         ...f,
@@ -224,7 +226,7 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
               <option value="en">English</option>
             </Select>
           </Field>
-          <Field label={tr("حد الدين ($)", "Credit limit ($)")} htmlFor="c-limit" error={errors.creditLimitUsd} hint={tr("٠ = بلا حد", "0 = no limit")}>
+          <Field label={tr(`حد الدين (${limitEntry.unit})`, `Credit limit (${limitEntry.unit})`)} htmlFor="c-limit" error={errors.creditLimitUsd} hint={tr("٠ = بلا حد", "0 = no limit")}>
             <TextInput id="c-limit" type="number" min={0} step="1" dir="ltr" className="num" value={f.creditLimitUsd} onChange={(e) => set("creditLimitUsd", e.target.value)} />
           </Field>
           <Field label={tr("مكان أو شخص", "Place or person")} htmlFor="c-type">
@@ -256,7 +258,7 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
               </Field>
               <Field label={tr("العملة", "Currency")} htmlFor="c-open-cur">
                 <Select id="c-open-cur" value={opening.currency} onChange={(e) => setOpening({ ...opening, currency: e.target.value as Currency })}>
-                  <option value="USD">USD</option>
+                  {(showsUsd() || opening.currency === "USD") && <option value="USD">USD</option>}
                   <option value="SYP">SYP</option>
                 </Select>
               </Field>
@@ -319,7 +321,7 @@ function DropPointFields<F extends DropForm>({ f, set, error }: { f: F; set: <K 
               </Field>
               <Field label={tr("العملة", "Currency")} htmlFor="c-cut-cur">
                 <Select id="c-cut-cur" value={f.dropCutCurrency} onChange={(e) => set("dropCutCurrency", e.target.value as F["dropCutCurrency"])}>
-                  <option value="USD">USD</option>
+                  {(showsUsd() || f.dropCutCurrency === "USD") && <option value="USD">USD</option>}
                   <option value="SYP">SYP</option>
                 </Select>
               </Field>
@@ -430,15 +432,18 @@ export function PaymentDialog({ client, onClose, onSaved }: { client: { id: stri
   const fresh = useData<{ client: { balanceUsd: number } }>(`/clients/${client.id}`);
   const balanceUsd = !fresh.loading && fresh.data ? fresh.data.client.balanceUsd : client.balanceUsd;
   const boxMethods = (methods.data?.rows ?? []).filter((m) => m.kind === "box" && m.active);
-  const suggested = (usd: number) => ({
-    amount: usd < -0.009 ? String(Math.round(-usd * 100) / 100) : "",
-    kind: (usd < -0.009 ? "client_payment" : "topup") as "client_payment" | "topup",
-  });
-  const [f, setF] = useState({ ...suggested(client.balanceUsd), currency: (s?.defaultCurrency ?? "USD") as Currency, methodId: "", note: "" });
+  // the debt as a starting amount, in the currency being typed (SYP at today's rate)
+  const suggested = (usd: number, currency: Currency) => {
+    const rate = fx.data?.rate ?? displayRate();
+    const owed = usd < -0.009 ? (currency === "USD" ? String(Math.round(-usd * 100) / 100) : rate ? String(Math.round(-usd * rate)) : "") : "";
+    return { amount: owed, kind: (usd < -0.009 ? "client_payment" : "topup") as "client_payment" | "topup" };
+  };
+  const startCur = startCurrency(s?.defaultCurrency);
+  const [f, setF] = useState({ ...suggested(client.balanceUsd, startCur), currency: startCur, methodId: "", note: "" });
   const edited = useRef(false);
   useEffect(() => {
-    if (!edited.current) setF((x) => ({ ...x, ...suggested(balanceUsd) }));
-  }, [balanceUsd]);
+    if (!edited.current) setF((x) => ({ ...x, ...suggested(balanceUsd, x.currency) }));
+  }, [balanceUsd, fx.data?.rate]);
   const methodId = f.methodId || boxMethods[0]?.id || "";
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
@@ -492,7 +497,7 @@ export function PaymentDialog({ client, onClose, onSaved }: { client: { id: stri
           </Field>
           <Field label={tr("العملة", "Currency")} htmlFor="p-cur">
             <Select id="p-cur" value={f.currency} onChange={(e) => (setFormError(""), setF({ ...f, currency: e.target.value as Currency }))}>
-              <option value="USD">USD $</option>
+              {(showsUsd() || f.currency === "USD") && <option value="USD">USD $</option>}
               <option value="SYP">SYP ل.س</option>
             </Select>
           </Field>
@@ -530,7 +535,7 @@ export function PaymentDialog({ client, onClose, onSaved }: { client: { id: stri
 export function AdjustDialog({ clientId, onClose, onSaved }: { clientId: string; onClose: () => void; onSaved: () => void }) {
   const { tr, err, fieldErrors } = useI18n();
   const toast = useToast();
-  const [f, setF] = useState({ amount: "", currency: "USD" as Currency, note: "" });
+  const [f, setF] = useState({ amount: "", currency: startCurrency("USD"), note: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const amount = num(f.amount);
   const save = async () => {
@@ -567,7 +572,7 @@ export function AdjustDialog({ clientId, onClose, onSaved }: { clientId: string;
           </Field>
           <Field label={tr("العملة", "Currency")} htmlFor="a-cur">
             <Select id="a-cur" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as Currency })}>
-              <option value="USD">USD</option>
+              {(showsUsd() || f.currency === "USD") && <option value="USD">USD</option>}
               <option value="SYP">SYP</option>
             </Select>
           </Field>

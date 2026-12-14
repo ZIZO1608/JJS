@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { get, post, put } from "../lib/api";
 import { clearDataCache } from "../lib/useData";
 import { useI18n, type Lang } from "../lib/i18n";
+import { setMoneyDisplay, type MoneyDisplay } from "../lib/format";
 
 export interface PortalClient {
   accountId: string;
@@ -50,12 +51,18 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    get<{ business: Omit<Business, "whatsapp">; whatsapp?: string }>("/portal/info")
-      .then((r) => setBusiness({ ...r.business, whatsapp: r.whatsapp ?? "" }))
+    // the shop's info (and how to show money) comes first, so the first screen shows the right currency
+    const info = get<{ business: Omit<Business, "whatsapp">; whatsapp?: string; display?: MoneyDisplay }>("/portal/info")
+      .then((r) => {
+        setMoneyDisplay(r.display);
+        setBusiness({ ...r.business, whatsapp: r.whatsapp ?? "" });
+      })
       .catch(() => undefined);
-    get<{ client: PortalClient }>("/portal/me")
-      .then((r) => accept(r.client))
-      .catch(() => setStatus("login"));
+    void info.then(() =>
+      get<{ client: PortalClient }>("/portal/me")
+        .then((r) => accept(r.client))
+        .catch(() => setStatus("login")),
+    );
     const onOut = () => {
       clearDataCache();
       setClient(null);

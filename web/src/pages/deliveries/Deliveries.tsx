@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useInbox } from "../../components/Inbox";
 import { Empty, Field, Modal, PageHeader, Select, Spinner } from "../../components/ui";
 import { post } from "../../lib/api";
-import { money, num, type Currency } from "../../lib/format";
+import { currencyChoices, displayRate, money, num, showsUsd, startCurrency, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { openPrint } from "../../lib/print";
 import { useToast } from "../../lib/toast";
@@ -62,7 +62,9 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
   const methods = useData<{ rows: PaymentMethod[] }>("/money/methods");
   const owes = order.remaining > 0;
   const [mode, setMode] = useState<Mode>("full");
-  const [currency, setCurrency] = useState<Currency>(order.currency);
+  // a dollar order is collected in pounds while the dollar is hidden (needs a rate)
+  const [currency, setCurrency] = useState<Currency>(order.currency === "USD" && displayRate() ? startCurrency("USD") : order.currency);
+  const payChoices = currencyChoices(currency);
   const [amount, setAmount] = useState("");
   const [methodId, setMethodId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -158,15 +160,17 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
             )}
             {mode !== "none" && (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={tr("قبض بأي عملة؟", "Paid in which currency?")}>
-                  <div className="inline-flex w-full rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("العملة", "Currency")}>
-                    {(["USD", "SYP"] as const).map((c) => (
-                      <button key={c} type="button" role="radio" aria-checked={currency === c} disabled={c !== order.currency && !rate} onClick={() => setCurrency(c)} className={`flex-1 rounded-md px-3 py-1.5 text-sm font-bold disabled:opacity-40 ${currency === c ? "bg-surface text-brand shadow-sm" : "text-muted"}`}>
-                        {c === "USD" ? "$" : lang === "ar" ? "ل.س" : "SYP"}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
+                {payChoices.length > 1 && (
+                  <Field label={tr("قبض بأي عملة؟", "Paid in which currency?")}>
+                    <div className="inline-flex w-full rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("العملة", "Currency")}>
+                      {payChoices.map((c) => (
+                        <button key={c} type="button" role="radio" aria-checked={currency === c} disabled={c !== order.currency && !rate} onClick={() => setCurrency(c)} className={`flex-1 rounded-md px-3 py-1.5 text-sm font-bold disabled:opacity-40 ${currency === c ? "bg-surface text-brand shadow-sm" : "text-muted"}`}>
+                          {c === "USD" ? "$" : lang === "ar" ? "ل.س" : "SYP"}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                )}
                 {mode === "part" && (
                   <Field label={tr("المبلغ اللي استلمتو", "Amount you got")} htmlFor="dv-a" error={tooMuch ? tr("أكتر من اللي عليه", "More than the client owes") : undefined}>
                     <NumInput id="dv-a" value={amount} onChange={setAmount} placeholder="0" />
@@ -305,7 +309,10 @@ export function DeliveriesPage() {
   const reps = useData<{ rows: Rep[] }>("/money/reps");
   const mine = list.data?.myEmployeeId ?? null;
   const rows = (list.data?.rows ?? []).filter((o) => !mine || !onlyMine || o.assignedTo === mine);
-  const toCollect = (c: Currency) => rows.filter((o) => o.currency === c).reduce((s, o) => s + o.remaining, 0);
+  // while the dollar is hidden, dollar orders join the pound total at today's rate
+  const mergeRate = showsUsd() ? null : displayRate();
+  const collectIn: Currency[] = mergeRate ? ["SYP"] : ["USD", "SYP"];
+  const toCollect = (c: Currency) => rows.reduce((s, o) => s + (o.currency === c ? o.remaining : mergeRate && c === "SYP" ? o.remaining * mergeRate : 0), 0);
 
   const assign = async (o: DeliveryRow, id: string) => {
     try {
@@ -343,7 +350,7 @@ export function DeliveriesPage() {
         {list.data && (
           <span className="ms-auto text-sm text-muted">
             <span className="num">{rows.length}</span> {tr("طلب", "orders")}
-            {(["USD", "SYP"] as const).map((c) =>
+            {collectIn.map((c) =>
               toCollect(c) > 0 ? (
                 <span key={c}>
                   {" · "}

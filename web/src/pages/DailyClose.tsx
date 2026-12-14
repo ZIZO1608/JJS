@@ -4,7 +4,7 @@ import { Stat } from "../components/Tabs";
 import { Empty, PageHeader, Spinner, TextInput } from "../components/ui";
 import { post } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { addDaysTo, money, num, qty, today, usd, type Currency } from "../lib/format";
+import { addDaysTo, money, num, qty, showsUsd, today, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { openPrint } from "../lib/print";
 import { useToast } from "../lib/toast";
@@ -186,7 +186,7 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
         <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <HeroNumber label={tr("المبيعات", "Sales")} value={usd(r.salesUsd)} sub={<Trend now={r.salesUsd} before={h.previous.salesUsd} />} />
           {showCollected ? (
-            <HeroNumber label={tr("انقبض اليوم", "Collected today")} value={usd(r.collectedUsd ?? 0)} sub={<span className="text-xs text-muted">{h.rate ? money((r.collectedUsd ?? 0) * h.rate, "SYP", lang) : ""}</span>} tone="good" />
+            <HeroNumber label={tr("انقبض اليوم", "Collected today")} value={usd(r.collectedUsd ?? 0)} sub={<span className="text-xs text-muted">{h.rate && showsUsd() ? money((r.collectedUsd ?? 0) * h.rate, "SYP", lang) : ""}</span>} tone="good" />
           ) : (
             <HeroNumber label={tr("القطع", "Items")} value={qty(r.items)} sub={<span className="text-xs text-muted">{tr(`${r.orders} طلب`, `${r.orders} ${r.orders === 1 ? "order" : "orders"}`)}</span>} />
           )}

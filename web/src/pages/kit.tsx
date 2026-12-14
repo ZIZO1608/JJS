@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { ConfirmDialog, Field, Modal, Select, TextInput } from "../components/ui";
 import { ApiError, del } from "../lib/api";
-import { UNIT_LABEL, money, num, qty as fmtQty, usd, type Currency } from "../lib/format";
+import { UNIT_LABEL, currencyChoices, displayRate, money, num, qty as fmtQty, showsUsd, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import type { StockItem } from "../lib/types";
@@ -50,10 +50,34 @@ export function CurrencySelect({ value, onChange, id }: { value: Currency; onCha
   const { tr } = useI18n();
   return (
     <Select id={id} value={value} onChange={(e) => onChange(e.target.value as Currency)}>
-      <option value="USD">{tr("دولار $", "USD $")}</option>
-      <option value="SYP">{tr("ليرة سورية", "Syrian pound")}</option>
+      {currencyChoices(value).map((c) => (
+        <option key={c} value={c}>
+          {c === "USD" ? tr("دولار $", "USD $") : tr("ليرة سورية", "Syrian pound")}
+        </option>
+      ))}
     </Select>
   );
+}
+
+/**
+ * An amount the books keep in USD but a person types: in Syrian pounds at today's rate while the
+ * dollar is hidden (and a rate is known), else in dollars as before.
+ */
+export function usdEntry(lang: "ar" | "en") {
+  const rate = showsUsd() ? null : displayRate();
+  const shown = (usdValue: number) => (rate ? String(Math.round(usdValue * rate)) : String(usdValue));
+  return {
+    /** "$", or "ل.س" / "SYP" while typing in pounds. */
+    unit: rate ? (lang === "ar" ? "ل.س" : "SYP") : "$",
+    shown,
+    /** The typed text back in USD (NaN when it is not a number); an untouched value keeps its stored USD exactly. */
+    toUsd: (text: string, stored?: number) => {
+      const n = num(text);
+      if (!rate || Number.isNaN(n)) return n;
+      if (stored !== undefined && text === shown(stored)) return stored;
+      return Math.round((n / rate) * 10000) / 10000;
+    },
+  };
 }
 
 export function Check({ checked, onChange, children, disabled }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; disabled?: boolean }) {

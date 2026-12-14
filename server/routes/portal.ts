@@ -7,6 +7,7 @@ import { checkLoginLock, checkPassword, clearLoginFailures, hashPassword, record
 import { createClientSession, destroyClientSession, loadClient, requireClient } from "../lib/clientAuth.js";
 import { localDate } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
+import { moneyDisplay } from "../services/fx.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
 import { loyaltyStatus, subscriptionStatus } from "../services/clients.js";
 import { clientBalanceUsd, payToQrs } from "../services/money.js";
@@ -63,7 +64,7 @@ portalRouter.get(
   "/info",
   h((_req, res) => {
     const b = getSetting("business");
-    res.json({ business: { nameAr: b.nameAr, nameEn: b.nameEn, logo: b.logo }, whatsapp: shopWhatsapp() });
+    res.json({ business: { nameAr: b.nameAr, nameEn: b.nameEn, logo: b.logo }, whatsapp: shopWhatsapp(), display: moneyDisplay() });
   }),
 );
 

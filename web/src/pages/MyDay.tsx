@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Empty, Field, Modal, PageHeader, Spinner, TextInput } from "../components/ui";
 import { openPrint } from "../lib/print";
-import { addDaysTo, money, pct, qty, today, UNIT_LABEL, usd, type Currency } from "../lib/format";
+import { addDaysTo, money, pct, qty, showsUsd, today, UNIT_LABEL, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useData } from "../lib/useData";
 
@@ -115,7 +115,8 @@ export function MyDayPage() {
   const cash = useCountUp(data?.boxes.totalUsd ?? 0);
 
   const isToday = date === today();
-  const syp = (v: number) => (data?.rate ? money(v * data.rate, "SYP", lang) : null);
+  // the pound figure under a dollar one; while the dollar is hidden usd() already shows pounds
+  const syp = (v: number) => (data?.rate && showsUsd() ? money(v * data.rate, "SYP", lang) : null);
   const unit = (u: string) => pick(UNIT_LABEL[u] ?? { ar: u, en: u });
   const toneOf = (v: number | undefined) => (v === undefined ? undefined : v < 0 ? "bad" : v > 0 ? "good" : undefined);
 
@@ -299,7 +300,7 @@ function Details({ k, data, unit, onClose }: { k: BoxKey; data: Day; unit: (u: s
               <Row label={tr("بالصندوق آخر اليوم", "In the box at day end")} value={money(b.balance, b.currency, lang)} strong />
             </div>
           ))}
-          <Row label={tr("المجموع بالدولار", "Total in USD")} value={usd(data.boxes.totalUsd)} strong />
+          <Row label={showsUsd() ? tr("المجموع بالدولار", "Total in USD") : tr("المجموع", "Total")} value={usd(data.boxes.totalUsd)} strong />
         </div>
       )}
     </Modal>

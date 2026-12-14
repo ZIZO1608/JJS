@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ConfirmDialog, Empty, Field, Modal, PageHeader, Select, Spinner, StatusDot, TextInput } from "../../components/ui";
 import { ApiError, del, post, put } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { money, type Currency } from "../../lib/format";
+import { money, showsUsd, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
@@ -81,7 +81,7 @@ function RuleDialog({ rule, onClose, onSaved }: { rule: DiscountRule | null; onC
               <TextInput id="dr-amt" inputMode="decimal" dir="ltr" className="num" value={f.amountPerPiece} onChange={(e) => setF({ ...f, amountPerPiece: e.target.value.replace(/[^\d.]/g, "") })} />
               <Select aria-label={tr("العملة", "Currency")} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as Currency })} className="!w-28">
                 <option value="SYP">{tr("ل.س", "SYP")}</option>
-                <option value="USD">$</option>
+                {(showsUsd() || f.currency === "USD") && <option value="USD">$</option>}
               </Select>
             </div>
           </Field>

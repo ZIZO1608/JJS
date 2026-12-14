@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { post } from "../lib/api";
-import { money, MOVE_LABEL, num, usd, type Currency } from "../lib/format";
+import { currencyChoices, money, MOVE_LABEL, num, showsUsd, startCurrency, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import type { CashBox, PaymentMethod } from "../lib/types";
@@ -43,8 +43,12 @@ function ActionDialog({ action, rate, onClose, onDone }: { action: Action; rate:
   const toast = useToast();
   const methods = useData<{ rows: PaymentMethod[] }>(action.kind === "client" ? "/money/methods" : null);
   const boxes = useData<{ rows: (CashBox & { balance: number | null })[] }>(action.kind === "client" ? null : "/money/boxes");
-  const [currency, setCurrency] = useState<Currency>("USD");
-  const [amount, setAmount] = useState(action.kind === "expense" ? "" : String(Math.round(action.amountUsd * 100) / 100));
+  // SYP needs a rate; without one the amount stays in dollars
+  const [currency, setCurrency] = useState<Currency>(rate ? startCurrency("USD") : "USD");
+  const [amount, setAmount] = useState(action.kind === "expense" ? "" : String(currency === "SYP" && rate ? Math.round(action.amountUsd * rate) : Math.round(action.amountUsd * 100) / 100));
+  const curChoices = currencyChoices(currency);
+  // while the dollar is hidden usd() already prints SYP, so the "(… SYP)" part would repeat it
+  const owedSyp = rate && showsUsd() ? ` (${money(action.amountUsd * rate, "SYP", lang)})` : "";
   const [pickId, setPickId] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,16 +110,20 @@ function ActionDialog({ action, rate, onClose, onDone }: { action: Action; rate:
         </div>
         {action.kind !== "expense" && (
           <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-            <Field label={tr("المبلغ", "Amount")} htmlFor="mc-amt" hint={tr(`المطلوب ${usd(action.amountUsd)}${rate ? ` (${money(action.amountUsd * rate, "SYP", lang)})` : ""}`, `Owed ${usd(action.amountUsd)}${rate ? ` (${money(action.amountUsd * rate, "SYP", lang)})` : ""}`)}>
+            <Field label={tr("المبلغ", "Amount")} htmlFor="mc-amt" hint={tr(`المطلوب ${usd(action.amountUsd)}${owedSyp}`, `Owed ${usd(action.amountUsd)}${owedSyp}`)}>
               <TextInput id="mc-amt" inputMode="decimal" dir="ltr" className="num" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
             </Field>
-            <div className="mb-[2px] inline-flex rounded-lg bg-sunken p-0.5">
-              {(["USD", "SYP"] as const).map((c) => (
-                <button key={c} type="button" disabled={c === "SYP" && !rate} onClick={() => switchCurrency(c)} className={`rounded-md px-3 py-2 text-sm font-bold disabled:opacity-40 ${currency === c ? "bg-surface text-brand shadow-sm" : "text-muted"}`}>
-                  {c === "USD" ? "$" : lang === "ar" ? "ل.س" : "SYP"}
-                </button>
-              ))}
-            </div>
+            {curChoices.length > 1 ? (
+              <div className="mb-[2px] inline-flex rounded-lg bg-sunken p-0.5">
+                {curChoices.map((c) => (
+                  <button key={c} type="button" disabled={c === "SYP" && !rate} onClick={() => switchCurrency(c)} className={`rounded-md px-3 py-2 text-sm font-bold disabled:opacity-40 ${currency === c ? "bg-surface text-brand shadow-sm" : "text-muted"}`}>
+                    {c === "USD" ? "$" : lang === "ar" ? "ل.س" : "SYP"}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="mb-2.5 text-sm font-bold text-muted">{lang === "ar" ? "ل.س" : "SYP"}</span>
+            )}
           </div>
         )}
         {action.kind === "expense" && (
@@ -200,7 +208,7 @@ function Side({ tone, icon, title, hint, total, rate, children }: { tone: "good"
         </div>
         <div className="shrink-0 text-end">
           <div className={`num ltr text-2xl font-bold ${tone === "good" ? "text-good" : "text-bad"}`}>{usd(total)}</div>
-          {rate ? <div className="num ltr text-xs text-muted">{money(total * rate, "SYP", lang)}</div> : null}
+          {rate && showsUsd() ? <div className="num ltr text-xs text-muted">{money(total * rate, "SYP", lang)}</div> : null}
         </div>
       </div>
       {children}
@@ -279,7 +287,7 @@ function MoneyCloudDialog({ onClose }: { onClose: () => void }) {
             <CloudIcon className="cloud-float mx-auto mb-1 h-10 w-10 text-brand" />
             <div className="text-sm text-muted">{tr("هاد كلو إلك", "All of this is yours")}</div>
             <div className={`mt-1 text-4xl font-bold num ltr ${data.totalUsd < 0 ? "text-bad" : ""}`}>{usd(data.totalUsd)}</div>
-            {data.rate ? <div className="mt-1 text-sm text-muted num">{money(data.totalUsd * data.rate, "SYP", lang)}</div> : null}
+            {data.rate && showsUsd() ? <div className="mt-1 text-sm text-muted num">{money(data.totalUsd * data.rate, "SYP", lang)}</div> : null}
           </div>
 
           <div className="mb-4 grid gap-3">

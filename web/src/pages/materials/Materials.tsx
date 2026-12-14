@@ -4,7 +4,7 @@ import { Empty, Field, PageHeader, Select, Spinner } from "../../components/ui";
 import { post, put } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
-import { num, qty as fmtQty, usd, type Currency } from "../../lib/format";
+import { num, qty as fmtQty, showsUsd, startCurrency, usd, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useData } from "../../lib/useData";
 import type { StockItem } from "../../lib/types";
@@ -46,7 +46,7 @@ function CostFields({ idp, qty, unit, cost, setCost }: { idp: string; qty: numbe
   const { rate } = useToUsd();
   return (
     <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
-      <Field label={tr("العملة", "Currency")} htmlFor={`${idp}-cur`} error={cost.currency === "SYP" && !rate ? tr("ما في سعر صرف: حطّه من الإعدادات أو اكتب بالدولار", "No exchange rate: set it in Settings or type in dollars") : undefined}>
+      <Field label={tr("العملة", "Currency")} htmlFor={`${idp}-cur`} error={cost.currency === "SYP" && !rate ? (showsUsd() ? tr("ما في سعر صرف: حطّه من الإعدادات أو اكتب بالدولار", "No exchange rate: set it in Settings or type in dollars") : tr("ما في سعر صرف: حطّه من الإعدادات", "No exchange rate: set it in Settings")) : undefined}>
         <CurrencySelect id={`${idp}-cur`} value={cost.currency} onChange={(c) => setCost({ ...cost, currency: c })} />
       </Field>
       <Field label={tr("السعر", "Price")} htmlFor={`${idp}-cost`}>
@@ -73,7 +73,7 @@ function MaterialDialog({ item, onClose, onSaved }: { item: Material | null; onC
     avgCostUsd: String(item?.avgCostUsd ?? 0),
     qty: "",
   });
-  const [cost, setCost] = useState({ mode: "total" as CostMode, value: "", currency: (s?.defaultCurrency ?? "SYP") as Currency });
+  const [cost, setCost] = useState({ mode: "total" as CostMode, value: "", currency: startCurrency(s?.defaultCurrency ?? "SYP") });
   const suppliers = useData<{ rows: { id: string; name: string; active: boolean }[] }>(can("purchasing", "view") ? "/purchases/suppliers" : null);
   // an older material may still be in g, L, pack…: keep showing it so saving does not change it by surprise
   const units: string[] = (MATERIAL_UNITS as readonly string[]).includes(f.unitCode) ? [...MATERIAL_UNITS] : [...MATERIAL_UNITS, f.unitCode];
@@ -170,7 +170,7 @@ function ReceiveDialog({ item, onClose, onSaved }: { item: Material; onClose: ()
   const { busy, run } = useSaver();
   const { toUsd } = useToUsd();
   const [qty, setQty] = useState("");
-  const [cost, setCost] = useState({ mode: "total" as CostMode, value: "", currency: (s?.defaultCurrency ?? "SYP") as Currency });
+  const [cost, setCost] = useState({ mode: "total" as CostMode, value: "", currency: startCurrency(s?.defaultCurrency ?? "SYP") });
   const q = num(qty) > 0 ? num(qty) : 0;
   const unitUsd = toUsd(unitCostFrom(cost.mode, cost.value, q), cost.currency);
   const costBad = seeCost && cost.value !== "" && Number.isNaN(unitUsd);

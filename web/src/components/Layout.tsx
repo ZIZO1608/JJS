@@ -8,6 +8,7 @@ import { useToast } from "../lib/toast";
 import { Icon } from "./Icon";
 import { InboxProvider, NotificationBell, useInbox } from "./Inbox";
 import { InstallButton } from "./InstallButton";
+import { LiveRate } from "./LiveRate";
 import { MoneyCloud } from "./MoneyCloud";
 import { SupportLink } from "./SupportLink";
 import { UndoButtons } from "./UndoButtons";
@@ -56,22 +57,6 @@ const FULL_GROUPS: NavKey[][] = [
   ["users", "roles", "audit", "settings"],
 ];
 const SIMPLE_ITEMS: NavKey[] = ["home", "day", "orders", "deliveries", "requests", "warehouse", "distribution", "clients", "daily_close", "expenses", "reports"];
-
-function RateChip() {
-  const { t } = useI18n();
-  const [rate, setRate] = useState<number | null>(null);
-  useEffect(() => {
-    get<{ rate: number | null }>("/fx/current")
-      .then((r) => setRate(r.rate))
-      .catch(() => undefined);
-  }, []);
-  if (!rate) return null;
-  return (
-    <span className="hidden whitespace-nowrap text-xs text-faint md:inline">
-      <span className="num">{t("currency.perUsd", { rate: rate.toLocaleString("en-US") })}</span>
-    </span>
-  );
-}
 
 /** `firstTime`: the password was chosen by someone else (server variables, the admin), so we ask for their own. */
 function PasswordDialog({ onClose, firstTime = false }: { onClose: () => void; firstTime?: boolean }) {
@@ -211,7 +196,7 @@ function LayoutInner() {
           <div className="truncate font-bold">{business ? pick(business) : t("app.name")}</div>
         </div>
         <div className="ms-auto flex flex-nowrap items-center justify-end gap-1 sm:gap-3">
-          {!simple && <RateChip />}
+          <LiveRate />
           <InstallButton compact className="px-2.5 py-1.5 text-sm sm:px-3" />
           {me.role.systemKey === "admin" && <UndoButtons />}
           {me.role.systemKey === "admin" && <MoneyCloud />}

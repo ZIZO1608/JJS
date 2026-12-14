@@ -6,7 +6,7 @@ import { discountLabel } from "../../components/DiscountInput";
 import { ConfirmDialog, Empty, Field, Modal, PageHeader, QtySelect, Select, Spinner, TextInput } from "../../components/ui";
 import { del, get, post, put } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { money, monthStartOf, num, today, type Currency } from "../../lib/format";
+import { money, monthStartOf, num, showsUsd, startCurrency, today, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { openPrint } from "../../lib/print";
 import { useToast } from "../../lib/toast";
@@ -151,7 +151,7 @@ function MovesTable({ moves, showBalance }: { moves: ClientMove[]; showBalance?:
               <td className={`td text-end num ltr whitespace-nowrap ${m.amountUsd < 0 ? "text-bad" : ""}`}>
                 {m.amount > 0 ? "+" : ""}
                 {money(m.amount, m.currency)}
-                {m.currency !== "USD" && <span className="block text-xs text-faint">{money(m.amountUsd)}</span>}
+                {m.currency !== "USD" && showsUsd() && <span className="block text-xs text-faint">{money(m.amountUsd)}</span>}
               </td>
               {showBalance && m.balanceUsd !== undefined && (
                 <td className="td text-end">
@@ -441,7 +441,7 @@ function SpecialPrices({ d, onSaved }: { d: Detail; onSaved: () => void }) {
             {catalog.data.products
               .filter((p) => p.active)
               .map((p) => {
-                const v = vals[p.id] ?? { price: "", currency: p.currency };
+                const v = vals[p.id] ?? { price: "", currency: startCurrency(p.currency) };
                 return (
                   <tr key={p.id}>
                     <td className="td">{pick(p)}</td>
@@ -464,7 +464,7 @@ function SpecialPrices({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                           onChange={(e) => setVals({ ...vals, [p.id]: { ...v, currency: e.target.value as Currency } })}
                           aria-label={tr("العملة", "Currency")}
                         >
-                          <option value="USD">USD</option>
+                          {(showsUsd() || v.currency === "USD") && <option value="USD">USD</option>}
                           <option value="SYP">SYP</option>
                         </Select>
                       </div>

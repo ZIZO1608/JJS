@@ -7,7 +7,7 @@ import { Tabs } from "../components/Tabs";
 import { ApiError, del, get, post, put } from "../lib/api";
 import { useAppSettings } from "../lib/appSettings";
 import { useAuth } from "../lib/auth";
-import { money, monthStartOf, num, today, type Currency } from "../lib/format";
+import { money, monthStartOf, num, showsUsd, startCurrency, today, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import type { CashBox, Employee, Named } from "../lib/types";
@@ -88,7 +88,7 @@ function ExpenseForm({ onSaved, big }: { onSaved: () => void; big?: boolean }) {
     categoryId: "",
     itemId: "",
     amount: "",
-    currency: (s?.defaultCurrency ?? "USD") as Currency,
+    currency: startCurrency(s?.defaultCurrency),
     boxId: "",
     assetId: "",
     note: "",
@@ -170,7 +170,7 @@ function ExpenseForm({ onSaved, big }: { onSaved: () => void; big?: boolean }) {
           </Field>
           <Field label={tr("العملة", "Currency")} htmlFor="x-cur">
             <Select id="x-cur" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as Currency })}>
-              <option value="USD">USD</option>
+              {(showsUsd() || f.currency === "USD") && <option value="USD">USD</option>}
               <option value="SYP">SYP</option>
             </Select>
           </Field>
@@ -453,7 +453,7 @@ function MonthlyTab() {
       {editing && (
         <RecurringDialog
           rec={editing === "new" ? null : editing}
-          defaultCurrency={s?.defaultCurrency ?? "USD"}
+          defaultCurrency={startCurrency(s?.defaultCurrency)}
           onClose={() => setEditing(null)}
           onSaved={() => (setEditing(null), void reload())}
         />
@@ -533,7 +533,7 @@ function RecurringDialog({ rec, defaultCurrency, onClose, onSaved }: { rec: Recu
           </Field>
           <Field label={tr("العملة", "Currency")} htmlFor="rx-cur">
             <Select id="rx-cur" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as Currency })}>
-              <option value="USD">USD</option>
+              {(showsUsd() || f.currency === "USD") && <option value="USD">USD</option>}
               <option value="SYP">SYP</option>
             </Select>
           </Field>
@@ -616,7 +616,7 @@ export function ExpensesPage() {
       render: (e) => (
         <span className="num ltr whitespace-nowrap">
           {money(e.amount, e.currency)}
-          {e.currency !== "USD" && <span className="block text-xs text-faint">{money(e.amountUsd)}</span>}
+          {e.currency !== "USD" && showsUsd() && <span className="block text-xs text-faint">{money(e.amountUsd)}</span>}
         </span>
       ),
     },

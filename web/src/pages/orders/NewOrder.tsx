@@ -5,7 +5,7 @@ import { Empty, Field, Modal, QtySelect, Select, Spinner, TextInput } from "../.
 import { get, post } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
-import { money, num, usd, type Currency } from "../../lib/format";
+import { money, num, showsUsd, usd, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { openPrint } from "../../lib/print";
 import { useToast } from "../../lib/toast";
@@ -626,7 +626,7 @@ export function NewOrderPage() {
           )}
           <dt className="text-lg font-bold">{tr("الإجمالي", "Total")}</dt>
           <dd className="num ltr text-end text-lg font-bold">{money(quote.total, cur, lang)}</dd>
-          {cur !== "USD" && (
+          {cur !== "USD" && showsUsd() && (
             <>
               <dt className="text-xs text-faint">USD</dt>
               <dd className="num ltr text-end text-xs text-faint">{usd(quote.totalUsd)}</dd>

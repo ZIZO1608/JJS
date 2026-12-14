@@ -8,7 +8,7 @@ import { put } from "../../lib/api";
 import { useToast } from "../../lib/toast";
 import { InvoiceA4View, InvoiceEditBar, docTotals, type InvoiceDoc } from "./InvoiceA4";
 import { useAppSettings, type AppSettings } from "../../lib/appSettings";
-import { money, qty as fq, today, usd, type Currency } from "../../lib/format";
+import { money, qty as fq, showsUsd, today, usd, type Currency } from "../../lib/format";
 import { useI18n, type Lang } from "../../lib/i18n";
 import { desktop, getRoll, readDevicePrinters, receiptLinkUrl, setRoll, type PrintKind, type RollState } from "../../lib/print";
 import { useData } from "../../lib/useData";
@@ -470,7 +470,7 @@ function docFromReceipt(rc: Receipt, lang: Lang, s: AppSettings | null, tpl: Inv
     paid: rc.payment.paid,
     paidFull: rc.payment.remaining === 0 && rc.payment.paid > 0,
     account: rc.account ? { before: bw(rc.account.beforeUsd), after: bw(rc.account.afterUsd) } : null,
-    usdText: o.currency === "SYP" && o.fxRate ? usd(o.totalUsd) : null,
+    usdText: o.currency === "SYP" && o.fxRate && showsUsd() ? usd(o.totalUsd) : null,
     note: o.note ?? "",
     footer: tpl.footer || defaultFooter(rc, lang),
     cancelled: o.status === "cancelled",
@@ -601,10 +601,13 @@ export function PrintInvoiceDesign() {
   );
 }
 
-/** −14.2 → "owes $14.20", +3 → "credit $3.00" (in USD, plus SYP when the invoice is in SYP). */
+/**
+ * −14.2 → "owes $14.20", +3 → "credit $3.00" (in USD, plus SYP when the invoice is in SYP).
+ * While the dollar is hidden usd() already prints pounds, so the amount is shown once.
+ */
 function balanceWords(vUsd: number, lang: Lang, rate: number | null, syp: boolean) {
   const t = L(lang);
-  const amt = (v: number) => (syp && rate ? `${usd(v)} (${money(v * rate, "SYP", lang)})` : usd(v));
+  const amt = (v: number) => (syp && rate && showsUsd() ? `${usd(v)} (${money(v * rate, "SYP", lang)})` : usd(v));
   if (vUsd < -0.009) return `${t("عليه", "owes")} ${amt(-vUsd)}`;
   if (vUsd > 0.009) return `${t("له", "credit")} ${amt(vUsd)}`;
   return t("صفر", "zero");
@@ -877,7 +880,7 @@ export function PrintTest() {
                 كرواسان زعتر
               </div>
               <div className="truncate text-[7pt]" dir="ltr">
-                Zaatar croissant · $1.50
+                Zaatar croissant · {money(1.5)}
               </div>
             </div>
             <Barcode value="TEST-123456" height={Math.max(14, Math.round(h * 0.45))} />
@@ -908,12 +911,13 @@ export function PrintTest() {
             <span className="num ltr whitespace-nowrap text-[13px]">{now}</span>
           </div>
           <div className="my-2 border-t-2 border-black" />
-          {item("كرواسان زعتر", "2 × $1.50", "$3.00")}
-          {item("Turkey & Cheddar", "1 × $4.25", "$4.25")}
+          {/* sample prices: money() prints them in pounds while the dollar is hidden */}
+          {item("كرواسان زعتر", `2 × ${money(1.5)}`, money(3))}
+          {item("Turkey & Cheddar", `1 × ${money(4.25)}`, money(4.25))}
           {item("قهوة عربية", "3 × 15,000", "45,000 ل.س")}
           <div className="my-2 flex items-center justify-between gap-2 rounded-[6px] bg-black px-2 py-1.5 text-white">
             <span className="text-[18px] font-black tracking-wider">{tr("المجموع", "TOTAL")}</span>
-            <span className="num ltr text-[24px] font-black">$10.75</span>
+            <span className="num ltr text-[24px] font-black">{money(10.75)}</span>
           </div>
           <div className="mb-2 text-center text-[13px] font-bold">{tr("إذا الحافتين مطبوعين كاملين، الإعداد صح ✓", "Both EDGE marks fully printed = setup is right ✓")}</div>
           {/* sample link: shows the code prints and scans; the real one opens that receipt */}
@@ -1151,7 +1155,7 @@ export function PrintStatement() {
             )}
           </div>
         </div>
-        <p className="mt-6 text-center text-[11px] text-gray-600">{t("المبالغ بالدولار حسب سعر يوم كل عملية.", "Amounts in USD at each day's rate.")}</p>
+        <p className="mt-6 text-center text-[11px] text-gray-600">{showsUsd() ? t("المبالغ بالدولار حسب سعر يوم كل عملية.", "Amounts in USD at each day's rate.") : t("المبالغ بالليرة السورية حسب سعر اليوم.", "Amounts in Syrian pounds at today's rate.")}</p>
       </div>
     </div>
   );
@@ -1360,7 +1364,7 @@ export function PrintClientReport() {
             </tr>
           </tbody>
         </table>
-        <p className="mt-3 text-center text-[11px] text-gray-600">{t("المبالغ بالدولار حسب سعر يوم كل عملية.", "Amounts in USD at each day's rate.")}</p>
+        <p className="mt-3 text-center text-[11px] text-gray-600">{showsUsd() ? t("المبالغ بالدولار حسب سعر يوم كل عملية.", "Amounts in USD at each day's rate.") : t("المبالغ بالليرة السورية حسب سعر اليوم.", "Amounts in Syrian pounds at today's rate.")}</p>
       </BrandedPage>
     </div>
   );
@@ -1450,7 +1454,7 @@ export function PrintClientsSheet() {
             </tr>
           </tfoot>
         </table>
-        {r.rate ? (
+        {r.rate && showsUsd() ? (
           <p className="mt-2 text-[11px] text-gray-600">
             {t("المجموع بالليرة", "Total in SYP")}: <span className="num">{money(r.totals.totalUsd * r.rate, "SYP", lang)}</span>
           </p>
@@ -1625,8 +1629,8 @@ export function PrintReport() {
           </div>
         )}
         <p className="mt-6 text-center text-[11px] text-gray-600">
-          {tr("المبالغ بالدولار حسب سعر يوم كل عملية", "Amounts in USD at each day's rate")}
-          {d.avgRate ? ` · ${tr("متوسط السعر", "average rate")} ${Math.round(d.avgRate).toLocaleString("en-US")}` : ""}
+          {showsUsd() ? tr("المبالغ بالدولار حسب سعر يوم كل عملية", "Amounts in USD at each day's rate") : tr("المبالغ بالليرة السورية حسب سعر اليوم", "Amounts in Syrian pounds at today's rate")}
+          {d.avgRate && showsUsd() ? ` · ${tr("متوسط السعر", "average rate")} ${Math.round(d.avgRate).toLocaleString("en-US")}` : ""}
         </p>
         <div className="mt-6 grid grid-cols-2 gap-10 text-[11px]">
           <div className="border-t border-black pt-1">{tr("أعدّه", "Prepared by")}</div>
@@ -1724,8 +1728,8 @@ function ReportThermal({ d, from, to, s, width }: { d: RangeReport; from: string
           </>
         )}
         <div className="mt-2 text-center text-[11px]">
-          {tr("المبالغ بالدولار", "Amounts in USD")}
-          {d.avgRate ? ` · ${tr("السعر", "rate")} ${Math.round(d.avgRate).toLocaleString("en-US")}` : ""}
+          {showsUsd() ? tr("المبالغ بالدولار", "Amounts in USD") : tr("المبالغ بالليرة السورية حسب سعر اليوم", "Amounts in Syrian pounds at today's rate")}
+          {d.avgRate && showsUsd() ? ` · ${tr("السعر", "rate")} ${Math.round(d.avgRate).toLocaleString("en-US")}` : ""}
         </div>
       </ReceiptFit>
     </div>

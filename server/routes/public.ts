@@ -3,6 +3,7 @@ import { Router } from "express";
 import { db } from "../db/client.js";
 import { categories, products } from "../db/schema.js";
 import { getSetting } from "../lib/settings.js";
+import { moneyDisplay } from "../services/fx.js";
 import { h, HttpError, notFound } from "../lib/util.js";
 
 /**
@@ -39,6 +40,7 @@ publicRouter.get(
     // always ask the shop again, so a product the admin just switched on shows on the next refresh
     res.setHeader("Cache-Control", "no-cache");
     res.json({
+      display: moneyDisplay(),
       business: { nameAr: biz.nameAr, nameEn: biz.nameEn, phone: biz.phone, address: biz.address, logo: biz.logo },
       page: {
         showPrices: cfg.showPrices,

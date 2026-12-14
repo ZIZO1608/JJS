@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog, Empty, Field, Modal, Select, Spinner, TextInput } from "../../components/ui";
 import { del, get, post, put } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { money, num, type Currency } from "../../lib/format";
+import { money, num, showsUsd, startCurrency, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
@@ -135,7 +135,7 @@ export function PriceListsTab() {
                 </thead>
                 <tbody>
                   {catalog.data.products.map((p) => {
-                    const r = rows[p.id] ?? { price: "", currency: p.currency };
+                    const r = rows[p.id] ?? { price: "", currency: startCurrency(p.currency) };
                     return (
                       <tr key={p.id}>
                         <td className="td font-semibold">{pick(p)}</td>
@@ -145,7 +145,7 @@ export function PriceListsTab() {
                             <TextInput className="max-w-[9rem] num" dir="ltr" inputMode="decimal" placeholder={tr("نفس المنيو", "same as menu")} value={r.price} onChange={(e) => setRows({ ...rows, [p.id]: { ...r, price: e.target.value } })} aria-label={pick(p)} disabled={!can("clients", "edit")} />
                             <Select className="max-w-[6rem]" value={r.currency} onChange={(e) => setRows({ ...rows, [p.id]: { ...r, currency: e.target.value as Currency } })} aria-label={tr("العملة", "Currency")} disabled={!can("clients", "edit")}>
                               <option value="SYP">SYP</option>
-                              <option value="USD">USD</option>
+                              {(showsUsd() || r.currency === "USD") && <option value="USD">USD</option>}
                             </Select>
                           </div>
                         </td>

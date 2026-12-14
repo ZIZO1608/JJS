@@ -4,7 +4,7 @@ import { Field, Select, Spinner } from "../../components/ui";
 import { post, put } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
-import { money, num, type Currency } from "../../lib/format";
+import { currencyChoices, money, num, startCurrency, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useData } from "../../lib/useData";
 import { ActionDialog, Check, CurrencySelect, DeleteConfirm, NameFields, NumInput, RowActions, useSaver } from "../kit";
@@ -70,7 +70,7 @@ function TierDialog({ tier, onClose, onSaved }: { tier: Tier | null; onClose: ()
     <ActionDialog title={tier ? tr("تعديل فئة", "Edit tier") : tr("فئة زبائن جديدة", "New client tier")} onClose={onClose} onSave={save} busy={busy} disabled={!f.nameAr || !f.nameEn || !!read.problem}>
       <NameFields f={f} set={setF} errors={errors} idp="tr" />
       <Field label={tr("الخصم", "Discount")} htmlFor="tr-d" hint={tr("نسبة من كل طلب، أو مبلغ ثابت من كل طلب", "A percentage of each order, or a fixed amount off each order")} error={errors.discountPct ?? errors.discountAmount}>
-        <DiscountInput id="tr-d" mode={f.mode} value={f.discount} currencies={["USD", "SYP"]} onChange={(mode, discount) => setF({ ...f, mode, discount })} />
+        <DiscountInput id="tr-d" mode={f.mode} value={f.discount} currencies={currencyChoices(f.mode === "pct" ? undefined : f.mode)} onChange={(mode, discount) => setF({ ...f, mode, discount })} />
       </Field>
     </ActionDialog>
   );
@@ -84,7 +84,7 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose: ()
     nameAr: plan?.nameAr ?? "",
     nameEn: plan?.nameEn ?? "",
     monthlyFee: plan ? String(plan.monthlyFee) : "",
-    currency: plan?.currency ?? s?.defaultCurrency ?? "USD",
+    currency: plan?.currency ?? startCurrency(s?.defaultCurrency),
     amountOff: !!plan?.discountAmount,
     discount: String((plan?.discountAmount ? plan.discountAmount : plan?.discountPct) ?? 0),
     includedItems: String(plan?.includedItems ?? 0),

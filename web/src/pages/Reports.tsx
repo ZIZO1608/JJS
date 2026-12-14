@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Stat } from "../components/Tabs";
 import { Empty, PageHeader, Spinner, TextInput } from "../components/ui";
 import { useAuth } from "../lib/auth";
-import { addDaysTo, money, monthStartOf, pct, qty, today, usd, type Currency } from "../lib/format";
+import { addDaysTo, currencyChoices, money, monthStartOf, pct, qty, startCurrency, today, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { openPrint } from "../lib/print";
 import { useData } from "../lib/useData";
@@ -259,7 +259,8 @@ export function ReportsPage() {
   const { can, simple } = useAuth();
   const [preset, setPreset] = useState<Preset | null>("today");
   const [[from, to], setRange] = useState<[string, string]>(rangeOf("today"));
-  const [cur, setCur] = useState<"USD" | "SYP">("USD");
+  const [cur, setCur] = useState<Currency>(startCurrency("USD"));
+  const curChoices = currencyChoices(cur);
   const { data: r, error } = useData<Report>(`/reports/range?from=${from}&to=${to}`);
 
   const presets: [Preset, string][] = [
@@ -317,9 +318,9 @@ export function ReportsPage() {
             aria-label={tr("إلى", "To")}
           />
         </span>
-        {rate && (
+        {rate && curChoices.length > 1 && (
           <div className="ms-auto inline-flex rounded-lg bg-sunken p-0.5" role="group" aria-label={tr("العملة", "Currency")}>
-            {(["USD", "SYP"] as const).map((c) => (
+            {curChoices.map((c) => (
               <button
                 key={c}
                 onClick={() => setCur(c)}

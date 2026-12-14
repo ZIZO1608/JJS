@@ -7,11 +7,19 @@ import { writeAudit } from "../lib/audit.js";
 import { requireAuth, requirePerm } from "../lib/auth.js";
 import { getSetting, setSetting, SYRIAN_RATES_URL } from "../lib/settings.js";
 import { h, parse } from "../lib/util.js";
-import { getCurrentRate, refreshRate, setManualRate } from "../services/fx.js";
+import { getCurrentRate, refreshRate, setManualRate, toNewPounds } from "../services/fx.js";
 
 export const fxRouter = Router();
 
-fxRouter.get("/current", requireAuth, h((_req, res) => res.json(getCurrentRate())));
+/** Today's rate for every screen, plus the recent ones for the little trend line at the top of the dashboard. */
+fxRouter.get(
+  "/current",
+  requireAuth,
+  h((_req, res) => {
+    const recent = db.select({ rate: fxRates.rate, at: fxRates.fetchedAt }).from(fxRates).orderBy(desc(fxRates.fetchedAt)).limit(30).all();
+    res.json({ ...getCurrentRate(), hideUsd: getSetting("currency.hideUsd"), trend: recent.reverse().map((r) => ({ rate: toNewPounds(r.rate), at: r.at })) });
+  }),
+);
 
 fxRouter.post(
   "/refresh",

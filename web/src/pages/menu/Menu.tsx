@@ -7,7 +7,7 @@ import { post, put } from "../../lib/api";
 import { useToast } from "../../lib/toast";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
-import { money, num, pct, usd, type Currency } from "../../lib/format";
+import { money, num, pct, startCurrency, usd, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { openPrint } from "../../lib/print";
 import { useData } from "../../lib/useData";
@@ -106,7 +106,7 @@ function ProductDialog({ product, categories, groups, items, catGroups, onClose,
     nameAr: product?.nameAr ?? "",
     nameEn: product?.nameEn ?? "",
     price: product ? String(product.price) : "",
-    currency: product?.currency ?? s?.defaultCurrency ?? "USD",
+    currency: product?.currency ?? startCurrency(s?.defaultCurrency),
     shelfLifeHours: String(product?.shelfLifeHours ?? 24),
     allergens: product?.allergens ?? "",
     photo: product?.photo ?? "",
@@ -649,7 +649,7 @@ function OptionDialog({ groupId, option, items, onClose, onSaved }: { groupId: s
   const { s } = useAppSettings();
   const { errors, busy, run } = useSaver();
   const recipe = useData<{ recipe: RecipeRow[] }>(option ? `/menu/options/${option.id}/recipe` : null);
-  const [f, setF] = useState({ nameAr: option?.nameAr ?? "", nameEn: option?.nameEn ?? "", priceDelta: String(option?.priceDelta ?? 0), currency: option?.currency ?? s?.defaultCurrency ?? "USD", sort: String(option?.sort ?? 0), active: option?.active ?? true });
+  const [f, setF] = useState({ nameAr: option?.nameAr ?? "", nameEn: option?.nameEn ?? "", priceDelta: String(option?.priceDelta ?? 0), currency: option?.currency ?? startCurrency(s?.defaultCurrency), sort: String(option?.sort ?? 0), active: option?.active ?? true });
   const [lines, setLines] = useState<RecipeLine[] | null>(option ? null : []);
   const shown = lines ?? (recipe.data ? recipeLinesFrom(recipe.data.recipe, items) : []);
   const save = async () => {

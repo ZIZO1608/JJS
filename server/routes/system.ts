@@ -8,6 +8,7 @@ import { cashBoxes, employees } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { requireAuth, requirePerm } from "../lib/auth.js";
 import { getSetting, setSetting } from "../lib/settings.js";
+import { moneyDisplay } from "../services/fx.js";
 import { DATA_DIR, PORT } from "../env.js";
 import { h, HttpError, newId, parse } from "../lib/util.js";
 import { pendingCount, syncNow } from "../services/sync.js";
@@ -18,7 +19,7 @@ export const systemRouter = Router();
 systemRouter.get(
   "/app-settings",
   requireAuth,
-  h((_req, res) => res.json({ defaultCurrency: getSetting("currency.default"), loyalty: getSetting("loyalty"), orders: getSetting("orders"), costing: getSetting("costing"), printing: getSetting("printing"), business: getSetting("business") })),
+  h((_req, res) => res.json({ display: moneyDisplay(), defaultCurrency: getSetting("currency.default"), loyalty: getSetting("loyalty"), orders: getSetting("orders"), costing: getSetting("costing"), printing: getSetting("printing"), business: getSetting("business") })),
 );
 
 const loyaltySchema = z.object({ enabled: z.boolean(), buyQty: z.number().int().min(1).max(10_000), freeQty: z.number().int().min(1).max(1000) });

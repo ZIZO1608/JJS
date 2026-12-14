@@ -3,7 +3,7 @@ import { Field, Select, Spinner, TextInput } from "../../components/ui";
 import { put } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
-import { num } from "../../lib/format";
+import { money, num } from "../../lib/format";
 import { desktop, getRoll, guessDevicePrinters, openPrint, readDevicePrinters, receiptLinkBase, setRoll, writeDevicePrinters, type DesktopPrinter, type DevicePrinters, type PrintKind, type RollState } from "../../lib/print";
 import { useI18n } from "../../lib/i18n";
 import { Check, NumInput, useSaver } from "../kit";
@@ -327,7 +327,7 @@ export function PrintingTab() {
                 style={{ left: `${(ox + pad) * PX}px`, top: `${(oy + pad) * PX}px`, width: `${Math.max(4, w - 2 * pad) * PX}px`, height: `${Math.max(4, h - 2 * pad) * PX}px` }}
               >
                 <b className="pt-0.5">كرواسان زعتر</b>
-                <span>$1.50</span>
+                <span>{money(1.5)}</span>
                 <span className="mx-auto mb-1 h-4 w-3/4 bg-[repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_3px)]" />
               </div>
             </div>
@@ -405,7 +405,7 @@ export function PrintingTab() {
         <div className="grid place-items-center rounded-xl bg-sunken p-4">
           <div className="grid content-center gap-0.5 border border-ink bg-white p-1.5 text-[9px] leading-tight text-black" style={{ width: `${w * 3}px`, height: `${h * 3}px` }} aria-label={tr("معاينة الحجم", "Size preview")}>
             <b>Turkey & Cheddar</b>
-            <b>$4.50</b>
+            <b>{money(4.5)}</b>
             <span className="mt-0.5 h-3 w-3/4 bg-[repeating-linear-gradient(90deg,#000_0_1px,transparent_1px_3px)]" />
           </div>
           <span className="mt-2 text-xs text-faint num ltr">

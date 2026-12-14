@@ -54,12 +54,16 @@ settingsRouter.put(
   "/currency",
   requirePerm("settings", "edit"),
   h((req, res) => {
-    const { defaultCurrency } = parse(z.object({ defaultCurrency: z.enum(["USD", "SYP"]) }), req.body);
-    const before = getSetting("currency.default");
+    const body = parse(z.object({ defaultCurrency: z.enum(["USD", "SYP"]), hideUsd: z.boolean().optional() }), req.body);
+    const hideUsd = body.hideUsd ?? getSetting("currency.hideUsd");
+    // turning the dollar off also makes Syrian pounds the main currency for new prices and payments
+    const defaultCurrency = body.hideUsd === true ? "SYP" : body.defaultCurrency;
+    const before = { defaultCurrency: getSetting("currency.default"), hideUsd: getSetting("currency.hideUsd") };
     db.transaction((tx) => {
       setSetting("currency.default", defaultCurrency, tx);
-      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "settings.currency", before, after: defaultCurrency });
+      setSetting("currency.hideUsd", hideUsd, tx);
+      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "settings.currency", before, after: { defaultCurrency, hideUsd } });
     });
-    res.json({ defaultCurrency });
+    res.json({ defaultCurrency, hideUsd });
   }),
 );

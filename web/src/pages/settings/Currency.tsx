@@ -12,6 +12,7 @@ interface Current {
   manualRate: number | null;
   apiConfigured: boolean;
   lastError: string | null;
+  hideUsd?: boolean;
 }
 interface HistoryRow {
   id: string;
@@ -95,8 +96,32 @@ export function CurrencyTab() {
       </div>
 
       <div className="card">
+        <label className={`flex items-start gap-3 ${editable ? "cursor-pointer" : ""}`}>
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 shrink-0 accent-[rgb(var(--brand))]"
+            checked={!cur.hideUsd}
+            disabled={!editable || busy}
+            onChange={(e) =>
+              void run(async () => {
+                await put("/settings/currency", { defaultCurrency: def, hideUsd: !e.target.checked });
+                // every amount on screen changes currency: start the app again with the new choice
+                window.location.reload();
+              })
+            }
+          />
+          <span>
+            <span className="block font-semibold">{tr("اعرض الدولار بالنظام", "Show the dollar in the system")}</span>
+            <span className="block text-sm text-muted">
+              {cur.hideUsd
+                ? tr("مطفي: كل المبالغ والفواتير بالليرة السورية على سعر اليوم. الدولار بيبين بس بسعر الصرف فوق.", "Off: every amount and invoice is in Syrian pounds at today's rate. The dollar only shows in the rate at the top.")
+                : tr("شغّال: المبالغ بتبين بالدولار متل ما هي محفوظة.", "On: amounts show in dollars, as they're kept.")}
+            </span>
+          </span>
+        </label>
+        {!cur.hideUsd && (
         <Field label={t("currency.default")} hint={t("currency.defaultHint")}>
-          <div className="flex gap-2">
+          <div className="mt-3 flex gap-2">
             {(["USD", "SYP"] as const).map((c) => (
               <button
                 key={c}
@@ -110,6 +135,7 @@ export function CurrencyTab() {
             ))}
           </div>
         </Field>
+        )}
       </div>
 
       <div className="card">

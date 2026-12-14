@@ -4,7 +4,7 @@ import { Tabs } from "../components/Tabs";
 import { Empty, Field, PageHeader, Spinner, TextInput } from "../components/ui";
 import { put } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { addDaysTo, money, num, pct, qty as fq, thisMonth, today, usd, type Currency } from "../lib/format";
+import { addDaysTo, displayRate, money, num, pct, qty as fq, showsUsd, thisMonth, today, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import { useData } from "../lib/useData";
@@ -138,6 +138,11 @@ function IngredientsTab() {
   const toast = useToast();
   const items = useData<{ rows: StockItem[] }>("/stock/items");
   const [edit, setEdit] = useState<{ id: string; cost: string; currency: Currency } | null>(null);
+  // the stored cost is in USD; while the dollar is hidden it is edited in pounds at today's rate
+  const editStart = (id: string, costUsd: number) => {
+    const rate = showsUsd() ? null : displayRate();
+    return rate ? { id, cost: String(Math.round(costUsd * rate)), currency: "SYP" as Currency } : { id, cost: String(costUsd), currency: "USD" as Currency };
+  };
   if (!items.data) return <Spinner />;
   const rows = items.data.rows.filter((i) => i.kind !== "product");
   const save = async () => {
@@ -177,7 +182,7 @@ function IngredientsTab() {
                 </td>
                 <td className="td text-end">
                   {can("costing", "edit") && edit?.id !== i.id && (
-                    <button className="btn btn-ghost px-2 py-1 text-sm" onClick={() => setEdit({ id: i.id, cost: String(i.avgCostUsd), currency: "USD" })}>
+                    <button className="btn btn-ghost px-2 py-1 text-sm" onClick={() => setEdit(editStart(i.id, i.avgCostUsd))}>
                       {tr("تعديل", "Edit")}
                     </button>
                   )}

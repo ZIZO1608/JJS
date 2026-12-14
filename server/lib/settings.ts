@@ -114,6 +114,8 @@ export interface SyncStatus {
 export interface SettingsShape {
   business: BusinessInfo;
   "currency.default": Currency;
+  /** Show no dollar anywhere: every USD amount appears in Syrian pounds at today's rate. */
+  "currency.hideUsd": boolean;
   "fx.config": FxConfig;
   /** Manual USD→SYP rate that overrides the API until cleared */
   "fx.manualRate": number | null;
@@ -142,6 +144,7 @@ export const SYRIAN_RATES_URL = "https://aumzkcizwfnvnncggfpq.supabase.co/functi
 export const SETTING_DEFAULTS: SettingsShape = {
   business: { nameAr: "JJ's deli shop", nameEn: "JJ's deli shop", phone: "", address: "", logo: "" },
   "currency.default": "USD",
+  "currency.hideUsd": true,
   "fx.config": { apiUrl: SYRIAN_RATES_URL, apiKey: "", jsonPath: "rates.sell" },
   "fx.manualRate": null,
   "fx.lastCheckedAt": null,

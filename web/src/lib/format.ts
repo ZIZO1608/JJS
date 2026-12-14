@@ -1,8 +1,37 @@
 export type Currency = "USD" | "SYP";
 
+/**
+ * How money is shown. The books keep many amounts in USD; with `hideUsd` (the shop's choice, on by
+ * default) every USD amount is shown in Syrian pounds at today's `rate`, so no dollar appears anywhere.
+ * Set once from the server before the screens render (staff app, portal, invoice page, public menu).
+ */
+export interface MoneyDisplay {
+  hideUsd: boolean;
+  rate: number | null;
+}
+const display: MoneyDisplay & { lang: "ar" | "en" } = { hideUsd: false, rate: null, lang: "ar" };
+export function setMoneyDisplay(d: Partial<MoneyDisplay> | null | undefined) {
+  if (!d) return;
+  if (typeof d.hideUsd === "boolean") display.hideUsd = d.hideUsd;
+  if (d.rate !== undefined) display.rate = d.rate && d.rate > 0 ? d.rate : null;
+}
+/** Kept in step with the UI language, for amounts formatted without one. */
+export const setMoneyLang = (lang: "ar" | "en") => {
+  display.lang = lang;
+};
+/** True when the dollar may appear (pickers, labels). */
+export const showsUsd = () => !display.hideUsd;
+/** The currencies a picker offers; a record already in USD keeps that choice so editing it stays honest. */
+export const currencyChoices = (current?: Currency): Currency[] => (display.hideUsd && current !== "USD" ? ["SYP"] : ["USD", "SYP"]);
+/** A form's starting currency: SYP while the dollar is hidden. */
+export const startCurrency = (preferred: Currency | undefined | null): Currency => (display.hideUsd ? "SYP" : (preferred ?? "USD"));
+/** Today's rate (SYP per USD) as the screens use it, or null. */
+export const displayRate = () => display.rate;
+
 /** 1,234.50 $ / 120,000 ل.س — SYP has no decimals. */
-export function money(v: number | null | undefined, currency: Currency = "USD", lang: "ar" | "en" = "en") {
+export function money(v: number | null | undefined, currency: Currency = "USD", lang: "ar" | "en" = display.lang) {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  if (currency === "USD" && display.hideUsd && display.rate) return money(v * display.rate, "SYP", lang);
   const n = currency === "SYP" ? Math.round(v).toLocaleString("en-US") : Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (currency === "SYP") return lang === "ar" ? `${n} ل.س` : `SYP ${n}`;
   return `${v < 0 ? "-" : ""}$${n}`;

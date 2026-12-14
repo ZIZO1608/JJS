@@ -7,19 +7,21 @@ import { ConfirmDialog, Empty, Field, Modal, PageHeader, Select, Spinner, TextIn
 import { ApiError, del, post, put } from "../lib/api";
 import { useAppSettings } from "../lib/appSettings";
 import { useAuth } from "../lib/auth";
-import { money, num, thisMonth, today, type Currency } from "../lib/format";
+import { money, num, showsUsd, startCurrency, thisMonth, today, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import type { CashBox, ClientSummary, Employee } from "../lib/types";
 import { useData } from "../lib/useData";
+import { usdEntry } from "./kit";
 
 /* ---------------- employees ---------------- */
 
 function EmployeeDialog({ emp, onClose, onSaved }: { emp: Employee | null; onClose: () => void; onSaved: () => void }) {
-  const { tr, err, fieldErrors } = useI18n();
+  const { tr, err, fieldErrors, lang } = useI18n();
   const { can } = useAuth();
   const toast = useToast();
   const { s } = useAppSettings();
+  const perClientEntry = usdEntry(lang);
   const users = useData<{ users: { id: string; name: string; username: string }[] }>(can("users", "view") ? "/users" : null);
   const [f, setF] = useState({
     name: emp?.name ?? "",
@@ -28,9 +30,9 @@ function EmployeeDialog({ emp, onClose, onSaved }: { emp: Employee | null; onClo
     userId: emp?.userId ?? "",
     payModel: emp?.payModel ?? ("fixed" as Employee["payModel"]),
     baseSalary: String(emp?.baseSalary ?? ""),
-    currency: emp?.currency ?? ((s?.defaultCurrency ?? "USD") as Currency),
+    currency: emp?.currency ?? startCurrency(s?.defaultCurrency),
     commissionPct: String(emp?.commissionPct ?? 0),
-    commissionPerClientUsd: String(emp?.commissionPerClientUsd ?? 0),
+    commissionPerClientUsd: perClientEntry.shown(emp?.commissionPerClientUsd ?? 0),
     staffDiscountMode: (emp?.staffDiscountAmount ? "amount" : "pct") as "pct" | "amount",
     staffDiscount: String((emp?.staffDiscountAmount ? emp.staffDiscountAmount : emp?.staffDiscountPct) ?? 30),
     isDeliveryRep: emp?.isDeliveryRep ?? false,
@@ -46,12 +48,13 @@ function EmployeeDialog({ emp, onClose, onSaved }: { emp: Employee | null; onClo
   const save = async () => {
     setErrors({});
     const { staffDiscountMode: _mode, staffDiscount: _value, ...fields } = f;
+    const perClientUsd = perClientEntry.toUsd(f.commissionPerClientUsd, emp?.commissionPerClientUsd);
     const body = {
       ...fields,
       userId: f.userId || null,
       baseSalary: n0(f.baseSalary),
       commissionPct: n0(f.commissionPct),
-      commissionPerClientUsd: n0(f.commissionPerClientUsd),
+      commissionPerClientUsd: Number.isNaN(perClientUsd) ? 0 : perClientUsd,
       staffDiscountPct: staffRead.pct,
       staffDiscountAmount: staffRead.amount,
     };
@@ -129,7 +132,7 @@ function EmployeeDialog({ emp, onClose, onSaved }: { emp: Employee | null; onClo
             </Field>
             <Field label={tr("العملة", "Currency")} htmlFor="e-cur">
               <Select id="e-cur" value={f.currency} onChange={(e) => set("currency", e.target.value as Currency)}>
-                <option value="USD">USD</option>
+                {(showsUsd() || f.currency === "USD") && <option value="USD">USD</option>}
                 <option value="SYP">SYP</option>
               </Select>
             </Field>
@@ -140,7 +143,7 @@ function EmployeeDialog({ emp, onClose, onSaved }: { emp: Employee | null; onClo
             <Field label={tr("عمولة ٪ من مبيعات التوصيل", "Commission % of delivered sales")} htmlFor="e-pct" error={errors.commissionPct}>
               <TextInput id="e-pct" dir="ltr" inputMode="decimal" className="num" value={f.commissionPct} onChange={(e) => set("commissionPct", e.target.value)} />
             </Field>
-            <Field label={tr("$ عن كل زبون جديد (بعد التجربة)", "$ per new client won (after a trial)")} htmlFor="e-per" error={errors.commissionPerClientUsd}>
+            <Field label={tr(`${perClientEntry.unit} عن كل زبون جديد (بعد التجربة)`, `${perClientEntry.unit} per new client won (after a trial)`)} htmlFor="e-per" error={errors.commissionPerClientUsd}>
               <TextInput
                 id="e-per"
                 dir="ltr"
@@ -299,7 +302,7 @@ function AdvanceDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const emps = useData<{ rows: Employee[] }>("/people/employees");
   const boxes = useData<{ rows: CashBox[] }>("/money/boxes");
   const active = (emps.data?.rows ?? []).filter((e) => e.active);
-  const [f, setF] = useState({ employeeId: "", amount: "", currency: (s?.defaultCurrency ?? "USD") as Currency, boxId: "", note: "" });
+  const [f, setF] = useState({ employeeId: "", amount: "", currency: startCurrency(s?.defaultCurrency), boxId: "", note: "" });
   const employeeId = f.employeeId || active[0]?.id || "";
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = async () => {
@@ -344,7 +347,7 @@ function AdvanceDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
           </Field>
           <Field label={tr("العملة", "Currency")} htmlFor="ad-cur">
             <Select id="ad-cur" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as Currency })}>
-              <option value="USD">USD</option>
+              {(showsUsd() || f.currency === "USD") && <option value="USD">USD</option>}
               <option value="SYP">SYP</option>
             </Select>
           </Field>

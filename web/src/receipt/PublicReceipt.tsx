@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { money, usd, type Currency } from "../lib/format";
+import { money, setMoneyDisplay, showsUsd, usd, type Currency, type MoneyDisplay } from "../lib/format";
 import { waDigits } from "../lib/print";
 import { discountWords } from "../pages/orders/shared";
 
@@ -77,7 +77,8 @@ export function PublicReceiptPage({ linkKey }: { linkKey: string }) {
         if (!alive) return;
         if (r.status === 404) return setState({ kind: "invalid" });
         if (!r.ok) return setState({ kind: "offline" });
-        const body = (await r.json()) as { receipt: PublicReceipt };
+        const body = (await r.json()) as { receipt: PublicReceipt; display?: MoneyDisplay };
+        setMoneyDisplay(body.display);
         setState({ kind: "ok", rc: body.receipt });
         if (body.receipt.client?.language) setLang(body.receipt.client.language);
       })
@@ -185,7 +186,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
           <p className={`mt-1 text-[40px] font-bold leading-none tabular-nums ${cancelled ? "text-[#8c857e] line-through" : ""}`} dir="ltr">
             {m(o.total)}
           </p>
-          {o.currency === "SYP" && o.fxRate ? (
+          {o.currency === "SYP" && o.fxRate && showsUsd() ? (
             <p className="mt-1 text-sm text-[#8c857e] tabular-nums" dir="ltr">
               ≈ {usd(o.totalUsd)}
             </p>

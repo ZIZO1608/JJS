@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { money, type Currency } from "../lib/format";
+import { money, setMoneyDisplay, type Currency, type MoneyDisplay } from "../lib/format";
 import { useI18n, type Lang } from "../lib/i18n";
 
 /** What /api/public/menu sends: only the products the admin switched on, never costs. */
@@ -71,7 +71,9 @@ function useMenu() {
         if (!alive) return;
         if (r.status === 404) return setState("off");
         if (!r.ok) return setState("error");
-        setData((await r.json()) as MenuData);
+        const body = (await r.json()) as MenuData & { display?: MoneyDisplay };
+        setMoneyDisplay(body.display);
+        setData(body);
         setState("ok");
       })
       .catch(() => alive && setState("error"));

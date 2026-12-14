@@ -29,6 +29,11 @@ function rateApi() {
   return { apiUrl, apiKey, jsonPath: cfg.apiUrl ? cfg.jsonPath : "rates.sell", ready: apiUrl !== SYRIAN_RATES_URL || !!apiKey };
 }
 
+/** What every screen needs to show money: whether the dollar is hidden, and today's rate to turn USD into SYP. */
+export function moneyDisplay() {
+  return { hideUsd: getSetting("currency.hideUsd"), rate: getCurrentRate().rate };
+}
+
 export function getCurrentRate(): CurrentRate {
   const manual = getSetting("fx.manualRate");
   const cfg = rateApi();

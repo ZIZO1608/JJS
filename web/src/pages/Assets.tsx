@@ -4,10 +4,11 @@ import { ConfirmDialog, Empty, Field, Modal, PageHeader, Select, Spinner, TextIn
 import { ApiError, del, post, put } from "../lib/api";
 import { useAppSettings } from "../lib/appSettings";
 import { useAuth } from "../lib/auth";
-import { money, num, today, type Currency } from "../lib/format";
+import { money, num, showsUsd, startCurrency, today, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import { useData } from "../lib/useData";
+import { usdEntry } from "./kit";
 
 interface Asset {
   id: string;
@@ -28,24 +29,26 @@ interface Asset {
 }
 
 function AssetDialog({ asset, onClose, onSaved }: { asset: Asset | null; onClose: () => void; onSaved: () => void }) {
-  const { tr, err, fieldErrors } = useI18n();
+  const { tr, err, fieldErrors, lang } = useI18n();
   const toast = useToast();
   const { s } = useAppSettings();
+  const salvageEntry = usdEntry(lang);
   const [f, setF] = useState({
     nameAr: asset?.nameAr ?? "",
     nameEn: asset?.nameEn ?? "",
     price: String(asset?.price ?? ""),
-    currency: asset?.currency ?? ((s?.defaultCurrency ?? "USD") as Currency),
+    currency: asset?.currency ?? startCurrency(s?.defaultCurrency),
     purchaseDate: asset?.purchaseDate ?? today(),
     lifeMonths: String(asset?.lifeMonths ?? 36),
-    salvageUsd: String(asset?.salvageUsd ?? 0),
+    salvageUsd: salvageEntry.shown(asset?.salvageUsd ?? 0),
     note: asset?.note ?? "",
     active: asset?.active ?? true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const price = num(f.price);
   const life = num(f.lifeMonths);
-  const salvage = Number.isNaN(num(f.salvageUsd)) ? 0 : num(f.salvageUsd);
+  const salvageTyped = salvageEntry.toUsd(f.salvageUsd, asset?.salvageUsd);
+  const salvage = Number.isNaN(salvageTyped) ? 0 : salvageTyped;
   const previewUsd = f.currency === "USD" && price > 0 && life > 0 ? (price - salvage) / life : null;
 
   const save = async () => {
@@ -91,7 +94,7 @@ function AssetDialog({ asset, onClose, onSaved }: { asset: Asset | null; onClose
           </Field>
           <Field label={tr("العملة", "Currency")} htmlFor="as-cur">
             <Select id="as-cur" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as Currency })}>
-              <option value="USD">USD</option>
+              {(showsUsd() || f.currency === "USD") && <option value="USD">USD</option>}
               <option value="SYP">SYP</option>
             </Select>
           </Field>
@@ -102,7 +105,7 @@ function AssetDialog({ asset, onClose, onSaved }: { asset: Asset | null; onClose
         <Field label={tr("العمر المتوقع (أشهر)", "Useful life (months)")} htmlFor="as-life" error={errors.lifeMonths} hint={tr("مثلاً براد ٦٠ شهر، لابتوب ٣٦", "e.g. fridge 60, laptop 36")}>
           <TextInput id="as-life" dir="ltr" inputMode="numeric" className="num" value={f.lifeMonths} onChange={(e) => setF({ ...f, lifeMonths: e.target.value })} />
         </Field>
-        <Field label={tr("قيمته بآخر عمره ($)", "Value at the end ($)")} htmlFor="as-salv" error={errors.salvageUsd} hint={tr("كم بينباع بعد ما يخلص عمره — غالباً ٠", "What it sells for at the end — usually 0")}>
+        <Field label={tr(`قيمته بآخر عمره (${salvageEntry.unit})`, `Value at the end (${salvageEntry.unit})`)} htmlFor="as-salv" error={errors.salvageUsd} hint={tr("كم بينباع بعد ما يخلص عمره — غالباً ٠", "What it sells for at the end — usually 0")}>
           <TextInput id="as-salv" dir="ltr" inputMode="decimal" className="num" value={f.salvageUsd} onChange={(e) => setF({ ...f, salvageUsd: e.target.value })} />
         </Field>
         <div className="sm:col-span-2">
@@ -141,10 +144,17 @@ export function AssetsPage() {
     <>
       <PageHeader
         title={tr("الأصول والاستهلاك", "Assets & depreciation")}
-        subtitle={tr(
-          "الاستهلاك = سعر الجهاز موزّع على أشهر عمره، فكل شهر ينحسب جزء منه كمصروف (مثلاً براد بـ ٦٠٠$ لـ ٦٠ شهر = ١٠$ بالشهر).",
-          "Depreciation spreads a machine's price over its life, so each month carries part of it as a cost (e.g. a $600 fridge over 60 months = $10 a month).",
-        )}
+        subtitle={
+          showsUsd()
+            ? tr(
+                "الاستهلاك = سعر الجهاز موزّع على أشهر عمره، فكل شهر ينحسب جزء منه كمصروف (مثلاً براد بـ ٦٠٠$ لـ ٦٠ شهر = ١٠$ بالشهر).",
+                "Depreciation spreads a machine's price over its life, so each month carries part of it as a cost (e.g. a $600 fridge over 60 months = $10 a month).",
+              )
+            : tr(
+                "الاستهلاك = سعر الجهاز موزّع على أشهر عمره، فكل شهر ينحسب جزء منه كمصروف (مثلاً براد بـ ٦ مليون ل.س لـ ٦٠ شهر = ١٠٠ ألف ل.س بالشهر).",
+                "Depreciation spreads a machine's price over its life, so each month carries part of it as a cost (e.g. a SYP 6,000,000 fridge over 60 months = SYP 100,000 a month).",
+              )
+        }
         actions={
           can("assets", "create") && (
             <button className="btn btn-primary" onClick={() => setEditing("new")}>
@@ -191,7 +201,7 @@ export function AssetsPage() {
                     </td>
                     <td className="td text-end num ltr whitespace-nowrap">
                       {money(a.price, a.currency)}
-                      {a.currency !== "USD" && <span className="block text-xs text-faint">{money(a.priceUsd)}</span>}
+                      {a.currency !== "USD" && showsUsd() && <span className="block text-xs text-faint">{money(a.priceUsd)}</span>}
                     </td>
                     <td className="td text-end num ltr">{money(a.monthlyUsd)}</td>
                     <td className="td text-end num ltr">

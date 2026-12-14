@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { InvoiceTemplate } from "@shared/invoiceTemplate";
-import { money, num, type Currency } from "../../lib/format";
+import { money, num, showsUsd, type Currency } from "../../lib/format";
 import type { Lang } from "../../lib/i18n";
 
 /**
@@ -214,7 +214,7 @@ export function InvoiceA4View({ d, editing, set }: { d: InvoiceDoc; editing: boo
           )}
           {(d.deliveryFee > 0 || editing) && row(t("التوصيل", "Delivery"), <NumEd editing={editing} value={d.deliveryFee} show={m(d.deliveryFee)} onChange={(v) => setNum({ deliveryFee: Math.max(0, v) })} />)}
           {row(t("المجموع", "Total"), m(tot.total), true)}
-          {d.usdText && !d.edited && row("≈ USD", d.usdText)}
+          {d.usdText && !d.edited && showsUsd() && row("≈ USD", d.usdText)}
           {d.t.showPayment && (
             <>
               {row(t("المدفوع", "Paid"), <NumEd key={d.paidFull ? `full${tot.total}` : "typed"} editing={editing} value={tot.paid} show={m(tot.paid)} onChange={(v) => setNum({ paid: Math.max(0, v), paidFull: false })} />)}

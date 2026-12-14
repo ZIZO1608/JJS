@@ -7,7 +7,7 @@ import { Empty, Field, Modal, PageHeader, Select, Spinner, TextInput } from "../
 import { get, post, put } from "../lib/api";
 import { useAppSettings } from "../lib/appSettings";
 import { useAuth } from "../lib/auth";
-import { money, num, pct, qty as fq, today, usd, type Currency } from "../lib/format";
+import { currencyChoices, displayRate, money, num, pct, qty as fq, showsUsd, startCurrency, today, usd, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import { useData } from "../lib/useData";
@@ -110,12 +110,12 @@ function PhotoPick({ value, onChange }: { value: string; onChange: (v: string) =
 }
 
 /* ---------- list ---------- */
-/** Two buttons: pay in dollars or in Syrian pounds, whatever the bill was written in. */
+/** Two buttons: pay in dollars or in Syrian pounds, whatever the bill was written in. Only shown when there is a choice (see `currencyChoices`). */
 function PayCurrency({ value, rate, base, onChange }: { value: Currency; rate: number | null; base: Currency; onChange: (c: Currency) => void }) {
   const { tr, lang } = useI18n();
   return (
     <div className="inline-flex w-full rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("العملة", "Currency")}>
-      {(["USD", "SYP"] as const).map((c) => (
+      {currencyChoices(value).map((c) => (
         <button key={c} type="button" role="radio" aria-checked={value === c} disabled={c !== base && !rate} onClick={() => onChange(c)} className={`flex-1 rounded-md px-3 py-2 text-sm font-bold disabled:opacity-40 ${value === c ? "bg-surface text-brand shadow-sm" : "text-muted"}`}>
           {c === "USD" ? tr("دولار $", "Dollars $") : lang === "ar" ? "سوري ل.س" : "Syrian SYP"}
         </button>
@@ -133,7 +133,12 @@ function PayDialog({ p, onClose, onDone }: { p: PurchaseRow; onClose: () => void
   const boxes = useData<{ rows: CashBox[] }>("/money/boxes");
   const fx = useData<{ rate: number | null }>("/fx/current");
   const rate = fx.data?.rate ?? null;
-  const [f, setF] = useState({ amount: String(p.due), currency: p.currency, boxId: "" });
+  // a dollar bill is paid in pounds while the dollar is hidden (needs a rate)
+  const [f, setF] = useState(() => {
+    const startRate = displayRate();
+    const currency = p.currency === "USD" && startRate ? startCurrency("USD") : p.currency;
+    return { amount: String(roundFor(swapCurrency(p.due, p.currency, currency, startRate), currency)), currency, boxId: "" };
+  });
   const dueHere = roundFor(swapCurrency(p.due, p.currency, f.currency, rate), f.currency);
   const save = async () => {
     if (await run(() => post(`/purchases/${p.id}/pay`, { amount: num(f.amount), currency: f.currency, boxId: f.boxId }), tr("انسجّلت الدفعة.", "Payment recorded."))) onDone();
@@ -142,16 +147,18 @@ function PayDialog({ p, onClose, onDone }: { p: PurchaseRow; onClose: () => void
     <ActionDialog title={tr(`دفع فاتورة #${p.number}`, `Pay purchase #${p.number}`)} onClose={onClose} onSave={save} busy={busy} disabled={!f.boxId || !(num(f.amount) > 0) || num(f.amount) > dueHere + (f.currency === "SYP" ? 1 : 0.001)}>
       <p className="text-sm text-muted">
         {tr("الباقي:", "Remaining:")} <b className="num ltr">{money(p.due, p.currency, lang)}</b>
-        {f.currency !== p.currency && (
+        {f.currency !== p.currency && showsUsd() && (
           <>
             {" = "}
             <b className="num ltr">{money(dueHere, f.currency, lang)}</b>
           </>
         )}
       </p>
-      <Field label={tr("الدفع بـ", "Pay in")}>
-        <PayCurrency value={f.currency} base={p.currency} rate={rate} onChange={(c) => setF({ ...f, currency: c, amount: String(roundFor(swapCurrency(p.due, p.currency, c, rate), c)) })} />
-      </Field>
+      {currencyChoices(f.currency).length > 1 && (
+        <Field label={tr("الدفع بـ", "Pay in")}>
+          <PayCurrency value={f.currency} base={p.currency} rate={rate} onChange={(c) => setF({ ...f, currency: c, amount: String(roundFor(swapCurrency(p.due, p.currency, c, rate), c)) })} />
+        </Field>
+      )}
       <Field label={`${tr("المبلغ", "Amount")} (${f.currency})`} htmlFor="pp-a">
         <NumInput id="pp-a" value={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
       </Field>
@@ -345,7 +352,7 @@ function NewTab() {
   const items = useData<{ rows: Item[] }>("/stock/items");
   const suppliers = useData<{ rows: Supplier[] }>("/purchases/suppliers");
   const boxes = useData<{ rows: CashBox[] }>("/money/boxes");
-  const [f, setF] = useState({ supplierId: "", supplierRef: "", currency: (s?.defaultCurrency ?? "SYP") as Currency, discount: "", discountMode: "amount" as "pct" | "amount", transport: "", dueDate: "", paid: "", boxId: "", note: "", photo: "" });
+  const [f, setF] = useState({ supplierId: "", supplierRef: "", currency: startCurrency(s?.defaultCurrency ?? "SYP"), discount: "", discountMode: "amount" as "pct" | "amount", transport: "", dueDate: "", paid: "", boxId: "", note: "", photo: "" });
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [busy, setBusy] = useState(false);
   const itemList = (items.data?.rows ?? []).filter((i) => i.kind !== "product" && i.active);
@@ -563,7 +570,7 @@ function PaySupplierDialog({ sup, onClose, onDone }: { sup: Supplier; onClose: (
   const boxes = useData<{ rows: CashBox[] }>("/money/boxes");
   const fx = useData<{ rate: number | null }>("/fx/current");
   const rate = fx.data?.rate ?? null;
-  const [f, setF] = useState({ amount: "", currency: (s?.defaultCurrency ?? "SYP") as Currency, boxId: "", note: "" });
+  const [f, setF] = useState({ amount: "", currency: startCurrency(s?.defaultCurrency ?? "SYP"), boxId: "", note: "" });
   const dueHere = roundFor(swapCurrency(sup.dueUsd, "USD", f.currency, rate), f.currency);
   const save = async () => {
     if (await run(() => post(`/purchases/suppliers/${sup.id}/pay`, { amount: num(f.amount), currency: f.currency, boxId: f.boxId, note: f.note || undefined }), tr("انسجّلت الدفعة.", "Payment recorded."))) onDone();
@@ -572,7 +579,7 @@ function PaySupplierDialog({ sup, onClose, onDone }: { sup: Supplier; onClose: (
     <ActionDialog title={tr(`دفع لـ ${sup.name}`, `Pay ${sup.name}`)} onClose={onClose} onSave={save} busy={busy} disabled={!f.boxId || !(num(f.amount) > 0)}>
       <p className="text-sm text-muted">
         {tr("علينا:", "We owe:")} <b className="num ltr">{usd(sup.dueUsd)}</b>
-        {rate ? (
+        {rate && showsUsd() ? (
           <>
             {" = "}
             <b className="num ltr">{money(sup.dueUsd * rate, "SYP", lang)}</b>
@@ -580,9 +587,11 @@ function PaySupplierDialog({ sup, onClose, onDone }: { sup: Supplier; onClose: (
         ) : null}{" "}
         · {tr("بتنسدّ أقدم فاتورة أولاً.", "The oldest invoice is paid first.")}
       </p>
-      <Field label={tr("بدي أعطيه بـ", "Give the money in")}>
-        <PayCurrency value={f.currency} base={"USD"} rate={rate} onChange={(c) => setF({ ...f, currency: c, amount: "" })} />
-      </Field>
+      {currencyChoices(f.currency).length > 1 && (
+        <Field label={tr("بدي أعطيه بـ", "Give the money in")}>
+          <PayCurrency value={f.currency} base={"USD"} rate={rate} onChange={(c) => setF({ ...f, currency: c, amount: "" })} />
+        </Field>
+      )}
       <Field label={`${tr("المبلغ", "Amount")} (${f.currency})`} htmlFor="ps-a">
         <div className="flex gap-2">
           <NumInput id="ps-a" className="min-w-0 flex-1" value={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
@@ -706,7 +715,7 @@ function SuppliersTab() {
               r.dueUsd > 0.009 ? (
                 <div>
                   <div className={`num ltr ${r.overdueUsd > 0.009 ? "font-semibold text-bad" : ""}`}>{usd(r.dueUsd)}</div>
-                  {fx.data?.rate ? <div className="num ltr text-xs text-faint">{money(r.dueUsd * fx.data.rate, "SYP", lang)}</div> : null}
+                  {fx.data?.rate && showsUsd() ? <div className="num ltr text-xs text-faint">{money(r.dueUsd * fx.data.rate, "SYP", lang)}</div> : null}
                 </div>
               ) : (
                 <span className="text-faint">—</span>
