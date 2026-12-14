@@ -21,6 +21,8 @@ export interface OrderRow {
   subtotal: number;
   discount: number;
   discountReason: string;
+  /** Part of discount given on single items. */
+  lineDiscount?: number;
   taxTotal: number;
   deliveryFee: number;
   total: number;
@@ -56,6 +58,8 @@ export interface OrderLine {
   freeQty: number;
   unitPrice: number;
   lineTotal: number;
+  discount?: number;
+  discountRule?: string;
   unitCostUsd: number;
   options: LineOption[];
 }
@@ -93,6 +97,7 @@ export function discountWords(reason: string, tr: Tr) {
     loyalty: ["قطع مجانية (ولاء)", "Free items (loyalty)"],
     sub_free: ["قطع ضمن الاشتراك", "Included in subscription"],
     volume: ["حسم الكميات", "Bulk discount"],
+    items: ["خصم على الأصناف", "Item discounts"],
   };
   return reason
     .split(",")
@@ -109,6 +114,18 @@ export function discountWords(reason: string, tr: Tr) {
       return n ? `${tr(n[0], n[1])}${v ? ` ${v}` : ""}` : part;
     })
     .join(" · ");
+}
+
+/** "pct:10" → "10%", "off:2000" → "−2,000 each", "price:15000" → "at 15,000 each". */
+export function lineRuleWords(rule: string | undefined, fmt: (n: number) => string, tr: Tr) {
+  if (!rule) return "";
+  const [kind, raw] = rule.split(":");
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return "";
+  if (kind === "pct") return v >= 100 ? tr("هدية 🎁", "Gift 🎁") : `${v}%`;
+  if (kind === "off") return `−${fmt(v)} ${tr("عالقطعة", "each")}`;
+  if (kind === "price") return `${tr("بسعر", "at")} ${fmt(v)}`;
+  return "";
 }
 
 export function payStatusLabel(s: OrderRow["paymentStatus"], tr: Tr) {

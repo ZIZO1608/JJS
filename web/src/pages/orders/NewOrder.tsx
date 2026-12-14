@@ -13,6 +13,7 @@ import { useData } from "../../lib/useData";
 import type { Catalog, CatalogProduct, ClientSummary, Employee, OptionGroup, PaymentMethod } from "../../lib/types";
 import { DiscountInput, discountLabel, type DiscountMode } from "../../components/DiscountInput";
 import { discountWords, type AppliedTax } from "./shared";
+import { DiscountTag, LineDiscountDialog, type LineDiscount } from "./LineDiscount";
 
 type WhoKind = "walkin" | "client" | "trial" | "staff" | "internal";
 interface CartLine {
@@ -20,6 +21,7 @@ interface CartLine {
   productId: string;
   qty: number;
   optionIds: string[];
+  discount?: LineDiscount | null;
 }
 interface Quote {
   empty?: boolean;
@@ -34,6 +36,8 @@ interface Quote {
     freeQty: number;
     unitPrice: number;
     lineTotal: number;
+    discount: number;
+    discountRule: string;
     specialPrice: boolean;
     priceFrom?: "menu" | "list" | "client" | "agreed";
     options: { id: string; nameAr: string; nameEn: string }[];
@@ -42,6 +46,8 @@ interface Quote {
   discount: number;
   discountPct: number;
   discountReason: string;
+  lineDiscount: number;
+  orderDiscount: number;
   freeItems: number;
   subFree: number;
   loyaltyFree: number;
@@ -313,6 +319,7 @@ export function NewOrderPage() {
   const [cat, setCat] = useState<string>("all");
   const [scan, setScan] = useState("");
   const [addonsFor, setAddonsFor] = useState<CatalogProduct | null>(null);
+  const [discountFor, setDiscountFor] = useState<string | null>(null);
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">("pickup");
   const [fee, setFee] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
@@ -378,6 +385,7 @@ export function NewOrderPage() {
 
   /* ----- live quote ----- */
   const noPay = who === "trial" || who === "internal";
+  const canDiscount = can("orders", "edit") && !noPay;
   const methodKind = methods.find((m) => m.id === methodId)?.kind;
   const paidValue = !noPay && methodKind === "box" && paidNow.trim() !== "" && !Number.isNaN(num(paidNow)) ? Math.max(0, num(paidNow)) : null;
   const payload = useMemo(
@@ -393,9 +401,9 @@ export function NewOrderPage() {
       ...(paidValue !== null ? { paidAmount: paidValue } : {}),
       useLoyalty,
       note: note.trim() || undefined,
-      lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds })),
+      lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds, ...(canDiscount && l.discount ? { discount: l.discount } : {}) })),
     }),
-    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, useLoyalty, note, cart, can, noPay, paidValue],
+    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, useLoyalty, note, cart, can, noPay, paidValue, canDiscount],
   );
   const quoteSeq = useRef(0);
   useEffect(() => {
@@ -431,6 +439,7 @@ export function NewOrderPage() {
     if (groupsFor(p).length) setAddonsFor(p);
     else addLine(p.id, []);
   };
+  const setLineDiscount = (key: string, d: LineDiscount | null) => setCart((c) => c.map((l) => (l.key === key ? { ...l, discount: d } : l)));
   const setQty = (key: string, q: number) => setCart((c) => (q <= 0 ? c.filter((l) => l.key !== key) : c.map((l) => (l.key === key ? { ...l, qty: q } : l))));
   const onScan = () => {
     const code = scan.trim().toUpperCase();
@@ -588,13 +597,47 @@ export function NewOrderPage() {
                   )}
                   {ql?.priceFrom === "list" && <div className="text-xs text-muted">{tr("سعر القائمة", "Price list")}</div>}
                   {ql?.priceFrom === "client" && <div className="text-xs text-muted">{tr("سعر خاص للزبون", "Client's special price")}</div>}
+                  {l.discount && canDiscount && (
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
+                      <DiscountTag d={l.discount} currency={cur} />
+                      {ql && ql.discount > 0 ? (
+                        <span className="font-semibold text-good">
+                          {tr("وفّر", "saves")} <span className="num ltr">{money(ql.discount, cur, lang)}</span>
+                        </span>
+                      ) : (
+                        ql && <span className="text-muted">{tr("ما في قطع مدفوعة لينخصم عليها", "No paid pieces to discount")}</span>
+                      )}
+                    </div>
+                  )}
                 </div>
+                {canDiscount && (
+                  <button
+                    type="button"
+                    title={tr("خصم على هالصنف", "Discount this item")}
+                    aria-label={tr("خصم على هالصنف", "Discount this item")}
+                    onClick={() => setDiscountFor(l.key)}
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border text-base transition-all active:scale-90 ${l.discount ? "border-good bg-good/15" : "border-line opacity-60 hover:border-brand hover:opacity-100"}`}
+                  >
+                    🏷️
+                  </button>
+                )}
                 {editable ? (
                   <QtySelect value={l.qty} onChange={(n) => setQty(l.key, n)} removable className="!w-32 shrink-0" />
                 ) : (
                   <span className="num">×{l.qty}</span>
                 )}
-                <span className="num ltr w-20 text-end">{ql ? money(ql.lineTotal, cur, lang) : ""}</span>
+                <span className="num ltr w-24 text-end">
+                  {ql && ql.discount > 0 ? (
+                    <>
+                      <s className="block text-xs text-faint">{money(ql.lineTotal, cur, lang)}</s>
+                      <b className="text-good">{money(ql.lineTotal - ql.discount, cur, lang)}</b>
+                    </>
+                  ) : ql ? (
+                    money(ql.lineTotal, cur, lang)
+                  ) : (
+                    ""
+                  )}
+                </span>
               </li>
             );
           })}
@@ -604,10 +647,16 @@ export function NewOrderPage() {
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3 text-sm">
           <dt className="text-muted">{tr("المجموع", "Subtotal")}</dt>
           <dd className="num ltr text-end">{money(quote.subtotal, cur, lang)}</dd>
-          {quote.discount > 0 && (
+          {quote.lineDiscount > 0 && (
             <>
-              <dt className="text-muted">{discountWords(quote.discountReason, tr) || tr("خصم", "Discount")}</dt>
-              <dd className="num ltr text-end">−{money(quote.discount, cur, lang)}</dd>
+              <dt className="text-muted">🏷️ {tr("خصم على الأصناف", "Item discounts")}</dt>
+              <dd className="num ltr text-end text-good">−{money(quote.lineDiscount, cur, lang)}</dd>
+            </>
+          )}
+          {quote.discount - quote.lineDiscount > 0.0001 && (
+            <>
+              <dt className="text-muted">{discountWords(quote.discountReason.split(",").filter((x) => x !== "items").join(","), tr) || tr("خصم", "Discount")}</dt>
+              <dd className="num ltr text-end text-good">−{money(quote.discount - quote.lineDiscount, cur, lang)}</dd>
             </>
           )}
           {quote.taxes.map((t) => (
@@ -626,6 +675,14 @@ export function NewOrderPage() {
           )}
           <dt className="text-lg font-bold">{tr("الإجمالي", "Total")}</dt>
           <dd className="num ltr text-end text-lg font-bold">{money(quote.total, cur, lang)}</dd>
+          {quote.discount > 0 && quote.subtotal > 0 && !noPay && (
+            <div className="col-span-2 mt-2 flex items-center justify-between gap-2 rounded-xl bg-good/10 px-3 py-2 text-good">
+              <span className="font-bold">🎉 {tr("وفّر الزبون", "The client saves")}</span>
+              <span className="num ltr font-bold">
+                {money(quote.discount, cur, lang)} <span className="text-xs opacity-80">({Math.round((quote.discount / quote.subtotal) * 100)}%)</span>
+              </span>
+            </div>
+          )}
           {cur !== "USD" && showsUsd() && (
             <>
               <dt className="text-xs text-faint">USD</dt>
@@ -992,23 +1049,54 @@ export function NewOrderPage() {
                 )}
                 {can("orders", "edit") && (
                   <Field
-                    label={tr("خصم يدوي", "Manual discount")}
+                    label={`💸 ${tr("خصم على كامل الطلب", "Discount on the whole order")}`}
                     htmlFor="mdisc"
-                    hint={tr("يُستعمل أفضل خصم واحد إلا إذا سُمح بالجمع بالإعدادات", "The best single discount applies unless stacking is allowed in settings")}
+                    hint={tr(
+                      "بينحسب بعد خصومات الأصناف 🏷️. يُستعمل أفضل خصم واحد للطلب (زبون مميّز، اشتراك، يدوي) إلا إذا سُمح بالجمع بالإعدادات",
+                      "Counted after item discounts 🏷️. The best single order discount (tier, subscription, manual) applies unless stacking is allowed in settings",
+                    )}
                   >
-                    <div className="max-w-xs">
+                    <div className="grid max-w-sm gap-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {[5, 10, 15, 20, 25].map((p) => {
+                          const on = manualMode === "pct" && manualPct !== "" && num(manualPct) === p;
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => {
+                                setManualMode("pct");
+                                setManualPct(on ? "" : String(p));
+                              }}
+                              className={`num rounded-full border px-3 py-1 text-sm font-bold transition-all active:scale-95 ${on ? "border-brand bg-brand text-bg" : "border-line hover:border-brand hover:text-brand"}`}
+                            >
+                              {p}%
+                            </button>
+                          );
+                        })}
+                        {manualPct !== "" && (
+                          <button type="button" className="rounded-full px-3 py-1 text-sm text-muted hover:text-bad" onClick={() => setManualPct("")}>
+                            ✕ {tr("بلا", "None")}
+                          </button>
+                        )}
+                      </div>
                       <DiscountInput
                         id="mdisc"
                         mode={manualMode}
                         value={manualPct}
                         currencies={[cur]}
-                        base={quote?.subtotal}
+                        base={quote ? Math.max(0, quote.subtotal - quote.lineDiscount) : undefined}
                         baseCurrency={cur}
                         onChange={(m, v) => {
                           setManualMode(m);
                           setManualPct(v);
                         }}
                       />
+                      {quote && manualPct !== "" && num(manualPct) > 0 && !quote.discountReason.split(",").some((x) => x.startsWith("manual:")) && (
+                        <p className="text-xs font-semibold text-warn">
+                          {tr("في خصم تاني أحسن للزبون عم ينطبق بدالو", "Another, better discount for the client applies instead")}
+                        </p>
+                      )}
                     </div>
                   </Field>
                 )}
@@ -1060,6 +1148,29 @@ export function NewOrderPage() {
         </div>
       )}
 
+      {discountFor &&
+        (() => {
+          const idx = cart.findIndex((l) => l.key === discountFor);
+          const line = cart[idx];
+          const ql = quote?.lines[idx];
+          const p = line ? productById.get(line.productId) : undefined;
+          if (!line || !ql) return null;
+          return (
+            <LineDiscountDialog
+              name={p ? pick(p) : pick(ql)}
+              unitPrice={ql.unitPrice}
+              qty={ql.qty}
+              freeQty={ql.freeQty}
+              currency={cur}
+              initial={line.discount ?? null}
+              onClose={() => setDiscountFor(null)}
+              onApply={(d) => {
+                setLineDiscount(line.key, d);
+                setDiscountFor(null);
+              }}
+            />
+          );
+        })()}
       {addonsFor && (
         <AddonsDialog
           product={addonsFor}

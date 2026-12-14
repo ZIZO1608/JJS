@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { money, setMoneyDisplay, showsUsd, usd, type Currency, type MoneyDisplay } from "../lib/format";
 import { waDigits } from "../lib/print";
-import { discountWords } from "../pages/orders/shared";
+import { discountWords, lineRuleWords } from "../pages/orders/shared";
 
 /**
  * The digital receipt a client opens from the QR code on their printed receipt: /r/<signed link>.
@@ -24,6 +24,7 @@ interface PublicReceipt {
     subtotal: number;
     discount: number;
     discountReason: string;
+    lineDiscount?: number;
     taxes: (Named & { kind: string; value: number; amount: number })[];
     deliveryFee: number;
     total: number;
@@ -37,7 +38,7 @@ interface PublicReceipt {
     cancelledAt?: string | null;
     deliveredBy?: string | null;
   };
-  lines: (Named & { id: string; qty: number; freeQty: number; unitPrice: number; listPrice?: number; lineTotal: number; options: (Named & { priceDelta?: number })[] })[];
+  lines: (Named & { id: string; qty: number; freeQty: number; unitPrice: number; listPrice?: number; lineTotal: number; discount?: number; discountRule?: string; options: (Named & { priceDelta?: number })[] })[];
   mapUrl?: string;
   payQrs?: (Named & { id: string; qrImage: string })[];
   client: { name: string; language: Lang } | null;
@@ -266,10 +267,16 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
                       </span>
                     )}
                     {l.freeQty > 0 && <span className="ms-2 rounded-full bg-[#e3f4e8] px-2 py-0.5 text-xs font-bold text-[#17663a]">{t(`${l.freeQty} مجاناً`, `${l.freeQty} free`)}</span>}
+                    {(l.discount ?? 0) > 0 && (
+                      <span className="ms-2 rounded-full bg-[#e3f4e8] px-2 py-0.5 text-xs font-bold text-[#17663a]">
+                        🏷️ {lineRuleWords(l.discountRule, m, t)} −<span dir="ltr">{m(l.discount ?? 0)}</span>
+                      </span>
+                    )}
                   </p>
                 </div>
-                <span className="whitespace-nowrap font-bold tabular-nums" dir="ltr">
-                  {m(l.lineTotal)}
+                <span className="whitespace-nowrap text-end font-bold tabular-nums" dir="ltr">
+                  {(l.discount ?? 0) > 0 && <s className="block text-xs font-normal opacity-60">{m(l.lineTotal)}</s>}
+                  {m(l.lineTotal - (l.discount ?? 0))}
                 </span>
               </li>
             ))}
@@ -279,7 +286,12 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
         {/* Totals */}
         <section className="mx-5 mt-2 border-t-2 border-[#141312] pt-3 text-[15px]">
           {row(t("المجموع الفرعي", "Subtotal"), m(o.subtotal))}
-          {o.discount > 0 && row(`${t("خصم", "Discount")}${o.discountReason ? ` · ${discountWords(o.discountReason, t)}` : ""}`, `− ${m(o.discount)}`)}
+          {(o.lineDiscount ?? 0) > 0 && row(`🏷️ ${t("خصم على الأصناف", "Item discounts")}`, `− ${m(o.lineDiscount ?? 0)}`)}
+          {o.discount - (o.lineDiscount ?? 0) > 0.0001 &&
+            row(
+              `${t("خصم", "Discount")}${o.discountReason.replace(/(^|,)items(?=,|$)/, "") ? ` · ${discountWords(o.discountReason.split(",").filter((x) => x !== "items").join(","), t)}` : ""}`,
+              `− ${m(o.discount - (o.lineDiscount ?? 0))}`,
+            )}
           {o.discount > 0 && pieces > 0 && row(t("يعني عكل قطعة تقريباً", "That is about, per piece"), `− ${m(o.discount / pieces)}`)}
           {o.taxes.map((x, i) => (
             <div key={i}>{row(`${pk(x)}${x.kind === "percent" ? ` ${x.value}%` : ""}`, m(x.amount))}</div>

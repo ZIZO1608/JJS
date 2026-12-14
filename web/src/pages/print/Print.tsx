@@ -14,7 +14,7 @@ import { desktop, getRoll, readDevicePrinters, receiptLinkUrl, setRoll, type Pri
 import { useData } from "../../lib/useData";
 import type { PeriodReport } from "../../lib/types";
 import { waLink } from "../distribution/common";
-import { discountWords, type AppliedTax, type LineOption, type OrderRow } from "../orders/shared";
+import { discountWords, lineRuleWords, type AppliedTax, type LineOption, type OrderRow } from "../orders/shared";
 
 /* ------------------------------------------------------------------ */
 /* Shared print plumbing                                               */
@@ -308,7 +308,7 @@ interface Receipt {
   business: AppSettings["business"];
   printing: AppSettings["printing"];
   order: OrderRow & { taxes: AppliedTax[] };
-  lines: { id: string; nameAr: string; nameEn: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; options: LineOption[] }[];
+  lines: { id: string; nameAr: string; nameEn: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; discount?: number; discountRule?: string; options: LineOption[] }[];
   client: { id: string; name: string; phone: string; address: string; contactPerson: string; language: Lang; balanceUsd: number; template: InvoiceTemplate; customTemplate: boolean } | null;
   loyalty: { enabled: boolean; buyQty: number; progress: number; available: number } | null;
   payment: { paid: number; remaining: number };
@@ -459,7 +459,13 @@ function docFromReceipt(rc: Receipt, lang: Lang, s: AppSettings | null, tpl: Inv
     lines: rc.lines.map((l) => ({
       key: l.id,
       name: pk(l),
-      sub: [lineOptions(l, lang) ? `+ ${lineOptions(l, lang)}` : "", l.freeQty > 0 ? t(`منها ${l.freeQty} مجاناً`, `${l.freeQty} free`) : ""].filter(Boolean).join(" · "),
+      sub: [
+        lineOptions(l, lang) ? `+ ${lineOptions(l, lang)}` : "",
+        l.freeQty > 0 ? t(`منها ${l.freeQty} مجاناً`, `${l.freeQty} free`) : "",
+        (l.discount ?? 0) > 0 ? `${t("خصم", "Discount")} ${lineRuleWords(l.discountRule, (n) => money(n, o.currency, lang), t)} (−${money(l.discount ?? 0, o.currency, lang)})` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
       qty: l.qty,
       unitPrice: l.unitPrice,
     })),

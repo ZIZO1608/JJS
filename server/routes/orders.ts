@@ -30,7 +30,20 @@ const inputSchema = z.object({
   useLoyalty: z.boolean().optional(),
   paidAmount: z.number().min(0).nullable().optional(),
   note: z.string().max(300).optional(),
-  lines: z.array(z.object({ productId: z.string(), qty: z.number().int().min(1).max(1000), optionIds: z.array(z.string()).max(20).default([]) })).max(80),
+  lines: z
+    .array(
+      z.object({
+        productId: z.string(),
+        qty: z.number().int().min(1).max(1000),
+        optionIds: z.array(z.string()).max(20).default([]),
+        discount: z
+          .object({ kind: z.enum(["pct", "off", "price"]), value: z.number().min(0).max(1_000_000_000) })
+          .refine((d) => d.kind !== "pct" || d.value <= 100, { message: "A percentage is from 0 to 100." })
+          .nullable()
+          .optional(),
+      }),
+    )
+    .max(80),
 });
 
 const listSelect = () =>
@@ -135,7 +148,8 @@ ordersRouter.post(
   h((req, res) => {
     const body = parse(inputSchema, req.body);
     assertOrderQtys(body.lines);
-    if ((body.manualDiscountPct || body.manualDiscountAmount) && !req.user!.permissions.has("orders:edit")) throw new HttpError(403, "forbidden", "Your role cannot give a manual discount.");
+    const anyDiscount = !!(body.manualDiscountPct || body.manualDiscountAmount) || body.lines.some((l) => l.discount && l.discount.value > 0);
+    if (anyDiscount && !req.user!.permissions.has("orders:edit")) throw new HttpError(403, "forbidden", "Your role cannot give a manual discount.");
     const out = db.transaction((tx) => {
       const r = createOrder(tx, body, req.user!.id);
       writeAudit(tx, { userId: req.user!.id, action: "create", entity: "order", entityId: r.id, after: { number: r.number, total: r.priced.total, currency: r.priced.currency, type: body.type, items: r.priced.itemsCount } });
@@ -332,6 +346,7 @@ export function publicReceiptOf(orderId: string) {
       subtotal: o.subtotal,
       discount: o.discount,
       discountReason: o.discountReason,
+      lineDiscount: o.lineDiscount,
       taxes: (o.taxes as { nameAr: string; nameEn: string; kind: string; value: number; amount: number }[]).map((x) => ({ nameAr: x.nameAr, nameEn: x.nameEn, kind: x.kind, value: x.value, amount: x.amount })),
       deliveryFee: o.deliveryFee,
       total: o.total,
@@ -355,6 +370,8 @@ export function publicReceiptOf(orderId: string) {
       unitPrice: l.unitPrice,
       listPrice: l.listPrice,
       lineTotal: l.lineTotal,
+      discount: l.discount,
+      discountRule: l.discountRule,
       options: (l.options as { nameAr: string; nameEn: string; priceDelta?: number }[]).map((x) => ({ nameAr: x.nameAr, nameEn: x.nameEn, priceDelta: x.priceDelta ?? 0 })),
     })),
     client: rc.client ? { name: rc.client.name, language: rc.client.language } : null,

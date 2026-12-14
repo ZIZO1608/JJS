@@ -79,15 +79,17 @@ export function createReturn(tx: Q, input: ReturnInput, userId: string) {
     // Credit what the client really paid: free units (loyalty, subscription) are worth nothing,
     // and the % or amount discount is shared over the paid units only.
     const oLines = tx.select().from(orderLines).where(eq(orderLines.orderId, o.id)).all();
+    // Discounts given on single items stay on their own line.
     const freeValue = oLines.reduce((s, l) => s + l.freeQty * l.unitPrice, 0);
-    const discountable = o.subtotal - freeValue;
-    const ratio = discountable > 0 ? Math.max(0, 1 - Math.max(0, o.discount - freeValue) / discountable) : 0;
+    const lineOff = oLines.reduce((s, l) => s + l.discount, 0);
+    const discountable = o.subtotal - freeValue - lineOff;
+    const ratio = discountable > 0 ? Math.max(0, 1 - Math.max(0, o.discount - freeValue - lineOff) / discountable) : 0;
     // The same product can sit on several lines (plain and with an add-on): count and price it as one.
     const byProduct = new Map<string, { qty: number; paid: number; costUsd: number; nameAr: string; nameEn: string }>();
     for (const l of oLines) {
       const g = byProduct.get(l.productId) ?? { qty: 0, paid: 0, costUsd: 0, nameAr: l.nameAr, nameEn: l.nameEn };
       g.qty += l.qty;
-      g.paid += (l.qty - l.freeQty) * l.unitPrice * ratio;
+      g.paid += Math.max(0, (l.qty - l.freeQty) * l.unitPrice - l.discount) * ratio;
       g.costUsd += l.qty * l.unitCostUsd;
       byProduct.set(l.productId, g);
     }

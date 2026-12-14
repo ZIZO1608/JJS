@@ -45,7 +45,16 @@ export interface OrderInput {
   note?: string;
   /** Paid now, in the order currency. Less than the total → the rest goes on the client's account. */
   paidAmount?: number | null;
-  lines: { productId: string; qty: number; optionIds: string[] }[];
+  lines: { productId: string; qty: number; optionIds: string[]; discount?: LineDiscountInput | null }[];
+}
+
+/**
+ * A discount on one item: a percentage, an amount off each piece, or a new price for each piece
+ * (amounts in the order currency). It covers the paid pieces only (free ones are already free).
+ */
+export interface LineDiscountInput {
+  kind: "pct" | "off" | "price";
+  value: number;
 }
 
 /** Used by consignment settlement: prices already agreed (net) and stock already taken. */
@@ -77,6 +86,10 @@ export interface PricedLine {
   /** One piece at the menu price (with the same add-ons), before the client's own price or price list. */
   listPrice: number;
   lineTotal: number;
+  /** Taken off this line only (lineTotal is before it). */
+  discount: number;
+  /** "pct:10", "off:2000", "price:15000" or "". */
+  discountRule: string;
 }
 
 /** The automatic volume discount an order got, and the next one it could reach (for the "add 2 more" hint). */
@@ -146,7 +159,7 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     const optsTotal = chosenOpts.reduce((s, o) => s + o.priceDelta, 0);
     const unit = roundMoney(base + optsTotal, currency);
     const listPrice = roundMoney(convert(p.price, p.currency, currency, rate) + optsTotal, currency);
-    return { productId: p.id, nameAr: p.nameAr, nameEn: p.nameEn, qty: l.qty, freeQty: 0, basePrice: base, specialPrice: !!sp, priceFrom: preset !== undefined ? "agreed" : (sp?.from ?? "menu"), options: chosenOpts, unitPrice: unit, listPrice, lineTotal: roundMoney(unit * l.qty, currency) };
+    return { productId: p.id, nameAr: p.nameAr, nameEn: p.nameEn, qty: l.qty, freeQty: 0, basePrice: base, specialPrice: !!sp, priceFrom: preset !== undefined ? "agreed" : (sp?.from ?? "menu"), options: chosenOpts, unitPrice: unit, listPrice, lineTotal: roundMoney(unit * l.qty, currency), discount: 0, discountRule: "" };
   });
 
   const subtotal = roundMoney(lines.reduce((s, l) => s + l.lineTotal, 0), currency);
@@ -178,8 +191,32 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
   }
   const freeValue = roundMoney(lines.reduce((s, l) => s + l.freeQty * l.unitPrice, 0), currency);
 
-  // Discounts, as a percentage or a fixed amount: the one worth the most wins unless stacking is allowed.
-  const discountable = subtotal - freeValue;
+  // Discounts on single items: always given (someone chose them on purpose), on the paid pieces only.
+  if ((input.type === "normal" || input.type === "staff") && !agreed) {
+    input.lines.forEach((l, i) => {
+      const d = l.discount;
+      const pl = lines[i]!;
+      if (!d || !(d.value > 0)) return;
+      const paid = pl.qty - pl.freeQty;
+      if (paid <= 0) return;
+      const offEach =
+        d.kind === "pct"
+          ? (pl.unitPrice * Math.min(100, d.value)) / 100
+          : d.kind === "off"
+            ? Math.min(pl.unitPrice, d.value)
+            : Math.max(0, pl.unitPrice - d.value);
+      const off = roundMoney(Math.min(paid * pl.unitPrice, offEach * paid), currency);
+      if (off <= 0) return;
+      pl.discount = off;
+      pl.discountRule = `${d.kind}:${round4(d.kind === "pct" ? Math.min(100, d.value) : d.value)}`;
+    });
+  }
+  const lineDiscount = roundMoney(lines.reduce((s, l) => s + l.discount, 0), currency);
+  const discountedLines = lines.filter((l) => l.discount > 0).length;
+  if (discountedLines) reasons.push("items");
+
+  // Discounts on the whole order, as a percentage or a fixed amount: the one worth the most wins unless stacking is allowed.
+  const discountable = Math.max(0, subtotal - freeValue - lineDiscount);
   type Cand = { key: string; pct: number; amount: number; label: string };
   const cands: Cand[] = [];
   const addDiscount = (key: string, pct: number, amount: number, amountCurrency: Currency) => {
@@ -249,7 +286,7 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
   const offDiscountable = roundMoney(Math.min(discountable, discountable * (appliedPct / 100) + appliedAmount), currency);
   // The share of the price this discount takes: consignment prices use it line by line.
   const pct = appliedAmount > 0 ? (discountable > 0 ? round4((offDiscountable / discountable) * 100) : 0) : appliedPct;
-  const discount = roundMoney(freeValue + offDiscountable, currency);
+  const discount = roundMoney(freeValue + lineDiscount + offDiscountable, currency);
 
   // Taxes (not on free trials).
   const appliedTaxes: { id: string; nameAr: string; nameEn: string; kind: string; value: number; amount: number }[] = [];
@@ -282,6 +319,9 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     discount,
     discountPct: pct,
     discountReason: reasons.join(","),
+    lineDiscount,
+    /** Off the whole order (not items, not free pieces). */
+    orderDiscount: offDiscountable,
     freeItems: subFree + loyaltyFree,
     subFree,
     loyaltyFree,
@@ -369,6 +409,7 @@ export function createOrder(tx: Q, input: OrderInput, userId: string, opts: Orde
       subtotal: priced.subtotal,
       discount: priced.discount,
       discountReason: priced.discountReason,
+      lineDiscount: priced.lineDiscount,
       taxTotal: priced.taxTotal,
       taxesJson: JSON.stringify(priced.taxes),
       deliveryFee: priced.deliveryFee,
@@ -388,7 +429,7 @@ export function createOrder(tx: Q, input: OrderInput, userId: string, opts: Orde
     .run();
   priced.lines.forEach((l, i) =>
     tx.insert(orderLines)
-      .values({ id: newId(), orderId: id, productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, listPrice: l.listPrice, optionsJson: JSON.stringify(l.options), lineTotal: l.lineTotal, unitCostUsd: lineCosts[i] ?? 0 })
+      .values({ id: newId(), orderId: id, productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, listPrice: l.listPrice, optionsJson: JSON.stringify(l.options), lineTotal: l.lineTotal, discount: l.discount, discountRule: l.discountRule, unitCostUsd: lineCosts[i] ?? 0 })
       .run(),
   );
 

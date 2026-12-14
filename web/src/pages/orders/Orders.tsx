@@ -11,7 +11,7 @@ import { useData } from "../../lib/useData";
 import type { Lookup } from "../../lib/types";
 import { DeliverDialog } from "../deliveries/Deliveries";
 import { ReturnDialog } from "../distribution/common";
-import { Confirm, discountWords, PortalBadge, payStatusLabel, statusLabel, timeOf, typeLabel, type OrderDetail, type OrderRow } from "./shared";
+import { Confirm, discountWords, lineRuleWords, PortalBadge, payStatusLabel, statusLabel, timeOf, typeLabel, type OrderDetail, type OrderRow } from "./shared";
 
 interface DueRow {
   id: string;
@@ -130,9 +130,21 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
                         {tr("مجاني", "Free")} ×{l.freeQty}
                       </div>
                     )}
+                    {(l.discount ?? 0) > 0 && (
+                      <div className="text-xs font-semibold text-good">
+                        🏷️ {lineRuleWords(l.discountRule, (n) => money(n, o.currency, lang), tr)} · −<span className="num ltr">{money(l.discount ?? 0, o.currency, lang)}</span>
+                      </div>
+                    )}
                   </td>
                   <td className="td text-end">
-                    <span className="num ltr">{money(l.lineTotal, o.currency, lang)}</span>
+                    {(l.discount ?? 0) > 0 ? (
+                      <span className="num ltr">
+                        <s className="block text-xs text-faint">{money(l.lineTotal, o.currency, lang)}</s>
+                        {money(l.lineTotal - (l.discount ?? 0), o.currency, lang)}
+                      </span>
+                    ) : (
+                      <span className="num ltr">{money(l.lineTotal, o.currency, lang)}</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -141,10 +153,16 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
           <dl className="ms-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-4 gap-y-1">
             <dt className="text-muted">{tr("المجموع", "Subtotal")}</dt>
             <dd className="num ltr text-end">{money(o.subtotal, o.currency, lang)}</dd>
-            {o.discount > 0 && (
+            {(o.lineDiscount ?? 0) > 0 && (
               <>
-                <dt className="text-muted">{discountWords(o.discountReason, tr) || tr("خصم", "Discount")}</dt>
-                <dd className="num ltr text-end">−{money(o.discount, o.currency, lang)}</dd>
+                <dt className="text-muted">🏷️ {tr("خصم على الأصناف", "Item discounts")}</dt>
+                <dd className="num ltr text-end">−{money(o.lineDiscount ?? 0, o.currency, lang)}</dd>
+              </>
+            )}
+            {o.discount - (o.lineDiscount ?? 0) > 0.0001 && (
+              <>
+                <dt className="text-muted">{discountWords(o.discountReason.split(",").filter((x) => x !== "items").join(","), tr) || tr("خصم", "Discount")}</dt>
+                <dd className="num ltr text-end">−{money(o.discount - (o.lineDiscount ?? 0), o.currency, lang)}</dd>
               </>
             )}
             {o.taxes.map((x) => (

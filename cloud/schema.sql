@@ -753,6 +753,8 @@ create table if not exists public."order_lines" (
   "list_price" double precision,
   "options_json" text,
   "line_total" double precision,
+  "discount" double precision,
+  "discount_rule" text,
   "unit_cost_usd" double precision
 );
 alter table public."order_lines" add column if not exists "created_at" text;
@@ -769,6 +771,8 @@ alter table public."order_lines" add column if not exists "unit_price" double pr
 alter table public."order_lines" add column if not exists "list_price" double precision;
 alter table public."order_lines" add column if not exists "options_json" text;
 alter table public."order_lines" add column if not exists "line_total" double precision;
+alter table public."order_lines" add column if not exists "discount" double precision;
+alter table public."order_lines" add column if not exists "discount_rule" text;
 alter table public."order_lines" add column if not exists "unit_cost_usd" double precision;
 alter table public."order_lines" enable row level security;
 
@@ -793,6 +797,7 @@ create table if not exists public."orders" (
   "subtotal" double precision,
   "discount" double precision,
   "discount_reason" text,
+  "line_discount" double precision,
   "tax_total" double precision,
   "taxes_json" text,
   "delivery_fee" double precision,
@@ -833,6 +838,7 @@ alter table public."orders" add column if not exists "fx_rate" double precision;
 alter table public."orders" add column if not exists "subtotal" double precision;
 alter table public."orders" add column if not exists "discount" double precision;
 alter table public."orders" add column if not exists "discount_reason" text;
+alter table public."orders" add column if not exists "line_discount" double precision;
 alter table public."orders" add column if not exists "tax_total" double precision;
 alter table public."orders" add column if not exists "taxes_json" text;
 alter table public."orders" add column if not exists "delivery_fee" double precision;

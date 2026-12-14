@@ -551,6 +551,8 @@ export const orders = sqliteTable(
     subtotal: real("subtotal").notNull(),
     discount: real("discount").notNull().default(0),
     discountReason: text("discount_reason").notNull().default(""),
+    /** The part of discount given on single items (already inside discount). */
+    lineDiscount: real("line_discount").notNull().default(0),
     taxTotal: real("tax_total").notNull().default(0),
     taxesJson: text("taxes_json").notNull().default("[]"),
     deliveryFee: real("delivery_fee").notNull().default(0),
@@ -603,6 +605,10 @@ export const orderLines = sqliteTable(
     listPrice: real("list_price").notNull().default(0),
     optionsJson: text("options_json").notNull().default("[]"),
     lineTotal: real("line_total").notNull(),
+    /** Discount given on this line only, in the order currency (lineTotal is before it). */
+    discount: real("discount").notNull().default(0),
+    /** How it was given: "pct:10", "off:2000" (each piece) or "price:15000" (new price each). "" = none. */
+    discountRule: text("discount_rule").notNull().default(""),
     unitCostUsd: real("unit_cost_usd").notNull().default(0),
   },
   (t) => [index("order_lines_order_idx").on(t.orderId), index("order_lines_product_idx").on(t.productId)],
