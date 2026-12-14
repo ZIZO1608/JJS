@@ -28,7 +28,6 @@ interface PortalAuthCtx {
   business: Business | null;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  changePassword: (current: string, next: string) => Promise<void>;
   setLanguage: (l: Lang) => Promise<void>;
 }
 
@@ -83,9 +82,6 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
         clearDataCache();
         setClient(null);
         setStatus("login");
-      },
-      changePassword: async (current, next) => {
-        setClient((await put<{ client: PortalClient }>("/portal/me/password", { current, next })).client);
       },
       setLanguage: async (l) => {
         setLang(l);

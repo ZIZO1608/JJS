@@ -71,13 +71,13 @@ clientsRouter.get(
   }),
 );
 
-/** What the "create the login" dialog starts with: a free username and a made-up password the admin may change. */
+/** A free username to start the "create the login" dialog with; the admin types the password. */
 clientsRouter.get(
   "/signup-requests/:id/suggest",
   requirePerm("clients", "create"),
   h((req, res) => {
     const r = signupOf(db, String(req.params.id));
-    res.json({ username: suggestUsername(db, { name: r.businessName || r.name, phone: r.phone }), password: generatePassword() });
+    res.json({ username: suggestUsername(db, { name: r.businessName || r.name, phone: r.phone }) });
   }),
 );
 
@@ -92,7 +92,6 @@ clientsRouter.post(
         clientId: z.string().nullable().default(null),
         username: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/),
         password: z.string().min(6).max(100),
-        mustChangePassword: z.boolean().default(true),
       }),
       req.body,
     );
@@ -109,7 +108,6 @@ clientsRouter.post(
         writeAudit(tx, { userId: req.user!.id, action: "create", entity: "client", entityId: clientId, after: { ...body, from: "account request" } });
       }
       const credentials = createPortalAccount(tx, clientId, req.user!.id, { username: b.username, password: b.password });
-      if (b.mustChangePassword) tx.update(clientAccounts).set({ mustChangePassword: true }).where(eq(clientAccounts.clientId, clientId)).run();
       tx.update(signupRequests).set({ status: "approved", clientId, decidedBy: req.user!.id, decidedAt: nowIso(), updatedAt: nowIso() }).where(eq(signupRequests.id, id)).run();
       return { clientId, credentials };
     });
@@ -341,7 +339,12 @@ clientsRouter.post(
   h((req, res) => {
     const body = parse(clientSchema, req.body);
     const opening = parse(openingSchema, req.body);
-    const { portalAccess } = parse(z.object({ portalAccess: z.boolean().default(true) }), req.body);
+    // A login is made only when the admin typed its username and password (never a made-up one).
+    const { portalAccess, portalUsername, portalPassword } = parse(
+      z.object({ portalAccess: z.boolean().default(false), portalUsername: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/).optional(), portalPassword: z.string().min(6).max(100).optional() }),
+      req.body,
+    );
+    if (portalAccess && (!portalUsername || !portalPassword)) throw new HttpError(400, "login_needs_password", "Type the client's username and password.");
     const id = newId();
     const portal = db.transaction((tx) => {
       tx.insert(clients).values({ id, ...body, ...nullables(body) }).run();
@@ -350,7 +353,7 @@ clientsRouter.post(
         addClientMove(tx, { clientId: id, type: "opening", amount: -opening.openingBalance, currency: cur, rate: rateFor(cur), note: "Opening balance", userId: req.user!.id, date: localDate() });
       }
       writeAudit(tx, { userId: req.user!.id, action: "create", entity: "client", entityId: id, after: { ...body, ...opening } });
-      return portalAccess ? createPortalAccount(tx, id, req.user!.id) : null;
+      return portalUsername && portalPassword ? createPortalAccount(tx, id, req.user!.id, { username: portalUsername, password: portalPassword }) : null;
     });
     // The password is shown this one time only; it is stored hashed.
     res.status(201).json({ row: summary(db.select().from(clients).where(eq(clients.id, id)).get()!), portal });
@@ -689,9 +692,10 @@ clientsRouter.post(
 
 /* ---------- client portal login ---------- */
 /** Optional: the admin picks the username and password instead of having them made up. */
+/** The admin always types the password; the username may stay as it is on a reset. */
 const chosenSchema = z.object({
   username: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/).optional(),
-  password: z.string().min(6).max(100).optional(),
+  password: z.string().min(6).max(100),
 });
 type Chosen = z.infer<typeof chosenSchema>;
 
@@ -700,16 +704,16 @@ const assertUsernameFree = (tx: Q, username: string, exceptAccountId?: string) =
   if (hit && hit.id !== exceptAccountId) throw new HttpError(409, "duplicate", "This username is taken.");
 };
 
-function createPortalAccount(tx: Q, clientId: string, userId: string, chosen: Chosen = {}) {
+function createPortalAccount(tx: Q, clientId: string, userId: string, chosen: { username: string; password: string }) {
   const c = tx.select().from(clients).where(and(eq(clients.id, clientId), isNull(clients.deletedAt))).get();
   if (!c) throw notFound("client");
   if (accountOf(tx, clientId)) throw new HttpError(409, "has_account", "This client already has a portal login.");
-  const username = chosen.username?.toLowerCase() ?? suggestUsername(tx, c);
+  const username = chosen.username.toLowerCase();
   assertUsernameFree(tx, username);
-  const password = chosen.password ?? generatePassword();
+  const password = chosen.password;
   const id = newId();
-  // A password the admin chose is kept; a made-up one must be replaced on first sign-in.
-  tx.insert(clientAccounts).values({ id, clientId, username, passwordHash: hashPassword(password), mustChangePassword: !chosen.password }).run();
+  // The shop owns the password: the client signs in with it and can't change it.
+  tx.insert(clientAccounts).values({ id, clientId, username, passwordHash: hashPassword(password), mustChangePassword: false }).run();
   writeAudit(tx, { userId, action: "create", entity: "client_account", entityId: id, after: { client: c.name, username } });
   return { username, password };
 }
@@ -728,13 +732,13 @@ clientsRouter.post(
   requirePerm("clients", "create"),
   h((req, res) => {
     const id = String(req.params.id);
-    const chosen = parse(chosenSchema, req.body ?? {});
+    const chosen = parse(chosenSchema.required({ username: true }), req.body ?? {});
     const credentials = db.transaction((tx) => createPortalAccount(tx, id, req.user!.id, chosen));
     res.status(201).json({ credentials, account: portalOut(accountOf(db, id)) });
   }),
 );
 
-/** New password (made up, or the admin's choice), optionally a new username. Every phone logged in to this account is signed out. */
+/** New password typed by the admin, optionally a new username. Every phone logged in to this account is signed out. */
 clientsRouter.post(
   "/:id/portal/reset",
   requirePerm("clients", "create"),
@@ -746,8 +750,8 @@ clientsRouter.post(
       if (!a) throw notFound("portal login");
       const username = body.username ? body.username.toLowerCase() : a.username;
       assertUsernameFree(tx, username, a.id);
-      const password = body.password ?? generatePassword();
-      tx.update(clientAccounts).set({ username, passwordHash: hashPassword(password), mustChangePassword: !body.password, active: true, updatedAt: nowIso(), syncedAt: null }).where(eq(clientAccounts.id, a.id)).run();
+      const password = body.password;
+      tx.update(clientAccounts).set({ username, passwordHash: hashPassword(password), mustChangePassword: false, active: true, updatedAt: nowIso(), syncedAt: null }).where(eq(clientAccounts.id, a.id)).run();
       tx.delete(clientSessions).where(eq(clientSessions.accountId, a.id)).run();
       writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "client_account", entityId: a.id, after: { username, password: "reset" } });
       return { username, password };

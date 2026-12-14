@@ -8,7 +8,7 @@ import { onPushMessage, resyncPush } from "../lib/push";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import { PortalAuthProvider, usePortalAuth } from "./auth";
-import { AccountPage, ChangePasswordPage, LoginPage } from "./pages/Account";
+import { AccountPage, LoginPage } from "./pages/Account";
 import { HomePage } from "./pages/Home";
 import { NotificationsPage } from "./pages/Notifications";
 import { NewOrderPage } from "./pages/NewOrder";
@@ -32,7 +32,6 @@ function PortalRoutes() {
   // The install guide is for people who haven't signed in yet too (it's what the install QR opens).
   if (status === "login" && /^\/portal\/install\/?$/.test(window.location.pathname)) return <PublicInstall />;
   if (status === "login") return <LoginPage startSignup={/^\/portal\/signup\/?$/.test(window.location.pathname)} />;
-  if (client?.mustChangePassword) return <ChangePasswordPage first />;
   return (
     <BrowserRouter>
       <Routes>

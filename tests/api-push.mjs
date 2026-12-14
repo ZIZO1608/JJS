@@ -45,10 +45,9 @@ await step("setup, demo data and a portal client", async () => {
   ok(await admin("POST", "/system/demo-data"));
   const c = ok(await admin("GET", "/menu/catalog"));
   S.p = Object.fromEntries(c.products.map((p) => [p.code, p]));
-  const r = ok(await admin("POST", "/clients", { type: "individual", name: "سارة", phone: "0944 555 111", creditLimitUsd: 100 }), 201);
+  const r = ok(await admin("POST", "/clients", { type: "individual", name: "سارة", phone: "0944 555 111", creditLimitUsd: 100, portalAccess: true, portalUsername: "sara", portalPassword: "mynewpass" }), 201);
   S.sara = { id: r.row.id, ...r.portal };
   ok(await sara("POST", "/portal/login", { username: S.sara.username, password: S.sara.password }));
-  ok(await sara("PUT", "/portal/me/password", { current: S.sara.password, next: "mynewpass" }));
 });
 
 await step("the public key is there for anyone, and stays the same", async () => {

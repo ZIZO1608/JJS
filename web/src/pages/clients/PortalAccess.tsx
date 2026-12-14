@@ -28,7 +28,7 @@ export const portalUrl = () => {
 };
 
 /** Shown once after a login is made or reset: the password is not kept in readable form. */
-export function CredentialsDialog({ credentials, clientName, phone, onClose, mustChange = true }: { credentials: PortalCredentials; clientName: string; phone: string; onClose: () => void; mustChange?: boolean }) {
+export function CredentialsDialog({ credentials, clientName, phone, onClose, mustChange = false }: { credentials: PortalCredentials; clientName: string; phone: string; onClose: () => void; mustChange?: boolean }) {
   const { tr } = useI18n();
   const toast = useToast();
   const message = tr(
@@ -159,7 +159,7 @@ export function PortalTab({ clientId, clientName, phone }: { clientId: string; c
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-muted">{tr("كلمة المرور", "Password")}</dt>
-              <dd>{a.mustChangePassword ? tr("مؤقتة (لم يغيّرها بعد)", "Temporary (not changed yet)") : tr("اختارها الزبون", "Chosen by the client")}</dd>
+              <dd>{tr("من المحل (الزبون ما بيغيّرها)", "Set by the shop (the client can't change it)")}</dd>
             </div>
           </dl>
           <label className={`mt-4 flex items-start gap-3 rounded-xl border p-3 ${(pricesShown ?? a.showPrices) ? "border-line" : "border-brand/50 bg-brand/5"} ${manage ? "cursor-pointer" : ""}`}>
@@ -189,11 +189,8 @@ export function PortalTab({ clientId, clientName, phone }: { clientId: string; c
           </label>
           {manage && (
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className="btn" disabled={busy} onClick={() => void run(() => post(`/clients/${clientId}/portal/reset`))}>
-                {tr("كلمة مرور جديدة", "New password")}
-              </button>
               <button className="btn" disabled={busy} onClick={() => setChoosing((v) => !v)} aria-expanded={choosing}>
-                {tr("اختر اسماً وكلمة مرور", "Set username & password")}
+                {tr("غيّر اسم المستخدم أو كلمة المرور", "Change username or password")}
               </button>
               <button className={`btn ${a.active ? "text-bad" : ""}`} disabled={busy} onClick={() => void run(() => put(`/clients/${clientId}/portal`, { active: !a.active }))}>
                 {a.active ? tr("إيقاف الدخول", "Stop access") : tr("تفعيل الدخول", "Allow access")}
@@ -211,11 +208,8 @@ export function PortalTab({ clientId, clientName, phone }: { clientId: string; c
           <p className="text-sm text-muted">{tr("مع الدخول يطلب من هاتفه وتصلك الطلبات للموافقة.", "With a login they order from their phone and you approve each order.")}</p>
           {manage && (
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <button className="btn btn-primary" disabled={busy} onClick={() => void run(() => post(`/clients/${clientId}/portal`))}>
-                {tr("أنشئ دخولاً تلقائياً", "Create a login")}
-              </button>
-              <button className="btn" disabled={busy} onClick={() => setChoosing((v) => !v)} aria-expanded={choosing}>
-                {tr("أو اختر الاسم وكلمة المرور", "Or choose them yourself")}
+              <button className="btn btn-primary" disabled={busy} onClick={() => setChoosing((v) => !v)} aria-expanded={choosing}>
+                {tr("اعمل دخول (اسم مستخدم وكلمة مرور)", "Create a login (username and password)")}
               </button>
             </div>
           )}

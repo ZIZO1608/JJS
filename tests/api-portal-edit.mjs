@@ -33,10 +33,11 @@ const line = (p, qty, optionIds = []) => ({ productId: p.id, qty, optionIds });
 const send = (call, lines, extra = {}) => call("POST", "/portal/order-requests", { fulfilment: "pickup", paymentChoice: "on_account", note: "", lines, ...extra });
 const edit = (call, id, lines, extra = {}) => call("PUT", `/portal/order-requests/${id}`, { fulfilment: "pickup", paymentChoice: "on_account", note: "", lines, ...extra });
 const balance = async (id) => ok(await admin("GET", `/clients/${id}`)).client.balanceUsd;
-const login = async (call, made, next) => {
+/** The shop sets the password when it makes the login; the client just signs in with it. */
+const login = async (call, made) => {
   ok(await call("POST", "/portal/login", { username: made.username, password: made.password }));
-  ok(await call("PUT", "/portal/me/password", { current: made.password, next }));
 };
+const withLogin = (username, password) => ({ portalAccess: true, portalUsername: username, portalPassword: password });
 
 console.log("Portal order edits API test →", BASE);
 
@@ -50,10 +51,10 @@ await step("setup: demo data, a manager, a member and two clients", async () => 
   ok(await member("POST", "/auth/login", { username: "lina", password: "pass1234" }));
   const c = ok(await admin("GET", "/menu/catalog"));
   S.p = Object.fromEntries(c.products.map((p) => [p.code, p]));
-  const a = ok(await admin("POST", "/clients", { type: "individual", name: "Sara", creditLimitUsd: 500 }), 201);
+  const a = ok(await admin("POST", "/clients", { type: "individual", name: "Sara", creditLimitUsd: 500, ...withLogin("sara", "sarapass1") }), 201);
   S.sara = a.row.id;
   await login(sara, a.portal, "sarapass1");
-  const b = ok(await admin("POST", "/clients", { type: "business", name: "Other Shop" }), 201);
+  const b = ok(await admin("POST", "/clients", { type: "business", name: "Other Shop", ...withLogin("othershop", "otherpass1") }), 201);
   await login(other, b.portal, "otherpass1");
 });
 
@@ -229,7 +230,7 @@ await step("a change waiting when staff deliver the old order can't be accepted 
 });
 
 await step("hidden-price client: editing a priced request asks for prices again; a priced change replaces the order on approval", async () => {
-  const c = ok(await admin("POST", "/clients", { type: "business", name: "Price Ask", creditLimitUsd: 0 }), 201);
+  const c = ok(await admin("POST", "/clients", { type: "business", name: "Price Ask", creditLimitUsd: 0, ...withLogin("priceask", "askpass12") }), 201);
   const pa = client();
   await login(pa, c.portal, "askpass12");
   ok(await admin("PUT", `/clients/${c.row.id}/portal`, { showPrices: false }));

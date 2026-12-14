@@ -169,15 +169,14 @@ function ApproveDialog({ request: r, onClose, onDone }: { request: SignupRequest
   const [target, setTarget] = useState<string>(""); // "" = new client, else an existing client's id
   const [f, setF] = useState({ type: r.type, name: r.businessName || r.name, contactPerson: r.businessName ? r.name : "", phone: r.phone, address: r.area });
   const [login, setLogin] = useState({ username: "", password: "" });
-  const [mustChange, setMustChange] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
 
-  const suggest = async (keepUser = false) => {
-    const s = await get<{ username: string; password: string }>(`/clients/signup-requests/${r.id}/suggest`);
-    setLogin((x) => ({ username: keepUser && x.username ? x.username : s.username, password: s.password }));
+  const suggest = async () => {
+    const s = await get<{ username: string }>(`/clients/signup-requests/${r.id}/suggest`);
+    setLogin((x) => ({ ...x, username: x.username || s.username }));
   };
   useEffect(() => {
     suggest()
@@ -195,7 +194,6 @@ function ApproveDialog({ request: r, onClose, onDone }: { request: SignupRequest
         clientId: target || null,
         username: login.username.trim(),
         password: login.password,
-        mustChangePassword: mustChange,
         type: f.type,
         name: f.name.trim(),
         contactPerson: f.contactPerson.trim(),
@@ -208,7 +206,7 @@ function ApproveDialog({ request: r, onClose, onDone }: { request: SignupRequest
       const out = await post<{ clientId: string; credentials: PortalCredentials }>(`/clients/signup-requests/${r.id}/approve`, body);
       toast(tr("صار عنده حساب ✓", "Login created ✓"));
       const existing = r.matches.find((m) => m.id === target);
-      onDone({ credentials: out.credentials, name: existing?.name ?? f.name.trim(), phone: f.phone.trim() || r.phone, mustChange, clientId: out.clientId });
+      onDone({ credentials: out.credentials, name: existing?.name ?? f.name.trim(), phone: f.phone.trim() || r.phone, mustChange: false, clientId: out.clientId });
     } catch (e) {
       setError(e instanceof ApiError && e.code === "duplicate" ? tr("اسم المستخدم مأخوذ، جرّب غيره.", "That username is taken, try another.") : err(e));
     } finally {
@@ -283,17 +281,9 @@ function ApproveDialog({ request: r, onClose, onDone }: { request: SignupRequest
               <TextInput id="sa-user" dir="ltr" autoCapitalize="none" value={login.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} />
             </Field>
             <Field label={tr("كلمة المرور", "Password")} htmlFor="sa-pass" hint={tr("6 أحرف على الأقل", "At least 6 characters")}>
-              <div className="flex gap-2">
-                <TextInput id="sa-pass" dir="ltr" autoComplete="off" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
-                <button type="button" className="btn px-3" title={tr("كلمة مرور جديدة", "New password")} aria-label={tr("كلمة مرور جديدة", "New password")} onClick={() => void suggest(true)}>
-                  🎲
-                </button>
-              </div>
+              <TextInput id="sa-pass" dir="ltr" autoComplete="off" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
             </Field>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
-              <input type="checkbox" checked={mustChange} onChange={(e) => setMustChange(e.target.checked)} />
-              {tr("يختار كلمة مرور خاصة فيه أول ما يفوت", "They choose their own password on first sign-in")}
-            </label>
+            <p className="text-xs text-muted sm:col-span-2">{tr("إنت بتختار كلمة المرور، والزبون ما بيقدر يغيّرها.", "You choose the password; the client can't change it.")}</p>
           </div>
           {error && <p className="rounded-xl bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
         </div>

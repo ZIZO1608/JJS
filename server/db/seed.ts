@@ -129,6 +129,12 @@ export function seed() {
       if (sham && !sham.qrImage) tx.update(paymentMethods).set({ qrImage: SHAM_CASH_QR }).where(eq(paymentMethods.id, sham.id)).run();
       setSetting("seed.version", 5, tx);
     }
+
+    // v6: the shop sets client passwords and clients can't change them, so nobody is asked to on sign-in.
+    if (getSetting("seed.version") < 6) {
+      tx.update(clientAccounts).set({ mustChangePassword: false }).run();
+      setSetting("seed.version", 6, tx);
+    }
   });
 }
 

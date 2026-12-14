@@ -69,7 +69,8 @@ await step("a bot filling the hidden box is quietly ignored", async () => {
 
 await step("the admin makes the client and its login; the client can sign in", async () => {
   const sug = ok(await admin("GET", `/clients/signup-requests/${S.req.id}/suggest`));
-  assert.ok(sug.username.length >= 3 && sug.password.length >= 6);
+  assert.ok(sug.username.length >= 3);
+  assert.equal(sug.password, undefined, "the admin types the password; none is made up");
   const out = ok(await admin("POST", `/clients/signup-requests/${S.req.id}/approve`, { username: "studyhub", password: "hub12345", mustChangePassword: false, type: "business", name: "Study Hub", contactPerson: "Sami K", phone: "+963 944 123 456", address: "Mazzeh", lat: 33.5, lng: 36.27 }), 201);
   assert.deepEqual(out.credentials, { username: "studyhub", password: "hub12345" });
   const c = ok(await admin("GET", `/clients/${out.clientId}`));

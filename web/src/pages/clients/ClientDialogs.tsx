@@ -60,6 +60,8 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
     dropMoney: client?.dropMoney ?? ("cash" as ClientSummary["dropMoney"]),
   });
   const [portalAccess, setPortalAccess] = useState(true);
+  const [login, setLogin] = useState({ username: "", password: "" });
+  const loginOk = !portalAccess || (/^[a-zA-Z0-9._-]{3,40}$/.test(login.username.trim()) && login.password.length >= 6);
   const [opening, setOpening] = useState({ amount: "", currency: (app?.defaultCurrency ?? "USD") as Currency });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -84,6 +86,10 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
       };
       if (!client) {
         body.portalAccess = portalAccess;
+        if (portalAccess) {
+          body.portalUsername = login.username.trim();
+          body.portalPassword = login.password;
+        }
         const ob = num(opening.amount);
         if (!Number.isNaN(ob) && ob !== 0) {
           body.openingBalance = ob;
@@ -111,7 +117,7 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
           <button className="btn" onClick={onClose}>
             {tr("إلغاء", "Cancel")}
           </button>
-          <button className="btn btn-primary" onClick={save} disabled={saving || !f.name.trim()}>
+          <button className="btn btn-primary" onClick={save} disabled={saving || !f.name.trim() || (!client && !loginOk)}>
             {saving ? tr("جارٍ الحفظ…", "Saving…") : tr("حفظ", "Save")}
           </button>
         </>
@@ -152,9 +158,19 @@ export function ClientDialog({ client, onClose, onSaved }: { client: ClientSumma
             <input type="checkbox" className="mt-1 h-4 w-4 accent-ink" checked={portalAccess} onChange={(e) => setPortalAccess(e.target.checked)} />
             <span>
               <span className="block font-semibold">{tr("أنشئ دخولاً للزبون (طلب من الهاتف)", "Give the client a login (order from their phone)")}</span>
-              <span className="block text-sm text-muted">{tr("يُنشأ اسم مستخدم وكلمة مرور تظهر بعد الحفظ لترسلها له.", "A username and password are made and shown after saving, ready to send.")}</span>
+              <span className="block text-sm text-muted">{tr("إنت بتكتب اسم المستخدم وكلمة المرور، والزبون ما بيقدر يغيّرها.", "You type the username and password; the client can't change them.")}</span>
             </span>
           </label>
+        )}
+        {!client && portalAccess && (
+          <div className="grid gap-3 rounded-xl border border-line p-3 sm:col-span-2 sm:grid-cols-2">
+            <Field label={tr("اسم المستخدم", "Username")} htmlFor="c-pu" hint={tr("أحرف إنكليزية وأرقام", "English letters and numbers")}>
+              <TextInput id="c-pu" dir="ltr" autoCapitalize="none" autoComplete="off" value={login.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} />
+            </Field>
+            <Field label={tr("كلمة المرور", "Password")} htmlFor="c-pp" hint={tr("6 أحرف على الأقل", "At least 6 characters")}>
+              <TextInput id="c-pp" dir="ltr" autoComplete="off" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
+            </Field>
+          </div>
         )}
       </div>
 

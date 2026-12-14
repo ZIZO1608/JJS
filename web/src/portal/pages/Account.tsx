@@ -6,7 +6,6 @@ import { SupportLink } from "../../components/SupportLink";
 import { Field, TextInput } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
-import { useToast } from "../../lib/toast";
 import { usePortalAuth } from "../auth";
 import { readSent, SignupCard, WhatsAppButton } from "./Signup";
 
@@ -100,71 +99,9 @@ export function LoginPage({ startSignup = false }: { startSignup?: boolean }) {
   );
 }
 
-function PasswordForm({ onDone }: { onDone?: () => void }) {
-  const { tr, err } = useI18n();
-  const { changePassword } = usePortalAuth();
-  const toast = useToast();
-  const [f, setF] = useState({ current: "", next: "", again: "" });
-  const [error, setError] = useState("");
-  const mismatch = f.again.length > 0 && f.again !== f.next;
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    try {
-      await changePassword(f.current, f.next);
-      toast(tr("تم تغيير كلمة المرور", "Password changed"));
-      setF({ current: "", next: "", again: "" });
-      onDone?.();
-    } catch (x) {
-      setError(x instanceof ApiError && x.code === "wrong_password" ? tr("كلمة المرور الحالية غير صحيحة.", "The current password is wrong.") : err(x));
-    }
-  };
-  return (
-    <form onSubmit={submit} className="grid gap-3">
-      <Field label={tr("كلمة المرور الحالية", "Current password")} htmlFor="cp-cur">
-        <TextInput id="cp-cur" type="password" autoComplete="current-password" dir="ltr" className="!text-base" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-      </Field>
-      <Field label={tr("كلمة المرور الجديدة", "New password")} htmlFor="cp-new" hint={tr("6 أحرف على الأقل", "At least 6 characters")}>
-        <TextInput id="cp-new" type="password" autoComplete="new-password" dir="ltr" className="!text-base" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
-      </Field>
-      <Field label={tr("أعد كتابتها", "Type it again")} htmlFor="cp-again" error={mismatch ? tr("غير متطابقة", "Does not match") : error}>
-        <TextInput id="cp-again" type="password" autoComplete="new-password" dir="ltr" className="!text-base" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
-      </Field>
-      <button className="btn btn-primary w-full !py-3" disabled={!f.current || f.next.length < 6 || f.next !== f.again}>
-        {tr("حفظ", "Save")}
-      </button>
-    </form>
-  );
-}
-
-/** On the first login the client picks their own password before anything else. */
-export function ChangePasswordPage({ first }: { first?: boolean }) {
-  const { tr } = useI18n();
-  const { client, logout } = usePortalAuth();
-  return (
-    <div className="portal mx-auto flex min-h-full max-w-sm flex-col justify-center px-4 py-10">
-      <div className="mb-5 text-center">
-        <div className="text-4xl" aria-hidden>
-          🔐
-        </div>
-        <h1 className="mt-2 text-xl font-bold">{first ? tr(`أهلاً ${client?.name ?? ""}!`, `Welcome ${client?.name ?? ""}!`) : tr("تغيير كلمة المرور", "Change password")}</h1>
-        {first && <p className="mt-1 text-muted">{tr("اختر كلمة مرور خاصة بك لتبدأ.", "Choose your own password to get started.")}</p>}
-      </div>
-      <div className="card rounded-3xl p-5">
-        <PasswordForm />
-      </div>
-      <SupportLink className="mt-4 !rounded-3xl" />
-      <button className="btn btn-ghost mx-auto mt-4" onClick={() => void logout()}>
-        {tr("خروج", "Sign out")}
-      </button>
-    </div>
-  );
-}
-
 export function AccountPage() {
   const { tr } = useI18n();
   const { client, logout } = usePortalAuth();
-  const [pw, setPw] = useState(false);
   if (!client) return null;
   return (
     <div className="grid gap-4">
@@ -180,18 +117,11 @@ export function AccountPage() {
         <span className="font-semibold">{tr("اللغة", "Language")}</span>
         <LangToggle />
       </div>
-      <div className="card rounded-3xl">
-        <button className="flex w-full items-center justify-between font-semibold" onClick={() => setPw((v) => !v)} aria-expanded={pw}>
-          {tr("تغيير كلمة المرور", "Change password")}
-          <span className="text-faint" aria-hidden>
-            {pw ? "−" : "+"}
-          </span>
-        </button>
-        {pw && (
-          <div className="mt-4">
-            <PasswordForm onDone={() => setPw(false)} />
-          </div>
-        )}
+      <div className="card flex items-start gap-3 rounded-3xl text-sm">
+        <span className="text-xl" aria-hidden>
+          🔐
+        </span>
+        <span className="text-muted">{tr("كلمة المرور من المحل. إذا بدك تغيّرها أو نسيتها، احكينا عواتساب.", "Your password is set by the shop. To change it or if you forgot it, message us on WhatsApp.")}</span>
       </div>
       <SupportLink className="!rounded-3xl" />
       <InstallButton className="w-full !py-3" />

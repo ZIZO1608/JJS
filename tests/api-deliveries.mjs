@@ -53,14 +53,12 @@ await step("setup and sample data", async () => {
   ok(await admin("POST", "/users", { name: "Lina", username: "lina", password: "pass1234", roleId: roles.find((r) => r.systemKey === "member").id }), 201);
   ok(await manager("POST", "/auth/login", { username: "rami", password: "pass1234" }));
   ok(await member("POST", "/auth/login", { username: "lina", password: "pass1234" }));
-  const r = ok(await admin("POST", "/clients", { type: "individual", name: "Sara", phone: "0944123456", address: "Mazzeh", creditLimitUsd: 0 }), 201);
+  const r = ok(await admin("POST", "/clients", { type: "individual", name: "Sara", phone: "0944123456", address: "Mazzeh", creditLimitUsd: 0, portalAccess: true, portalUsername: "sara", portalPassword: "mynewpass" }), 201);
   S.sara = { id: r.row.id, ...r.portal };
   ok(await sara("POST", "/portal/login", { username: S.sara.username, password: S.sara.password }));
-  ok(await sara("PUT", "/portal/me/password", { current: S.sara.password, next: "mynewpass" }));
-  const o = ok(await admin("POST", "/clients", { type: "individual", name: "Other" }), 201);
+  const o = ok(await admin("POST", "/clients", { type: "individual", name: "Other", portalAccess: true, portalUsername: "other", portalPassword: "mynewpass" }), 201);
   S.other = { id: o.row.id, ...o.portal };
   ok(await other("POST", "/portal/login", { username: S.other.username, password: S.other.password }));
-  ok(await other("PUT", "/portal/me/password", { current: S.other.password, next: "mynewpass" }));
 });
 
 /* ---------- 1) discounts ---------- */

@@ -153,19 +153,11 @@ portalRouter.put(
   }),
 );
 
+/** The shop sets each client's password; clients can't change it themselves (they ask the shop). */
 portalRouter.put(
   "/me/password",
-  h((req, res) => {
-    const body = parse(z.object({ current: z.string().min(1), next: z.string().min(6).max(100) }), req.body);
-    const a = db.select().from(clientAccounts).where(eq(clientAccounts.id, req.portalClient!.accountId)).get()!;
-    if (!checkPassword(body.current, a.passwordHash)) throw new HttpError(400, "wrong_password", "The current password is wrong.");
-    db.transaction((tx) => {
-      tx.update(clientAccounts).set({ passwordHash: hashPassword(body.next), mustChangePassword: false, updatedAt: nowIso(), syncedAt: null }).where(eq(clientAccounts.id, a.id)).run();
-      // Other phones logged in with the old password are signed out.
-      tx.delete(clientSessions).where(eq(clientSessions.accountId, a.id)).run();
-    });
-    createClientSession(res, a.id);
-    res.json({ client: loadClient(a.id) });
+  h(() => {
+    throw new HttpError(403, "password_by_shop", "Your password is set by the shop. Contact them to change it.");
   }),
 );
 

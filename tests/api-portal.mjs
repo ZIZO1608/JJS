@@ -44,22 +44,22 @@ await step("setup, demo data, a manager and a member", async () => {
   S.p = Object.fromEntries(c.products.map((p) => [p.code, p]));
 });
 
-await step("admin creates a client → a login is generated and shown once", async () => {
-  const r = ok(await admin("POST", "/clients", { type: "individual", name: "سارة أحمد", phone: "0944 123 456", creditLimitUsd: 100 }), 201);
-  assert.ok(r.portal.username.length >= 3, "username");
-  assert.match(r.portal.username, /^[a-z0-9.]+$/);
-  assert.equal(r.portal.password.length, 8);
+await step("admin creates a client with the username and password they typed", async () => {
+  assert.equal((await admin("POST", "/clients", { type: "individual", name: "No Pass", portalAccess: true })).status, 400, "a login needs a typed password");
+  const r = ok(await admin("POST", "/clients", { type: "individual", name: "سارة أحمد", phone: "0944 123 456", creditLimitUsd: 100, portalAccess: true, portalUsername: "Sara.Ahmad", portalPassword: "sarapass1" }), 201);
+  assert.deepEqual(r.portal, { username: "sara.ahmad", password: "sarapass1" });
   S.sara = { id: r.row.id, ...r.portal };
   const acc = ok(await admin("GET", `/clients/${S.sara.id}/portal`)).account;
   assert.equal(acc.username, S.sara.username);
-  assert.equal(acc.mustChangePassword, true);
+  assert.equal(acc.mustChangePassword, false);
   assert.equal(acc.password, undefined);
-  // a client created without access has no login until asked for
+  // a client created without access has no login until the admin makes one, and never a made-up password
   const o = ok(await admin("POST", "/clients", { type: "business", name: "Other Shop", portalAccess: false }), 201);
   assert.equal(o.portal, null);
-  const made = ok(await admin("POST", `/clients/${o.row.id}/portal`), 201);
+  assert.equal((await admin("POST", `/clients/${o.row.id}/portal`)).status, 400);
+  const made = ok(await admin("POST", `/clients/${o.row.id}/portal`, { username: "othershop", password: "otherpass1" }), 201);
   S.other = { id: o.row.id, ...made.credentials };
-  assert.equal((await admin("POST", `/clients/${o.row.id}/portal`)).status, 409);
+  assert.equal((await admin("POST", `/clients/${o.row.id}/portal`, { username: "othershop2", password: "otherpass2" })).status, 409, "one login per client");
 });
 
 await step("member cannot create client logins", async () => {
@@ -70,7 +70,7 @@ await step("client logs in; wrong password refused", async () => {
   assert.equal((await sara("POST", "/portal/login", { username: S.sara.username, password: "nope" })).status, 401);
   const r = ok(await sara("POST", "/portal/login", { username: S.sara.username.toUpperCase(), password: S.sara.password }));
   assert.equal(r.client.clientId, S.sara.id);
-  assert.equal(r.client.mustChangePassword, true);
+  assert.equal(r.client.mustChangePassword, false);
   ok(await other("POST", "/portal/login", { username: S.other.username, password: S.other.password }));
 });
 
@@ -82,10 +82,11 @@ await step("a client session cannot reach staff routes, staff cannot reach the p
   assert.equal((await admin("GET", "/portal/home")).status, 401);
 });
 
-await step("client changes the first password", async () => {
-  ok(await sara("PUT", "/portal/me/password", { current: S.sara.password, next: "mynewpass" }));
-  S.sara.password = "mynewpass";
-  assert.equal(ok(await sara("GET", "/portal/me")).client.mustChangePassword, false);
+await step("the client can't change the password the shop set", async () => {
+  const r = await sara("PUT", "/portal/me/password", { current: S.sara.password, next: "mynewpass" });
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error, "password_by_shop");
+  ok(await sara("GET", "/portal/me"));
 });
 
 await step("home and menu show the client's data, never costs", async () => {
@@ -237,9 +238,11 @@ await step("subscription: request → accept → active and charged", async () =
 });
 
 await step("reset password signs the client out; disabled account cannot log in", async () => {
-  const r = ok(await admin("POST", `/clients/${S.sara.id}/portal/reset`));
+  assert.equal((await admin("POST", `/clients/${S.sara.id}/portal/reset`)).status, 400, "the admin types the new password");
+  const r = ok(await admin("POST", `/clients/${S.sara.id}/portal/reset`, { password: "sarapass2" }));
+  assert.equal(r.credentials.password, "sarapass2");
   assert.equal((await sara("GET", "/portal/me")).status, 401);
-  assert.equal((await sara("POST", "/portal/login", { username: S.sara.username, password: "mynewpass" })).status, 401);
+  assert.equal((await sara("POST", "/portal/login", { username: S.sara.username, password: S.sara.password })).status, 401);
   ok(await sara("POST", "/portal/login", { username: r.credentials.username, password: r.credentials.password }));
   ok(await admin("PUT", `/clients/${S.sara.id}/portal`, { active: false }));
   assert.equal((await sara("GET", "/portal/me")).status, 401);
@@ -265,10 +268,9 @@ await step("admin can choose the username and password (no forced change)", asyn
 
 /* ---------- price requests: hidden prices, the shop prices, the client approves ---------- */
 await step("a client with hidden prices sees no price anywhere and sends a price request", async () => {
-  const c = ok(await admin("POST", "/clients", { type: "business", name: "Price Ask Café" }), 201);
+  const c = ok(await admin("POST", "/clients", { type: "business", name: "Price Ask Café", portalAccess: true, portalUsername: "cafe", portalPassword: "cafepass1" }), 201);
   S.pa = { id: c.row.id, ...c.portal, call: client() };
   ok(await S.pa.call("POST", "/portal/login", { username: S.pa.username, password: S.pa.password }));
-  ok(await S.pa.call("PUT", "/portal/me/password", { current: S.pa.password, next: "cafepass1" }));
   assert.equal((await member("PUT", `/clients/${S.pa.id}/portal`, { showPrices: false })).status, 403);
   const acc = ok(await admin("PUT", `/clients/${S.pa.id}/portal`, { showPrices: false })).account;
   assert.equal(acc.showPrices, false);
@@ -372,10 +374,9 @@ await step("turning prices back on: the client orders the usual way again", asyn
 });
 
 await step("approved but the order can't be made (credit limit): the OK is kept and staff finish it", async () => {
-  const c = ok(await admin("POST", "/clients", { type: "business", name: "Tight Credit", creditLimitUsd: 1, creditBlock: true }), 201);
+  const c = ok(await admin("POST", "/clients", { type: "business", name: "Tight Credit", creditLimitUsd: 1, creditBlock: true, portalAccess: true, portalUsername: "tight", portalPassword: "tightpass1" }), 201);
   const call = client();
   ok(await call("POST", "/portal/login", { username: c.portal.username, password: c.portal.password }));
-  ok(await call("PUT", "/portal/me/password", { current: c.portal.password, next: "tightpass1" }));
   ok(await admin("PUT", `/clients/${c.row.id}/portal`, { showPrices: false }));
   const r = ok(await call("POST", "/portal/order-requests", { fulfilment: "pickup", paymentChoice: "on_account", note: "", lines: [{ productId: S.p.TC.id, qty: 5, optionIds: [] }] }), 201);
   ok(await admin("POST", `/requests/orders/${r.id}/quote`, { prices: [4] }));
