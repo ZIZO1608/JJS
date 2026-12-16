@@ -750,26 +750,24 @@ function ReceiptFooter({ p, lang, linkUrl }: { p: Partial<AppSettings["printing"
   const t = L(lang);
   const thanks = lang === "ar" ? p.receiptFooterAr : p.receiptFooterEn;
   return (
-    <>
-      {thanks && <div className="whitespace-pre-line text-center text-[15px] font-bold">{thanks}</div>}
+    <div className="text-center">
       {linkUrl && (
-        <div className="mt-1.5 flex items-center gap-2.5 rounded-[6px] border-2 border-black p-1.5">
-          <div className="shrink-0">
-            <Qr text={linkUrl} sizeMm={22} />
+        <div className="receipt-wrap mb-2 leading-tight">
+          <div className="mx-auto w-fit">
+            <Qr text={linkUrl} sizeMm={24} />
           </div>
-          <div className="receipt-wrap min-w-0 flex-1 leading-tight">
-            <div className="text-[15px] font-black">{t("امسح وشوف الفاتورة كاملة", "Scan for the full invoice")}</div>
-            <div className="mt-0.5 text-[12px]">{t("كل الأصناف والإضافات والخصومات", "Every item, add-on and discount")}</div>
-          </div>
+          <div className="mt-1 text-[13px] font-bold">{t("امسح وشوف الفاتورة كاملة", "Scan for the full invoice")}</div>
+          <div className="text-[11px]">{t("كل الأصناف والإضافات والخصومات", "Every item, add-on and discount")}</div>
         </div>
       )}
-    </>
+      {thanks && <div className="receipt-wrap whitespace-pre-line text-[15px] font-bold">{thanks}</div>}
+    </div>
   );
 }
 
 /**
- * The paper invoice is a small ticket, like a kitchen chit: logo and shop on one row with the order number, how it
- * was paid in a box, then item and quantity, the time, the total and one QR. Prices per line, add-ons, discounts and
+ * The paper invoice in a classic, centred layout: logo, shop and client; order number, payment and time; then item and
+ * quantity, the total and one QR, between dashed rules. Prices per line, add-ons, discounts and
  * payments live on the digital invoice behind the QR.
  */
 function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; s: AppSettings | null; width: number; tpl: InvoiceTemplate }) {
@@ -780,67 +778,64 @@ function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; 
   const box = receiptBox(rc.printing, width);
   const when = new Date(o.createdAt ?? `${o.businessDate}T12:00:00`);
   const pad = (n: number) => String(n).padStart(2, "0");
-  const stamp = `${pad(when.getMonth() + 1)}.${pad(when.getDate())}.${when.getFullYear()}-${pad(when.getHours())}:${pad(when.getMinutes())}:${pad(when.getSeconds())}`;
+  const stamp = `${pad(when.getDate())}/${pad(when.getMonth() + 1)}/${when.getFullYear()} · ${pad(when.getHours())}:${pad(when.getMinutes())}`;
   const pay = o.status === "cancelled" ? null : o.method ? pk(o.method) : o.paymentStatus === "free" ? t("مجاني", "Free") : null;
+  const rule = <div className="my-2 border-t-2 border-dashed border-black" />;
   return (
     <div
       id="print-root"
-      className="receipt-paper mx-auto bg-white pb-2 pt-1 leading-snug"
+      className="receipt-paper mx-auto bg-white pb-3 pt-1 leading-snug"
       style={{ ...RECEIPT_STYLE, ["--paper-width" as string]: `${box.content}mm`, transform: box.x ? `translateX(${box.x}mm)` : undefined }}
     >
       <style>{RECEIPT_CSS}</style>
       <ReceiptFit width={width} content={box.content}>
-      {/* Shop and order number on one row, the logo on the other side */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="receipt-wrap min-w-0 flex-1 leading-tight">
-          <div className="text-[17px] font-bold">{pk(rc.business)}</div>
-          {rc.client && <div className="text-[14px]">{rc.client.name}</div>}
-          <div className="text-[19px] font-bold">
-            {t("الطلب", "Order")}: <span className="num ltr">{o.number}</span>
-          </div>
-        </div>
-        {tpl.showLogo && <Logo s={s} className="h-11 w-auto max-w-[22mm] shrink-0 object-contain" style={LOGO_INK} />}
+      {/* Header, all centred: logo, shop, client */}
+      <div className="receipt-wrap text-center leading-tight">
+        {tpl.showLogo && <Logo s={s} className="mx-auto mb-1 block h-14 w-auto max-w-[30mm] object-contain" style={LOGO_INK} />}
+        <div className="text-[17px] font-bold">{pk(rc.business)}</div>
+        {rc.client && <div className="mt-0.5 text-[13px]">{rc.client.name}</div>}
       </div>
-      <div className="mt-1.5 border-t-2 border-black" />
-      {o.type !== "normal" && <div className="mt-1 text-[13px] font-bold">★ {discountWords(o.type, t) || o.type}</div>}
-      {o.status === "cancelled" && <Cancelled lang={lang} />}
-      {pay && (
-        <div className="mt-1.5 flex">
-          <span className="rounded-[4px] border-2 border-black px-2 py-0.5 text-[15px] font-bold">{pay}</span>
+      {rule}
+      {/* Order number and how it was paid, then the date and time */}
+      <div className="receipt-wrap text-center leading-tight">
+        <div className="text-[18px] font-bold">
+          {t("الطلب", "Order")} <span className="num ltr">#{o.number}</span>
+          {pay && <span className="font-bold"> · {pay}</span>}
         </div>
-      )}
+        <div className="num ltr mt-0.5 text-[12px]">{stamp}</div>
+        {o.type !== "normal" && <div className="mt-1 text-[13px] font-bold">★ {discountWords(o.type, t) || o.type}</div>}
+      </div>
+      {o.status === "cancelled" && <Cancelled lang={lang} />}
+      {rule}
 
-      {/* Item | quantity: fixed columns, so a long name wraps instead of pushing past the paper edge */}
-      <table className="receipt-items mt-1.5">
+      {/* Item … ×qty: fixed columns, so a long name wraps instead of pushing past the paper edge */}
+      <table className="receipt-items">
         <colgroup>
-          <col style={{ width: "78%" }} />
-          <col style={{ width: "22%" }} />
+          <col style={{ width: "80%" }} />
+          <col style={{ width: "20%" }} />
         </colgroup>
-        <thead>
-          <tr className="border-b-2 border-black text-[13px] font-bold">
-            <th className="pb-0.5 text-start font-bold">{t("المادة", "Item")}</th>
-            <th className="border-s-2 border-black pb-0.5 text-center font-bold">{t("الكمية", "Qty")}</th>
-          </tr>
-        </thead>
         <tbody>
           {rc.lines.map((l) => (
-            <tr key={l.id} className="border-b border-dashed border-black text-[14px]">
-              <td className="receipt-wrap py-0.5 leading-tight">{pk(l)}</td>
-              <td className="num py-0.5 text-center font-bold">{l.qty}</td>
+            <tr key={l.id} className="text-[14px]">
+              <td className="receipt-wrap py-[3px] text-start leading-tight">{pk(l)}</td>
+              <td className="num py-[3px] text-end font-bold">
+                <span className="ltr inline-block">×{l.qty}</span>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {rule}
 
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-b-2 border-black py-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-[15px] font-bold">{t("المجموع", "Total")}</span>
         {/* may wrap between the number and the currency on narrow (58 mm) paper, never past the edge */}
         <span className="num ltr ms-auto max-w-full text-end text-[19px] font-black">{m(o.total)}</span>
       </div>
-      <div className="num ltr mt-1 text-[12px]">{stamp}</div>
-      {tpl.intro && <div className="mt-1 whitespace-pre-line text-[12px]">{tpl.intro}</div>}
+      <div className="mt-2 border-t-[3px] border-double border-black" />
+      {tpl.intro && <div className="receipt-wrap mt-2 whitespace-pre-line text-center text-[12px]">{tpl.intro}</div>}
 
-      <div className="mt-2">
+      <div className="mt-3">
         <ReceiptFooter p={tpl.footer ? { ...rc.printing, receiptFooterAr: tpl.footer, receiptFooterEn: tpl.footer } : rc.printing} lang={lang} linkUrl={o.status === "cancelled" ? "" : receiptLinkUrl(rc.printing, rc.link)} />
       </div>
       </ReceiptFit>
