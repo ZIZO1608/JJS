@@ -489,7 +489,7 @@ export function DailyClosePage() {
         title={tr("إقفال اليوم", "Close the day")}
         subtitle={tr("علّم كاش المندوبين، عدّ الصندوق — وكبسة وحدة بتقفل كل شي.", "Tick the delivery cash, count the box — one button does it all.")}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {can("daily_close", "edit") && isToday && (
               <button className="btn" onClick={() => setWithdraw(true)}>
                 {tr("سحب شخصي", "Personal withdrawal")}

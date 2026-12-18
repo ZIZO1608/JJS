@@ -10,10 +10,11 @@
   --line: 228 225 220;
   --ink: 28 25 23;
   --muted: 107 101 96;
-  --faint: 156 149 143;
+  /* faint = the quietest text that is still readable (4.5:1 on paper); was 156 149 143 (2.9:1) */
+  --faint: 117 110 104;
   --brand: 210 86 26;
   --good: 46 125 79;
-  --warn: 183 121 10;
+  --warn: 146 97 8; /* 5.3:1 on paper, readable as text; was 183 121 10 (3.7:1) */
   --bad: 192 57 43;
   color-scheme: light;
 }
@@ -25,7 +26,7 @@
     --line: 51 48 45;
     --ink: 242 240 237;
     --muted: 171 164 157;
-    --faint: 125 118 112;
+    --faint: 141 134 128; /* 4.8:1 on the dark surface; was 125 118 112 (3.9:1) */
     --brand: 224 106 46;
     --good: 92 196 138;
     --warn: 233 178 74;
@@ -106,8 +107,9 @@ h3 {
   .card {
     @apply rounded-xl border border-line bg-surface p-4;
   }
+  /* 16px on phones: iPhones zoom the page into any field with smaller text; desktop keeps the body's 15px */
   .input {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink transition-[border-color,box-shadow] placeholder:text-faint focus:border-brand focus:shadow-[0_0_0_3px_rgb(var(--brand)/0.15)] focus:outline-none disabled:opacity-60;
+    @apply text-base md:text-[15px] md:leading-[inherit] w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink transition-[border-color,box-shadow] placeholder:text-faint focus:border-brand focus:shadow-[0_0_0_3px_rgb(var(--brand)/0.15)] focus:outline-none disabled:opacity-60;
   }
 
   /* Branded dropdown (components/Dropdown.tsx) and calendar (components/DateField.tsx) */

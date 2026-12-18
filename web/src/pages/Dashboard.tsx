@@ -33,7 +33,8 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
         <h2 className="font-semibold">{title}</h2>
         {action}
       </div>
-      {children}
+      {/* a wide table scrolls inside its box on a narrow phone instead of widening the page */}
+      <div className="overflow-x-auto">{children}</div>
     </section>
   );
 }
@@ -187,11 +188,12 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
                     <td className="td num">#{o.number}</td>
                     <td className="td">
                       <bdi>{o.clientName ?? tr("زبون عابر", "Walk-in")}</bdi>
-                      <span className="ms-2 whitespace-nowrap text-xs text-faint">{timeOf(o.createdAt, lang)}</span>
+                      {/* phones: the time sits under the name instead of squeezing in beside it */}
+                      <span className="block whitespace-nowrap text-xs text-faint sm:ms-2 sm:inline">{timeOf(o.createdAt, lang)}</span>
                     </td>
                     <td className="td text-xs text-muted">{payStatusLabel(o.paymentStatus, tr)}</td>
                     <td className="td text-end">
-                      <span className="num ltr">{money(o.total, o.currency, lang)}</span>
+                      <span className="num ltr whitespace-nowrap">{money(o.total, o.currency, lang)}</span>
                     </td>
                   </tr>
                 ))}

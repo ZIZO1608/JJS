@@ -386,7 +386,8 @@ export function OrdersPage() {
       ) : (
         <>
           {/* cards on phones (and always in the simple screens), the full table from tablet width up */}
-          <div className={simple ? "grid gap-2" : "grid gap-2 md:hidden"}>
+          {/* grid-cols-1 (minmax(0,1fr)): a long client name truncates instead of widening the column off-screen */}
+          <div className={simple ? "grid grid-cols-1 gap-2" : "grid grid-cols-1 gap-2 md:hidden"}>
             {rows.map((o) => (
               <button
                 key={o.id}

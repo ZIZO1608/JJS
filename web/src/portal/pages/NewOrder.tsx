@@ -326,7 +326,7 @@ export function NewOrderPage() {
       <input className="input mb-3 !rounded-full !py-2.5 !text-base" placeholder={tr("ابحث…", "Search…")} value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {[{ id: "all", nameAr: "الكل", nameEn: "All" }, ...menu.categories].map((c) => (
-          <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${cat === c.id ? "bg-ink text-bg" : "bg-surface text-muted ring-1 ring-line"}`}>
+          <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold ${cat === c.id ? "bg-ink text-bg" : "bg-surface text-muted ring-1 ring-line"}`}>
             {pick(c)}
           </button>
         ))}
@@ -345,7 +345,7 @@ export function NewOrderPage() {
                 <button className="relative block aspect-[4/3] w-full bg-sunken" onClick={() => tapProduct(p)} aria-label={pick(p)}>
                   {p.photo ? <img src={p.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl" aria-hidden>🥪</span>}
                   {q > 0 && <span className="absolute end-2 top-2 grid h-7 min-w-7 place-items-center rounded-full bg-brand px-1.5 text-sm font-bold text-white num">{q}</span>}
-                  {p.special && <span className="absolute start-2 top-2 rounded-full bg-good px-2 py-0.5 text-[11px] font-bold text-white">{tr("سعرك", "Your price")}</span>}
+                  {p.special && <span className="absolute start-2 top-2 rounded-full bg-good px-2 py-0.5 text-xs font-bold text-white">{tr("سعرك", "Your price")}</span>}
                 </button>
                 <div className="flex flex-1 flex-col p-3">
                   <div className="line-clamp-2 font-semibold leading-snug">{pick(p)}</div>
@@ -354,7 +354,7 @@ export function NewOrderPage() {
                     {line ? (
                       <QtySelect value={line.qty} onChange={(n) => setQty(line.key, n)} removable className="!w-full" />
                     ) : (
-                      <button className="grid h-8 w-8 place-items-center rounded-full bg-brand text-lg font-bold text-white active:scale-95" onClick={() => tapProduct(p)} aria-label={tr("أضف", "Add")}>
+                      <button className="grid h-10 w-10 place-items-center rounded-full bg-brand text-lg font-bold text-white active:scale-95" onClick={() => tapProduct(p)} aria-label={tr("أضف", "Add")}>
                         +
                       </button>
                     )}

@@ -108,14 +108,16 @@ export function LiveRate() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         title={tr("سعر الدولار اليوم", "Today's dollar rate")}
-        className="group flex items-center gap-1.5 rounded-full border border-line bg-gradient-to-l from-good/10 via-surface to-surface px-2.5 py-1 text-sm shadow-sm transition hover:border-good/50 sm:px-3"
+        className="group flex items-center gap-1.5 rounded-full border border-line bg-gradient-to-l from-good/10 via-surface to-surface px-2 py-1 text-sm shadow-sm transition hover:border-good/50 min-[360px]:px-2.5 sm:px-3"
       >
-        <span className="relative flex h-2 w-2" aria-hidden>
+        <span className="relative flex h-2 w-2 max-[359px]:hidden" aria-hidden>
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-60" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-good" />
         </span>
-        <span className="num ltr font-bold">
-          $1 = {fmt(c.rate)} <span className="text-xs font-semibold text-muted">{unit}</span>
+        <span className="num ltr whitespace-nowrap font-bold">
+          {/* phones: the header is one row, so the pill shows just the rate (the pop-up says what it is) */}
+          <span className="hidden sm:inline">$1 = </span>
+          {fmt(c.rate)} <span className="text-xs font-semibold text-muted">{unit}</span>
         </span>
         {prev && <span className={`num hidden text-xs font-bold sm:inline ${tone}`}>{arrow}</span>}
       </button>

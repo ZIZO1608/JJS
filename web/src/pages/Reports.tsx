@@ -298,10 +298,11 @@ export function ReportsPage() {
             {label}
           </button>
         ))}
-        <span className="ms-2 flex items-center gap-1">
+        {/* phones: the two dates share one full row and shrink to fit */}
+        <span className="flex w-full items-center gap-1 sm:ms-2 sm:w-auto">
           <TextInput
             type="date"
-            className="w-auto"
+            className="min-w-0 flex-1 sm:w-auto sm:flex-none"
             value={from}
             max={to}
             onChange={(e) => e.target.value && (setPreset(null), setRange([e.target.value, to]))}
@@ -310,7 +311,7 @@ export function ReportsPage() {
           <span className="text-muted">—</span>
           <TextInput
             type="date"
-            className="w-auto"
+            className="min-w-0 flex-1 sm:w-auto sm:flex-none"
             value={to}
             min={from}
             max={today()}

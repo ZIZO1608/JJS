@@ -119,7 +119,7 @@ export function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} aria-hidden />
-          <div className="absolute end-0 z-40 mt-1 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface shadow-xl">
+          <div className="fixed inset-x-4 top-[60px] z-40 rounded-xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-1 sm:w-[min(22rem,calc(100vw-2rem))] border border-line bg-surface shadow-xl">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
               <span className="font-bold">{tr("الإشعارات", "Notifications")}</span>
               {can("orders", "edit") && (

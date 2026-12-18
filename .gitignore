@@ -10,3 +10,4 @@ user-guide/.build-*
 .env.*
 qa/sweep*/
 qa/*.log
+mobile-ui/

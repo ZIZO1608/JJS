@@ -24,7 +24,7 @@ function Arrow({ redo }: { redo?: boolean }) {
 }
 
 /** Admin-only undo / redo of recent changes to menu, clients, suppliers and other lists (not money or stock). */
-export function UndoButtons() {
+export function UndoButtons({ keys = true, className = "" }: { keys?: boolean; className?: string }) {
   const { tr, pick } = useI18n();
   const toast = useToast();
   const [s, setS] = useState<UndoState | null>(null);
@@ -85,6 +85,8 @@ export function UndoButtons() {
   );
 
   useEffect(() => {
+    // a second copy (the phone menu) leaves the shortcut keys to the header one, so Ctrl+Z runs once
+    if (!keys) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || typing(document.activeElement)) return;
       const k = e.key.toLowerCase();
@@ -97,13 +99,13 @@ export function UndoButtons() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [run, s]);
+  }, [keys, run, s]);
 
   const btn = "grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink disabled:opacity-35 disabled:hover:bg-transparent";
   const undoTitle = s?.undoLabel ? `${tr("تراجع", "Undo")}: ${pick(s.undoLabel)} (Ctrl+Z)` : tr("ما في شي نتراجع عنه", "Nothing to undo");
   const redoTitle = s?.redoLabel ? `${tr("إعادة", "Redo")}: ${pick(s.redoLabel)} (Ctrl+Y)` : tr("ما في شي نرجّعه", "Nothing to redo");
   return (
-    <div className="flex items-center" role="group" aria-label={tr("تراجع وإعادة", "Undo and redo")}>
+    <div className={`flex items-center ${className}`} role="group" aria-label={tr("تراجع وإعادة", "Undo and redo")}>
       {/* the arrows point the reading way: back is to the right in Arabic */}
       <button type="button" className={btn} disabled={!s?.canUndo} onClick={() => void run("undo")} title={undoTitle} aria-label={undoTitle}>
         <span className="grid rtl:-scale-x-100">

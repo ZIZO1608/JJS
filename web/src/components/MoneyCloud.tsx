@@ -168,7 +168,7 @@ export function MoneyCloud() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn btn-ghost cloud-btn px-2.5 py-1.5 text-brand" onClick={() => setOpen(true)} aria-label={tr("كل مالي", "All my money")} title={tr("كل مالي", "All my money")}>
+      <button className="btn btn-ghost cloud-btn px-2 py-1.5 text-brand sm:px-2.5" onClick={() => setOpen(true)} aria-label={tr("كل مالي", "All my money")} title={tr("كل مالي", "All my money")}>
         <CloudIcon className="h-6 w-6" />
       </button>
       {open && <MoneyCloudDialog onClose={() => setOpen(false)} />}

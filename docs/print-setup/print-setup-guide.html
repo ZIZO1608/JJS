@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>JJ's — ظبط طباعة الفاتورة</title>
+<!-- Rendered to PDF by docs/print-setup/render.py. Same look as docs/first-day. Fonts come from the app's own packages. -->
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans-arabic/400.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans-arabic/600.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans-arabic/700.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans/400.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans/600.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans/700.css">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif; color: #1d1a17; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; padding: 11mm 14mm 9mm; display: flex; flex-direction: column; gap: 4mm; page-break-after: always; overflow: hidden; }
+  .page:last-child { page-break-after: auto; }
+  header { display: flex; align-items: center; gap: 4mm; border-bottom: 2px solid #d9632b; padding-bottom: 3.5mm; }
+  .logo { width: 14mm; height: 14mm; border: 1.5px solid #d9632b; border-radius: 3mm; display: grid; place-items: center; color: #d9632b; font-weight: 700; font-size: 15pt; font-family: "IBM Plex Sans", sans-serif; flex: none; }
+  h1 { margin: 0; font-size: 19pt; line-height: 1.2; }
+  .sub { margin: 0.5mm 0 0; color: #6b625a; font-size: 10pt; }
+  .tag { margin-inline-start: auto; background: #1d1a17; color: #fff; border-radius: 10mm; padding: 1.2mm 3.6mm; font-size: 9.5pt; font-weight: 600; white-space: nowrap; }
+  h2.sec { margin: 0; font-size: 13pt; display: flex; align-items: center; gap: 2.4mm; }
+  .n { flex: none; width: 6.8mm; height: 6.8mm; border-radius: 50%; background: #1d1a17; color: #fff; display: grid; place-items: center; font-size: 10pt; font-weight: 700; font-family: "IBM Plex Sans", sans-serif; }
+  .n.o { background: #d9632b; }
+  .card { border: 1px solid #e6dfd7; border-radius: 3.5mm; padding: 3.6mm 4.2mm; background: #fbf9f6; break-inside: avoid; }
+  .tip { border-inline-start: 3px solid #d9632b; background: #fdf1ea; border-radius: 2mm; padding: 2.6mm 3.6mm; font-size: 10pt; line-height: 1.6; }
+  .good { border-inline-start-color: #128c4b; background: #ebf6ef; }
+  .ltr { direction: ltr; unicode-bidi: isolate; font-family: "IBM Plex Sans", sans-serif; }
+  .btn { display: inline-block; border: 1px solid #cfc6bc; background: #fff; border-radius: 1.6mm; padding: 0 1.8mm; font-weight: 600; font-size: 9.5pt; white-space: nowrap; }
+  .key { display: inline-block; border: 1px solid #bdb3a8; border-bottom-width: 2px; background: #fff; border-radius: 1.4mm; padding: 0 1.6mm; font-weight: 700; font-size: 9.5pt; font-family: "IBM Plex Sans", sans-serif; direction: ltr; unicode-bidi: isolate; }
+
+  /* before / after */
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .ba figure { margin: 0; border-radius: 3.5mm; padding: 3mm; display: flex; flex-direction: column; gap: 2mm; }
+  .ba .bad { background: #fbecec; border: 1px solid #f0c9c9; }
+  .ba .ok { background: #ebf6ef; border: 1px solid #c6e6d2; }
+  .ba figcaption { font-weight: 700; font-size: 11pt; display: flex; align-items: center; gap: 2mm; }
+  .ba .pic { height: 68mm; border-radius: 2mm; overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; }
+  .ba .pic img { display: block; }
+  .ba .bad .pic img { height: 100%; width: auto; }
+  .ba .ok .pic { flex-direction: column; justify-content: flex-start; gap: 0; padding: 2mm 12mm 0; }
+  .ba .ok .pic .crop { width: 100%; height: 33mm; overflow: hidden; flex: none; }
+  .ba .ok .pic img { width: 100%; height: auto; }
+  .ba .ok .pic .cut { height: 6mm; width: 100%; background: repeating-linear-gradient(90deg, #fff 0 2mm, transparent 2mm 4mm); border-top: 1px dashed #b5ab9f; border-bottom: 1px dashed #b5ab9f; margin: 1mm 0; }
+  .ba ul { margin: 0; padding-inline-start: 4.5mm; font-size: 9.6pt; line-height: 1.5; }
+
+  /* steps + mock print window */
+  .how { display: grid; grid-template-columns: 1fr 70mm; gap: 5mm; align-items: start; }
+  .steps { display: flex; flex-direction: column; gap: 2.4mm; }
+  .step { display: flex; gap: 2.6mm; align-items: flex-start; font-size: 10.4pt; line-height: 1.55; }
+  .step .n { margin-top: 0.4mm; }
+  .step small { display: block; color: #6b625a; font-size: 9pt; }
+  .mock { border: 1px solid #d5d0ca; border-radius: 3mm; background: #fff; box-shadow: 0 1.2mm 3mm rgba(0,0,0,.08); overflow: hidden; font-size: 9.2pt; }
+  .mock .bar { background: #f1efec; padding: 2mm 3mm; font-weight: 700; display: flex; justify-content: space-between; }
+  .mock .row { display: grid; grid-template-columns: 22mm 1fr; align-items: center; gap: 2mm; padding: 1.8mm 3mm; border-top: 1px solid #f0ece7; position: relative; }
+  .mock .row .lab { color: #4c453f; }
+  .mock .row .lab .ltr { display: block; font-size: 7.6pt; color: #8a8178; }
+  .mock .sel { border: 1px solid #cfc9c2; border-radius: 1.4mm; padding: 0.8mm 2mm; display: flex; justify-content: space-between; font-weight: 600; }
+  .mock .sel::after { content: "▾"; color: #8a8178; }
+  .mock .hl { background: #fff4ec; outline: 2px solid #d9632b; outline-offset: -2px; }
+  .mock .pin { position: absolute; inset-inline-end: -1mm; top: 50%; transform: translate(50%, -50%); width: 6mm; height: 6mm; font-size: 8.6pt; }
+  .mock .more { color: #1a66c9; font-weight: 600; }
+  .mock .chk { display: flex; align-items: center; gap: 2mm; font-weight: 600; }
+  .mock .box { width: 3.8mm; height: 3.8mm; border: 1.5px solid #8a8178; border-radius: 0.8mm; background: #fff; }
+  .mock .foot { display: flex; justify-content: flex-start; gap: 2mm; padding: 2.4mm 3mm; border-top: 1px solid #f0ece7; }
+  .mock .pbtn { background: #1a66c9; color: #fff; border-radius: 1.4mm; padding: 0.8mm 3mm; font-weight: 700; }
+  .mock .cbtn { border: 1px solid #cfc9c2; border-radius: 1.4mm; padding: 0.8mm 3mm; }
+  .mockcap { text-align: center; font-size: 8.4pt; color: #8a8178; margin-top: 1.4mm; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  ol, ul.l { margin: 0; padding-inline-start: 5mm; font-size: 10pt; line-height: 1.6; }
+  li + li { margin-top: 0.7mm; }
+  .card h3 { margin: 0 0 2mm; font-size: 11.5pt; display: flex; align-items: center; gap: 2.2mm; }
+  .check li { list-style: none; position: relative; padding-inline-start: 1mm; }
+  .check li::before { content: "✓"; position: absolute; inset-inline-start: -5mm; color: #128c4b; font-weight: 700; }
+  .file { display: flex; align-items: center; gap: 3mm; background: #fff; border: 1px solid #e6dfd7; border-radius: 2.4mm; padding: 2.4mm 3mm; margin-bottom: 2.4mm; }
+  .file .ico { width: 9mm; height: 11mm; border-radius: 1.2mm; background: #1d1a17; color: #fff; display: grid; place-items: center; font-size: 7pt; font-weight: 700; font-family: "IBM Plex Sans", sans-serif; flex: none; }
+  .file b { font-size: 10pt; }
+  .smart { display: flex; gap: 3mm; align-items: stretch; margin-top: 2.4mm; }
+  .smart .win { flex: 1; background: #0b5cad; color: #fff; border-radius: 1.6mm; padding: 2.6mm 3mm; font-size: 8.6pt; line-height: 1.45; font-family: "IBM Plex Sans", sans-serif; direction: ltr; text-align: left; }
+  .smart .win b { font-size: 10pt; display: block; margin-bottom: 1mm; }
+  .smart .win u { font-weight: 700; }
+  .smart .win .r { margin-top: 2mm; display: flex; justify-content: flex-end; gap: 1.6mm; }
+  .smart .win .r span { border: 1px solid #fff; padding: 0.3mm 2mm; border-radius: 0.8mm; }
+  .smart .win .r span.go { background: #fff; color: #0b5cad; font-weight: 700; outline: 2px solid #d9632b; outline-offset: 1px; }
+  footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 4mm; border-top: 1px solid #e6dfd7; padding-top: 3mm; font-size: 9.5pt; color: #6b625a; }
+</style>
+</head>
+<body>
+
+<!-- ============ صفحة 1: ظبط كروم ============ -->
+<section class="page">
+  <header>
+    <div class="logo">JJ'S</div>
+    <div>
+      <h1>ظبط طباعة الفاتورة</h1>
+      <p class="sub">مرة وحدة بس على كل لابتوب، وبعدها كل الفواتير بتطلع نظيفة.</p>
+    </div>
+    <div class="tag">⏱ دقيقتين</div>
+  </header>
+
+  <div class="ba">
+    <figure class="bad">
+      <figcaption>✗ قبل: غلط</figcaption>
+      <div class="pic"><img src="before.png" alt=""></div>
+      <ul>
+        <li>تاريخ واسم الصفحة <b>فوق</b> الفاتورة</li>
+        <li>رابط الموقع و«1/1» <b>تحت</b> الفاتورة</li>
+        <li>الكتابة <b>مقصوصة</b> من الجنب اليمين</li>
+      </ul>
+    </figure>
+    <figure class="ok">
+      <figcaption>✓ بعد: هيك لازم تطلع</figcaption>
+      <div class="pic">
+        <div class="crop"><img src="receipt-top.png" alt=""></div>
+        <div class="cut"></div>
+        <img src="receipt-bottom.png" alt="">
+      </div>
+      <ul>
+        <li>ولا شي فوق اللوغو، ولا شي تحت «شكراً لكم»</li>
+        <li>كل الكلام كامل، ما في شي مقصوص</li>
+        <li>فاتورة وحدة طويلة، مش صفحتين</li>
+      </ul>
+    </figure>
+  </div>
+
+  <h2 class="sec"><span class="n o">أ</span>صلّحها من نافذة الطباعة بكروم</h2>
+  <div class="how">
+    <div class="steps">
+      <div class="step"><span class="n">1</span><div>افتح أي فاتورة بالنظام واضغط <span class="btn">اطبع</span> (أو <span class="ltr"><span class="key">Ctrl</span> + <span class="key">P</span></span>).</div></div>
+      <div class="step"><span class="n">2</span><div><b>الطابعة (الوجهة):</b> اختار <span class="ltr btn">XP-236B Invoices</span></div></div>
+      <div class="step"><span class="n">3</span><div>اضغط <b>«المزيد من الإعدادات»</b> <span class="ltr">(More settings)</span> لتفتح باقي الخيارات.</div></div>
+      <div class="step"><span class="n">4</span><div><b>حجم الورق:</b> <span class="ltr btn">Receipt 58</span><small>هيك اسمه بالطابعة، عادي، هو نفسه رول الـ 80 ملم.</small></div></div>
+      <div class="step"><span class="n">5</span><div><b>الهوامش</b> <span class="ltr">(Margins)</span>: اختار <span class="btn">بلا</span> <span class="ltr">(None)</span>.<small>هاد اللي بيمنع القص من الجنب.</small></div></div>
+      <div class="step"><span class="n">6</span><div><b>شيل الصح</b> عن <b>«الرؤوس والتذييلات»</b> <span class="ltr">(Headers and footers)</span>.<small>هاد اللي بيشيل التاريخ والرابط من فوق وتحت.</small></div></div>
+      <div class="step"><span class="n">7</span><div>اضغط <span class="btn">طباعة</span>. <b>خلص!</b> كروم بيتذكّر هالإعدادات لكل الفواتير الجاية.</div></div>
+    </div>
+    <div>
+      <div class="mock">
+        <div class="bar"><span>طباعة</span><span class="ltr" style="font-weight:400;color:#8a8178">Print</span></div>
+        <div class="row"><div class="lab">الوجهة<span class="ltr">Destination</span></div><div class="sel"><span class="ltr">XP-236B Invoices</span></div><span class="n pin">2</span></div>
+        <div class="row"><div class="lab">الصفحات<span class="ltr">Pages</span></div><div class="sel"><span>الكل</span></div></div>
+        <div class="row"><div class="more" style="grid-column: 1 / -1">المزيد من الإعدادات ▾ <span class="ltr" style="font-weight:400;color:#8a8178;font-size:7.6pt">More settings</span></div><span class="n pin">3</span></div>
+        <div class="row"><div class="lab">حجم الورق<span class="ltr">Paper size</span></div><div class="sel"><span class="ltr">Receipt 58</span></div><span class="n pin">4</span></div>
+        <div class="row hl"><div class="lab">الهوامش<span class="ltr">Margins</span></div><div class="sel"><span>بلا <span class="ltr" style="font-weight:400">None</span></span></div><span class="n pin o">5</span></div>
+        <div class="row"><div class="lab">المقياس<span class="ltr">Scale</span></div><div class="sel"><span>تلقائي</span></div></div>
+        <div class="row hl"><div class="lab">الخيارات<span class="ltr">Options</span></div><div class="chk"><span class="box"></span><span>الرؤوس والتذييلات</span></div><span class="n pin o">6</span></div>
+        <div class="foot"><span class="pbtn">طباعة</span><span class="cbtn">إلغاء</span></div>
+      </div>
+      <div class="mockcap">رسم توضيحي لنافذة الطباعة بكروم</div>
+    </div>
+  </div>
+
+  <div class="tip">💡 <b>بكرا الفاتورة رجعت تطلع غلط؟</b> يعني حدا غيّر الإعدادات. عيد الخطوات 5 و 6، أو استعمل الملف بالصفحة التانية ليقفلها نهائياً.</div>
+
+  <footer>
+    <span>JJ's ERP · ظبط الطباعة · صفحة 1 من 2</span>
+    <span class="ltr">dashboard.jjs-sy.com</span>
+  </footer>
+</section>
+
+<!-- ============ صفحة 2: الملف + التأكد ============ -->
+<section class="page">
+  <header>
+    <div class="logo">JJ'S</div>
+    <div>
+      <h1>قفلها نهائياً + تأكّد إنها مزبوطة</h1>
+      <p class="sub">الملف اختياري، بس بيضمن إنو ما حدا يرجّع التاريخ والرابط على الفاتورة بالغلط.</p>
+    </div>
+  </header>
+
+  <h2 class="sec"><span class="n o">ب</span>الطريقة الدائمة: ملف الإعداد</h2>
+  <div class="card">
+    <div class="file"><span class="ico">.BAT</span><div><b class="ltr">shop-pc-print-setup.bat</b><div style="font-size:9pt;color:#6b625a">رح يوصلك عالواتساب. نزّله على اللابتوب اللي جنب الطابعة.</div></div></div>
+    <ol>
+      <li>اضغط عالملف <b>دبل كليك</b>.</li>
+      <li>إذا طلعت شاشة زرقا «Windows protected your PC»: اضغط <b class="ltr">More info</b> وبعدين <b class="ltr">Run anyway</b>.</li>
+      <li>بتطلع شاشة سودا مكتوب فيها <b>Done</b>. اضغط أي زر لتسكّر.</li>
+      <li><b>سكّر كروم كلّه</b> (كل النوافذ) وافتحه من جديد.</li>
+    </ol>
+    <div class="smart">
+      <div class="win"><b>Windows protected your PC</b>Microsoft Defender SmartScreen prevented an unrecognized app from starting…<br><u>More info</u><div class="r"><span class="go">Run anyway</span><span>Don't run</span></div></div>
+    </div>
+    <div style="font-size:9pt;color:#6b625a;margin-top:2mm">بعدها خيار «الرؤوس والتذييلات» بيصير مقفول عالطفي، ما حدا بيقدر يشغّله.</div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h3><span class="n">✓</span>اطبع فاتورة وتأكّد</h3>
+      <ul class="l check">
+        <li>ما في <b>تاريخ ولا اسم صفحة</b> فوق اللوغو</li>
+        <li>ما في <b>رابط ولا «1/1»</b> تحت «شكراً لكم»</li>
+        <li>اسم المحل ورقم الطلب و<b>كل الأصناف كاملة</b></li>
+        <li>الـ QR <b>بيفتح الفاتورة</b> عالموبايل</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="n">↻</span>الفاتورة لسا بالشكل القديم؟</h3>
+      <ol>
+        <li>افتح صفحة الفاتورة بالنظام.</li>
+        <li>اضغط <span class="ltr"><span class="key">Ctrl</span> + <span class="key">Shift</span> + <span class="key">R</span></span> مع بعض.</li>
+        <li>لازم يطلع اللوغو بالنص، وتحته اسم المحل ورقم الطلب.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3><span class="n">✂</span>لسا في شي مقصوص من الجنب؟</h3>
+    <ol>
+      <li>تأكّد أول شي إنو <b>الهوامش = بلا</b> (الخطوة 5).</li>
+      <li>إذا لسا مقصوص: بالنظام روح عـ <b>الإعدادات ← الطباعة</b>.</li>
+      <li><b>«هامش الفاتورة من الجنبين (ملم)»</b>: زيدها 1 أو 2، وبعدين <span class="btn">اطبع فاتورة تجربة</span>.</li>
+      <li>إذا الفاتورة مزاحة لجنب واحد: حرّك <b>«الفاتورة: يمين / يسار (ملم)»</b> شوي شوي وجرّب.</li>
+      <li>لما تزبط، اضغط <span class="btn">حفظ</span>.</li>
+    </ol>
+  </div>
+
+  <div class="tip good">📸 <b>بعد أول فاتورة:</b> صوّرها وابعتها عالواتساب لنتأكّد إنو كلشي تمام.</div>
+
+  <footer>
+    <span>JJ's ERP · ظبط الطباعة · صفحة 2 من 2</span>
+    <span class="ltr">dashboard.jjs-sy.com</span>
+  </footer>
+</section>
+
+</body>
+</html>

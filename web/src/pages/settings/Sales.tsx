@@ -154,7 +154,7 @@ export function SalesTab() {
   };
 
   return (
-    <div className="grid max-w-4xl gap-5 lg:grid-cols-2">
+    <div className="grid max-w-4xl grid-cols-1 gap-5 lg:grid-cols-2">
       <Section
         title={tr("الطلبات والحسابات", "Orders and accounts")}
         can={edit}
@@ -224,6 +224,7 @@ export function SalesTab() {
             </button>
           )}
         </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <tbody>
             {tiers.data.rows.map((t) => (
@@ -237,6 +238,7 @@ export function SalesTab() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
       <section className="card lg:col-span-2">
@@ -251,6 +253,7 @@ export function SalesTab() {
         {plans.data.rows.length === 0 ? (
           <p className="text-sm text-faint">{tr("ما في اشتراكات.", "No plans.")}</p>
         ) : (
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <tbody>
               {plans.data.rows.map((p) => (
@@ -268,6 +271,7 @@ export function SalesTab() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 

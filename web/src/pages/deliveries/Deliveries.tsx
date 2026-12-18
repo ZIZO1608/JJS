@@ -203,7 +203,7 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
 function PersonLink({ phone }: { phone: string | null }) {
   if (!phone) return null;
   return (
-    <a href={`tel:${phone}`} className="num ltr font-semibold text-brand underline-offset-2 hover:underline">
+    <a href={`tel:${phone}`} className="num ltr -my-2.5 inline-block py-2.5 font-semibold text-brand underline-offset-2 hover:underline">
       {phone}
     </a>
   );
@@ -369,7 +369,7 @@ export function DeliveriesPage() {
       ) : rows.length === 0 ? (
         <Empty text={status === "open" ? tr("كل الطلبات تسلّمت 🎉", "Everything is delivered 🎉") : tr("ما تسلّم شي اليوم بعد", "Nothing delivered yet today")} />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {rows.map((o) => (
             <DeliveryCard key={o.id} o={o} reps={reps.data?.rows ?? []} onAssign={(x, id) => void assign(x, id)} onDeliver={setDeliver} />
           ))}

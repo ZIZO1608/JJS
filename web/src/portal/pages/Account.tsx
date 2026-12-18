@@ -15,7 +15,7 @@ function LangToggle() {
   return (
     <div className="inline-flex rounded-full bg-sunken p-1" role="group">
       {(["ar", "en"] as const).map((l) => (
-        <button key={l} onClick={() => void setLanguage(l)} aria-pressed={lang === l} className={`rounded-full px-3.5 py-1 text-sm font-semibold ${lang === l ? "bg-surface text-ink shadow-sm" : "text-muted"}`}>
+        <button key={l} onClick={() => void setLanguage(l)} aria-pressed={lang === l} className={`min-h-10 rounded-full px-3.5 py-1 text-sm font-semibold ${lang === l ? "bg-surface text-ink shadow-sm" : "text-muted"}`}>
           {l === "ar" ? "عربي" : "EN"}
         </button>
       ))}

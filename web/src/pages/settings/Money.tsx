@@ -300,7 +300,7 @@ export function MoneyTab() {
   };
   const activeBoxes = boxes.data.rows.filter((b) => b.active);
   return (
-    <div className="grid max-w-4xl gap-8">
+    <div className="grid max-w-4xl grid-cols-1 gap-8">
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">{tr("الصناديق", "Cash boxes")}</h2>
@@ -322,7 +322,7 @@ export function MoneyTab() {
             )}
           </div>
         </div>
-        <div className="card p-0">
+        <div className="card overflow-x-auto p-0">
           <table className="w-full text-sm">
             <tbody>
               {boxes.data.rows.map((b) => (
@@ -375,7 +375,7 @@ export function MoneyTab() {
             </button>
           )}
         </div>
-        <div className="card p-0">
+        <div className="card overflow-x-auto p-0">
           <table className="w-full text-sm">
             <tbody>
               {methods.data.rows.map((m) => (
@@ -402,7 +402,7 @@ export function MoneyTab() {
           {withdrawals.data.rows.length === 0 ? (
             <Empty text={tr("ما في سحوبات.", "No withdrawals.")} />
           ) : (
-            <div className="card p-0">
+            <div className="card overflow-x-auto p-0">
               <table className="w-full text-sm">
                 <tbody>
                   {withdrawals.data.rows.slice(0, 50).map((w) => (

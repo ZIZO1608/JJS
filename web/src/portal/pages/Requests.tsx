@@ -32,7 +32,7 @@ export function RequestsPage() {
             ["done", tr("المنتهية", "Finished")],
           ] as const
         ).map(([k, label]) => (
-          <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === k ? "bg-ink text-bg" : "bg-surface text-muted ring-1 ring-line"}`}>
+          <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-full px-4 py-2.5 text-sm font-semibold ${filter === k ? "bg-ink text-bg" : "bg-surface text-muted ring-1 ring-line"}`}>
             {label}
           </button>
         ))}

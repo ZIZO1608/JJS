@@ -126,7 +126,7 @@ export function MyDayPage() {
         title={tr("يومي", "My day")}
         subtitle={isToday ? tr("كل شي صار اليوم، بخمس مربعات", "Everything that happened today, in five boxes") : fmtDate(`${date}T12:00:00`)}
         actions={
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button className="btn px-3" onClick={() => setDate(addDaysTo(date, -1))} aria-label={tr("اليوم السابق", "Previous day")}>
               <span className="rtl:hidden">‹</span>
               <span className="ltr:hidden">›</span>

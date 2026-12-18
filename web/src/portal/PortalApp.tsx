@@ -210,7 +210,7 @@ function Shell() {
   const { business } = usePortalAuth();
   const navigate = useNavigate();
   const { unread, quote, closeQuote } = useNotificationWatch();
-  const tab = ({ isActive }: { isActive: boolean }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11.5px] font-semibold ${isActive ? "text-brand" : "text-faint"}`;
+  const tab = ({ isActive }: { isActive: boolean }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold ${isActive ? "text-brand" : "text-faint"}`;
 
   return (
     <div className="portal flex min-h-full flex-col">
@@ -241,7 +241,7 @@ function Shell() {
             <PIcon d="orders" />
             {tr("طلباتي", "My orders")}
           </NavLink>
-          <NavLink to="/portal/order" className="flex flex-1 flex-col items-center gap-0.5 pb-2 text-[11.5px] font-bold text-brand">
+          <NavLink to="/portal/order" className="flex flex-1 flex-col items-center gap-0.5 pb-2 text-xs font-bold text-brand">
             <span className="-mt-6 grid h-14 w-14 place-items-center rounded-full bg-brand text-white shadow-lg shadow-brand/30 ring-4 ring-surface transition-transform active:scale-95">
               <PIcon d="plus" className="h-7 w-7" />
             </span>

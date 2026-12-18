@@ -120,7 +120,7 @@ export function HomePage() {
         <div className="mt-5 flex items-end justify-between gap-3">
           <div>
             <div className="text-xs text-white/75">{owes ? tr("المبلغ المستحق عليك", "You owe") : credit ? tr("رصيدك لدينا", "Your credit") : tr("حسابك", "Your account")}</div>
-            <div className="text-3xl font-bold num ltr text-start">{owes || credit ? m(Math.abs(data.balanceUsd)) : tr("لا ديون ✓", "All clear ✓")}</div>
+            <div className="mt-1 text-3xl font-bold num ltr text-start">{owes || credit ? m(Math.abs(data.balanceUsd)) : tr("لا ديون ✓", "All clear ✓")}</div>
           </div>
           <div className="text-end text-xs text-white/80">
             <div className="num">
