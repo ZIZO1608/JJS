@@ -1121,3 +1121,27 @@ export const undoSteps = sqliteTable(
   },
   (t) => [index("undo_steps_created_idx").on(t.createdAt)],
 );
+
+/**
+ * Cashier "Hold": a basket saved to finish later (by the admin for a client, or a walk-in who stepped away).
+ * Nothing is sold, no stock or money moves: selling it makes a normal order and marks this row sold.
+ * Open = deletedAt null and orderId null.
+ */
+export const heldOrders = sqliteTable(
+  "held_orders",
+  {
+    ...base,
+    number: integer("number").notNull(),
+    clientId: text("client_id").references(() => clients.id),
+    label: text("label").notNull().default(""),
+    /** The cashier's basket exactly as it was (lines, client, payment, discount, note): HeldBasket. */
+    dataJson: text("data_json").notNull(),
+    itemsCount: integer("items_count").notNull().default(0),
+    /** The total shown when it was held, for the list only: the real price is worked out again at sale. */
+    total: real("total").notNull().default(0),
+    currency: text("currency", { enum: ["USD", "SYP"] }).notNull().default("USD"),
+    userId: text("user_id").references(() => users.id),
+    orderId: text("order_id").references(() => orders.id),
+  },
+  (t) => [index("held_orders_created_idx").on(t.createdAt)],
+);

@@ -36,6 +36,12 @@ export function money(v: number | null | undefined, currency: Currency = "USD", 
   if (currency === "SYP") return lang === "ar" ? `${n} ل.س` : `SYP ${n}`;
   return `${v < 0 ? "-" : ""}$${n}`;
 }
+/** The currency staff type amounts in: pounds while the dollar is hidden, even when the order itself is kept in USD. */
+export const typedCurrency = (c: Currency): Currency => (c === "USD" && display.hideUsd && display.rate ? "SYP" : c);
+/** A typed amount turned into the order's currency. */
+export const fromTyped = (v: number, c: Currency) => (typedCurrency(c) !== c && display.rate ? v / display.rate : v);
+/** An amount of the order turned into the number staff would type (pounds are whole). */
+export const toTyped = (v: number, c: Currency) => (typedCurrency(c) === "SYP" ? Math.round(c === "USD" && display.rate ? v * display.rate : v) : Math.round(v * 100) / 100);
 export const usd = (v: number | null | undefined) => money(v, "USD");
 
 /** Quantities: up to 3 decimals, no trailing zeros. */

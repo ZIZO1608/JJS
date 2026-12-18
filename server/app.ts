@@ -23,6 +23,7 @@ import { assetsRouter, expensesRouter } from "./routes/expenses.js";
 import { menuRouter } from "./routes/menu.js";
 import { moneyRouter } from "./routes/money.js";
 import { ordersRouter } from "./routes/orders.js";
+import { cashierRouter } from "./routes/cashier.js";
 import { peopleRouter } from "./routes/people.js";
 import { purchasingRouter } from "./routes/purchasing.js";
 import { reportsRouter } from "./routes/reports.js";
@@ -127,6 +128,7 @@ export function createApp() {
   api.use("/costing", costingRouter);
   api.use("/clients", clientsRouter);
   api.use("/orders", ordersRouter);
+  api.use("/cashier", cashierRouter);
   api.use("/money", moneyRouter);
   api.use("/days", daysRouter);
   api.use("/expenses", expensesRouter);

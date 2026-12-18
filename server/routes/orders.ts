@@ -17,7 +17,7 @@ import { readInvoiceTemplate } from "../../shared/invoiceTemplate.js";
 
 export const ordersRouter = Router();
 
-const inputSchema = z.object({
+export const orderInputSchema = z.object({
   clientId: z.string().nullable().optional(),
   type: z.enum(["normal", "trial", "staff", "internal"]).default("normal"),
   employeeId: z.string().nullable().optional(),
@@ -135,7 +135,7 @@ ordersRouter.post(
   "/quote",
   requirePerm("orders", "create"),
   h((req, res) => {
-    const body = parse(inputSchema, req.body);
+    const body = parse(orderInputSchema, req.body);
     if (!body.lines.length) return res.json({ empty: true });
     assertOrderQtys(body.lines);
     res.json(db.transaction((tx) => priceOrder(tx, body)));
@@ -146,10 +146,9 @@ ordersRouter.post(
   "/",
   requirePerm("orders", "create"),
   h((req, res) => {
-    const body = parse(inputSchema, req.body);
+    const body = parse(orderInputSchema, req.body);
     assertOrderQtys(body.lines);
-    const anyDiscount = !!(body.manualDiscountPct || body.manualDiscountAmount) || body.lines.some((l) => l.discount && l.discount.value > 0);
-    if (anyDiscount && !req.user!.permissions.has("orders:edit")) throw new HttpError(403, "forbidden", "Your role cannot give a manual discount.");
+    assertMayDiscount(req.user!, body);
     const out = db.transaction((tx) => {
       const r = createOrder(tx, body, req.user!.id);
       writeAudit(tx, { userId: req.user!.id, action: "create", entity: "order", entityId: r.id, after: { number: r.number, total: r.priced.total, currency: r.priced.currency, type: body.type, items: r.priced.itemsCount } });
@@ -158,6 +157,12 @@ ordersRouter.post(
     res.status(201).json({ id: out.id, number: out.number, receipt: receiptOf(out.id) });
   }),
 );
+
+/** A manual discount (whole order or one item) needs orders:edit. */
+export function assertMayDiscount(user: AuthUser, body: z.infer<typeof orderInputSchema>) {
+  const anyDiscount = !!(body.manualDiscountPct || body.manualDiscountAmount) || body.lines.some((l) => l.discount && l.discount.value > 0);
+  if (anyDiscount && !user.permissions.has("orders:edit")) throw new HttpError(403, "forbidden", "Your role cannot give a manual discount.");
+}
 
 /** How long whoever cannot edit orders may still take back their own mistake. */
 const OWN_CANCEL_MINUTES = 30;

@@ -5,7 +5,7 @@ import { Empty, Field, Modal, QtySelect, Select, Spinner, TextInput } from "../.
 import { get, post } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
-import { money, num, showsUsd, usd, type Currency } from "../../lib/format";
+import { fromTyped, money, num, showsUsd, toTyped, typedCurrency, usd, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { openPrint } from "../../lib/print";
 import { useToast } from "../../lib/toast";
@@ -23,7 +23,7 @@ interface CartLine {
   optionIds: string[];
   discount?: LineDiscount | null;
 }
-interface Quote {
+export interface Quote {
   empty?: boolean;
   currency: Currency;
   rate: number | null;
@@ -121,7 +121,7 @@ function SnapshotCard({ clientId }: { clientId: string }) {
   );
 }
 
-const keyOf = (productId: string, optionIds: string[]) => `${productId}|${[...optionIds].sort().join(",")}`;
+export const keyOf = (productId: string, optionIds: string[]) => `${productId}|${[...optionIds].sort().join(",")}`;
 
 const readAutoPrint = () => {
   try {
@@ -156,7 +156,7 @@ function Choice({ active, onClick, children, big, disabled }: { active?: boolean
 }
 
 /* ---------------- add-ons dialog ---------------- */
-function AddonsDialog({
+export function AddonsDialog({
   product,
   groups,
   onClose,
@@ -236,7 +236,7 @@ function AddonsDialog({
 }
 
 /* ---------------- quick new client (for trials) ---------------- */
-function NewClientDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: ClientSummary) => void }) {
+export function NewClientDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: ClientSummary) => void }) {
   const { tr, err } = useI18n();
   const toast = useToast();
   const [f, setF] = useState({ name: "", contactPerson: "", phone: "", type: "business" as "business" | "individual" });
@@ -386,8 +386,9 @@ export function NewOrderPage() {
   /* ----- live quote ----- */
   const noPay = who === "trial" || who === "internal";
   const canDiscount = can("orders", "edit") && !noPay;
+  const orderCur: Currency = quote?.currency ?? settings?.defaultCurrency ?? "USD";
   const methodKind = methods.find((m) => m.id === methodId)?.kind;
-  const paidValue = !noPay && methodKind === "box" && paidNow.trim() !== "" && !Number.isNaN(num(paidNow)) ? Math.max(0, num(paidNow)) : null;
+  const paidValue = !noPay && methodKind === "box" && paidNow.trim() !== "" && !Number.isNaN(num(paidNow)) ? Math.max(0, fromTyped(num(paidNow), orderCur)) : null;
   const payload = useMemo(
     () => ({
       clientId: who === "client" || who === "trial" ? clientId : null,
@@ -397,13 +398,13 @@ export function NewOrderPage() {
       deliveryFee: fulfilment === "delivery" && fee !== "" && !Number.isNaN(num(fee)) ? num(fee) : null,
       assignedTo: fulfilment === "delivery" && assignedTo ? assignedTo : null,
       methodId: noPay ? null : methodId,
-      ...(can("orders", "edit") && !noPay && manualPct !== "" && num(manualPct) > 0 ? (manualMode === "pct" ? { manualDiscountPct: Math.min(100, num(manualPct)) } : { manualDiscountAmount: num(manualPct) }) : {}),
+      ...(can("orders", "edit") && !noPay && manualPct !== "" && num(manualPct) > 0 ? (manualMode === "pct" ? { manualDiscountPct: Math.min(100, num(manualPct)) } : { manualDiscountAmount: fromTyped(num(manualPct), orderCur) }) : {}),
       ...(paidValue !== null ? { paidAmount: paidValue } : {}),
       useLoyalty,
       note: note.trim() || undefined,
       lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds, ...(canDiscount && l.discount ? { discount: l.discount } : {}) })),
     }),
-    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, useLoyalty, note, cart, can, noPay, paidValue, canDiscount],
+    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, useLoyalty, note, cart, can, noPay, paidValue, canDiscount, orderCur],
   );
   const quoteSeq = useRef(0);
   useEffect(() => {
@@ -1018,7 +1019,7 @@ export function NewOrderPage() {
                         inputMode="decimal"
                         dir="ltr"
                         className={`num max-w-[12rem] ${big ? "text-lg" : ""}`}
-                        placeholder={String(quote.total)}
+                        placeholder={String(toTyped(quote.total, cur))}
                         value={paidNow}
                         onChange={(e) => setPaidNow(e.target.value)}
                       />
@@ -1084,9 +1085,9 @@ export function NewOrderPage() {
                         id="mdisc"
                         mode={manualMode}
                         value={manualPct}
-                        currencies={[cur]}
-                        base={quote ? Math.max(0, quote.subtotal - quote.lineDiscount) : undefined}
-                        baseCurrency={cur}
+                        currencies={[typedCurrency(cur)]}
+                        base={quote ? toTyped(Math.max(0, quote.subtotal - quote.lineDiscount), cur) : undefined}
+                        baseCurrency={typedCurrency(cur)}
                         onChange={(m, v) => {
                           setManualMode(m);
                           setManualPct(v);

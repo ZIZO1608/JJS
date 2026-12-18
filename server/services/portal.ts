@@ -273,10 +273,19 @@ export function rejectQuote(tx: Q, clientId: string, id: string, reason: string)
 }
 
 /** Staff accept: the request becomes a real order (stock, client account, receipt) in one go. */
-export function acceptOrderRequest(tx: Q, id: string, userId: string) {
+/**
+ * `asSold`: the cashier loaded the request into the basket and may have changed items, discount and payment.
+ * Only for a plain new request (not priced by the shop, not a change of an invoice); the client stays the request's client.
+ */
+export function acceptOrderRequest(tx: Q, id: string, userId: string, asSold?: OrderInput) {
   const r = requestRow(tx, id);
   let placed: ReturnType<typeof placeOrder>;
-  if (r.status === "approved") placed = placeQuotedOrder(tx, r, userId);
+  if (asSold) {
+    if (r.status !== "pending") throw answered();
+    if (r.needsPrice || r.editOfOrderId) throw new HttpError(409, "request_not_editable", "This request can't be changed at the cashier: answer it from Client requests.");
+    // paidAmount spelled out: the portal default (0 paid, all on account) must not leak into a cash sale
+    placed = placeOrder(tx, r, userId, {}, { ...asSold, clientId: r.clientId, type: "normal", employeeId: null, paidAmount: asSold.paidAmount ?? null });
+  } else if (r.status === "approved") placed = placeQuotedOrder(tx, r, userId);
   else if (r.status !== "pending") throw answered();
   else if (r.needsPrice) throw new HttpError(409, "needs_price", "Send this client the prices first: they approve them before it becomes an order.");
   else placed = placeOrder(tx, r, userId);

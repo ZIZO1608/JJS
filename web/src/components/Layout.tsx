@@ -36,10 +36,11 @@ export const pathFor = (m: Module) =>
   } as Record<Module, string>)[m];
 
 /** Screens that are not a permission module of their own: they follow another module's permission. */
-type Extra = "day" | "deliveries" | "distribution" | "requests" | "discounts" | "qr";
+type Extra = "day" | "cashier" | "deliveries" | "distribution" | "requests" | "discounts" | "qr";
 type NavKey = Module | Extra;
-const EXTRA: Record<Extra, { module: Module; action?: "edit"; to: string; ar: string; en: string }> = {
+const EXTRA: Record<Extra, { module: Module; action?: "create" | "edit"; to: string; ar: string; en: string }> = {
   day: { module: "dashboard", to: "/day", ar: "يومي", en: "My day" },
+  cashier: { module: "orders", action: "create", to: "/cashier", ar: "الكاشير", en: "Cashier" },
   deliveries: { module: "orders", action: "edit", to: "/deliveries", ar: "طلبات التسليم", en: "Deliveries" },
   distribution: { module: "orders", action: "edit", to: "/distribution", ar: "التوزيع", en: "Distribution" },
   // answering client requests is for whoever may edit orders (admin, manager)
@@ -51,12 +52,12 @@ const isExtra = (k: NavKey): k is Extra => k in EXTRA;
 
 const FULL_GROUPS: NavKey[][] = [
   ["home", "day"],
-  ["orders", "deliveries", "requests", "distribution", "daily_close", "clients", "discounts", "qr"],
+  ["cashier", "orders", "deliveries", "requests", "distribution", "daily_close", "clients", "discounts", "qr"],
   ["menu", "warehouse", "purchasing", "costing"],
   ["expenses", "assets", "people", "reports"],
   ["users", "roles", "audit", "settings"],
 ];
-const SIMPLE_ITEMS: NavKey[] = ["home", "day", "orders", "deliveries", "requests", "warehouse", "distribution", "clients", "daily_close", "expenses", "reports"];
+const SIMPLE_ITEMS: NavKey[] = ["home", "day", "cashier", "orders", "deliveries", "requests", "warehouse", "distribution", "clients", "daily_close", "expenses", "reports"];
 
 /** `firstTime`: the password was chosen by someone else (server variables, the admin), so we ask for their own. */
 function PasswordDialog({ onClose, firstTime = false }: { onClose: () => void; firstTime?: boolean }) {
@@ -158,6 +159,8 @@ function LayoutInner() {
   // phone: the menu bar scrolls sideways; bring the open page's link into view
   const navRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  // the cashier needs the whole width: products on one side, the basket on the other
+  const wide = pathname.startsWith("/cashier");
   useEffect(() => {
     const nav = navRef.current;
     if (!nav || nav.scrollWidth <= nav.clientWidth) return;
@@ -190,19 +193,20 @@ function LayoutInner() {
   return (
     <div className="flex min-h-full flex-col">
       {/* one row on every screen, so the sticky menu bar below always sits right under it */}
-      <header className="sticky top-0 z-30 flex h-[57px] flex-nowrap items-center gap-2 border-b border-line bg-surface px-3 sm:gap-3 sm:px-4">
+      <header className="sticky top-0 z-30 flex h-[57px] flex-nowrap items-center gap-2 border-b border-line bg-surface px-2 min-[360px]:px-3 sm:gap-3 sm:px-4">
         <img src={business?.logo || "/logo.png"} alt="" className="h-8 w-auto" />
         <div className="hidden min-w-0 leading-tight sm:block">
           <div className="truncate font-bold">{business ? pick(business) : t("app.name")}</div>
         </div>
         <div className="ms-auto flex flex-nowrap items-center justify-end gap-1 sm:gap-3">
           <LiveRate />
-          <InstallButton compact className="px-2.5 py-1.5 text-sm sm:px-3" />
-          {me.role.systemKey === "admin" && <UndoButtons />}
+          <InstallButton compact className="px-2 py-1.5 text-sm sm:px-3" />
+          {/* phones: one row has no room for everything, so undo/redo, support and the language move into the avatar menu */}
+          {me.role.systemKey === "admin" && <UndoButtons className="hidden sm:flex" />}
           {me.role.systemKey === "admin" && <MoneyCloud />}
-          <SupportLink variant="icon" className="h-9 w-9 rounded-lg hover:bg-sunken" />
+          <SupportLink variant="icon" className="hidden h-9 w-9 rounded-lg hover:bg-sunken sm:grid" />
           <NotificationBell />
-          <div className="inline-flex rounded-lg bg-sunken p-0.5" role="group" aria-label={t("auth.language")}>
+          <div className="hidden rounded-lg bg-sunken p-0.5 sm:inline-flex" role="group" aria-label={t("auth.language")}>
             {(["ar", "en"] as const).map((l) => (
               <button
                 key={l}
@@ -215,7 +219,7 @@ function LayoutInner() {
             ))}
           </div>
           <div className="relative">
-            <button className="btn btn-ghost px-2.5 py-1.5" onClick={() => setMenu((v) => !v)} aria-expanded={menu}>
+            <button className="btn btn-ghost px-1.5 py-1.5 sm:px-2.5" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-label={me.name}>
               <span className="grid h-7 w-7 place-items-center rounded-full bg-ink text-sm font-bold text-bg">{me.name.slice(0, 1).toUpperCase()}</span>
               <span className="hidden text-start leading-tight sm:block">
                 <span className="block text-sm">{me.name}</span>
@@ -223,7 +227,23 @@ function LayoutInner() {
               </span>
             </button>
             {menu && (
-              <div className="absolute end-0 z-40 mt-1 w-52 rounded-xl border border-line bg-surface p-1 shadow-xl" onMouseLeave={() => setMenu(false)}>
+              <div className="absolute end-0 z-40 mt-1 w-56 rounded-xl border border-line bg-surface p-1 shadow-xl" onMouseLeave={() => setMenu(false)}>
+                {/* phones only: what the header row has no room for (support is already a row below) */}
+                <div className="flex items-center justify-between gap-2 border-b border-line px-2 pb-2 pt-1 sm:hidden">
+                  <div className="inline-flex rounded-lg bg-sunken p-0.5" role="group" aria-label={t("auth.language")}>
+                    {(["ar", "en"] as const).map((l) => (
+                      <button
+                        key={l}
+                        onClick={() => void setLanguage(l)}
+                        aria-pressed={lang === l}
+                        className={`min-h-10 rounded-md px-3 text-sm font-semibold ${lang === l ? "bg-surface text-ink shadow-sm" : "text-muted"}`}
+                      >
+                        {l === "ar" ? "عربي" : "EN"}
+                      </button>
+                    ))}
+                  </div>
+                  {me.role.systemKey === "admin" && <UndoButtons keys={false} />}
+                </div>
                 <button className="w-full rounded-lg px-3 py-2 text-start hover:bg-sunken" onClick={() => (setMenu(false), setPw(true))}>
                   {t("auth.changePassword")}
                 </button>
@@ -248,7 +268,7 @@ function LayoutInner() {
               </NavLink>
             ))}
           </nav>
-          <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6">
+          <main className={`mx-auto w-full flex-1 ${wide ? "px-3 py-3" : "max-w-4xl px-4 py-6 sm:px-6"}`}>
             {askOwn && me.tempPassword && <OwnPasswordBanner onChoose={() => setPw(true)} onLater={laterOwn} />}
             <Outlet />
           </main>
@@ -272,8 +292,8 @@ function LayoutInner() {
               );
             })}
           </nav>
-          <main className="min-w-0 flex-1 px-4 py-6 sm:px-7">
-            <div className="mx-auto max-w-6xl">
+          <main className={`min-w-0 flex-1 ${wide ? "px-3 py-3" : "px-4 py-6 sm:px-7"}`}>
+            <div className={wide ? "" : "mx-auto max-w-6xl"}>
               {askOwn && me.tempPassword && <OwnPasswordBanner onChoose={() => setPw(true)} onLater={laterOwn} />}
               <Outlet />
             </div>

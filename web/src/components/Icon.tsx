@@ -1,12 +1,13 @@
 import type { Module } from "@shared/permissions";
 
-const P: Record<Module | "deliveries" | "distribution" | "production" | "requests" | "day" | "discounts" | "qr", string> = {
+const P: Record<Module | "deliveries" | "distribution" | "production" | "requests" | "day" | "discounts" | "qr" | "cashier", string> = {
   deliveries: "M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7.5 5l9 4",
   day: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
   distribution: "M2 7h11v9H2zM13 10h4l3 3v3h-7zM6 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
   production: "M4 20h16M6 20V10l4 3V10l4 3V6h4v14",
   requests: "M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z",
   discounts: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01M9 15l6-6",
+  cashier: "M3 11h18v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM6 11V4h12v7M9 7.5h6M7 15h2M11 15h2M15 15h2M7 18h10",
   qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2M14 18h2v2h4v-4M7 7h.01M17 7h.01M7 17h.01",
   home: "M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z",
   dashboard: "M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z",
@@ -27,7 +28,7 @@ const P: Record<Module | "deliveries" | "distribution" | "production" | "request
   audit: "M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
 };
 
-export function Icon({ name, className = "h-[18px] w-[18px]" }: { name: Module | "deliveries" | "distribution" | "production" | "requests" | "day" | "discounts" | "qr"; className?: string }) {
+export function Icon({ name, className = "h-[18px] w-[18px]" }: { name: Module | "deliveries" | "distribution" | "production" | "requests" | "day" | "discounts" | "qr" | "cashier"; className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
       <path d={P[name]} />

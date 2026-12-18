@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Modal } from "../../components/ui";
-import { money, num, type Currency } from "../../lib/format";
+import { fromTyped, money, num, toTyped, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 
 /** A discount on one cart line: a percentage, an amount off each piece, or a new price for each piece. */
@@ -47,10 +47,12 @@ export function LineDiscountDialog({
 }) {
   const { tr, lang } = useI18n();
   const [kind, setKind] = useState<LineDiscount["kind"]>(initial?.kind ?? "pct");
-  const [text, setText] = useState(initial ? String(initial.value) : "");
+  const [text, setText] = useState(initial ? String(initial.kind === "pct" ? initial.value : toTyped(initial.value, currency)) : "");
   const m = (n: number) => money(n, currency, lang);
 
-  const value = num(text);
+  // amounts are typed in the currency on screen, and kept in the order's
+  const typedValue = num(text);
+  const value = kind === "pct" ? typedValue : fromTyped(typedValue, currency);
   const typed = text.trim() !== "";
   const problem = !typed
     ? null
@@ -58,9 +60,9 @@ export function LineDiscountDialog({
       ? tr("اكتب رقم صحيح", "Type a valid number")
       : kind === "pct" && value > 100
         ? tr("النسبة لازم تكون من 0 لـ 100", "The percentage must be from 0 to 100")
-        : kind === "off" && value > unitPrice + 0.001
+        : kind === "off" && typedValue > toTyped(unitPrice, currency) + 0.001
           ? tr("الحسم أكبر من سعر القطعة", "That is more than the piece's price")
-          : kind === "price" && value > unitPrice + 0.001
+          : kind === "price" && typedValue > toTyped(unitPrice, currency) + 0.001
             ? tr("السعر الجديد أعلى من السعر الأصلي", "The new price is above the normal price")
             : null;
   const d: LineDiscount | null = typed && !problem && value >= 0 ? { kind, value } : null;
@@ -156,7 +158,7 @@ export function LineDiscountDialog({
             className="input num ltr text-lg"
             dir="ltr"
             inputMode="decimal"
-            placeholder={kind === "price" ? String(unitPrice) : "0"}
+            placeholder={kind === "price" ? String(toTyped(unitPrice, currency)) : "0"}
             value={text}
             aria-invalid={!!problem}
             onChange={(e) => setText(e.target.value)}

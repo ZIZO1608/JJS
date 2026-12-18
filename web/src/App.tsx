@@ -69,6 +69,8 @@ const DiscountsPage = lazy(() => loadDiscounts().then((m) => ({ default: m.Disco
 const loadQrRoom = () => import("./pages/qr/QrRoom");
 const QrRoomPage = lazy(() => loadQrRoom().then((m) => ({ default: m.QrRoomPage })));
 const InstallGuide = lazy(() => import("./components/InstallGuide").then((m) => ({ default: m.InstallGuide })));
+const loadCashier = () => import("./pages/cashier/Cashier");
+const CashierPage = lazy(() => loadCashier().then((m) => ({ default: m.CashierPage })));
 const loadRequests = () => import("./pages/requests/Requests");
 const RequestsPage = lazy(() => loadRequests().then((m) => ({ default: m.RequestsPage })));
 
@@ -80,13 +82,13 @@ import { useAuth } from "./lib/auth";
 import { useI18n } from "./lib/i18n";
 
 /** The UI hides what a role cannot use; the server refuses it anyway. */
-function Guard({ module, action = "view", children }: { module: Module; action?: "view" | "edit"; children: ReactNode }) {
+function Guard({ module, action = "view", children }: { module: Module; action?: "view" | "create" | "edit"; children: ReactNode }) {
   const { can } = useAuth();
   const { t } = useI18n();
   if (!can(module, action)) return <p className="py-10 text-center text-muted">{t("errors.forbidden")}</p>;
   return <>{children}</>;
 }
-const g = (m: Module, el: ReactNode, action?: "edit") => <Guard module={m} action={action}>{el}</Guard>;
+const g = (m: Module, el: ReactNode, action?: "create" | "edit") => <Guard module={m} action={action}>{el}</Guard>;
 
 export function App() {
   const { status } = useAuth();
@@ -118,6 +120,7 @@ export function App() {
             <Route path="day" element={g("dashboard", <MyDayPage />)} />
             <Route path="orders" element={g("orders", <OrdersPage />)} />
             <Route path="orders/new" element={g("orders", <NewOrderPage />)} />
+            <Route path="cashier" element={g("orders", <CashierPage />, "create")} />
             <Route path="deliveries" element={g("orders", <DeliveriesPage />, "edit")} />
             <Route path="requests" element={g("orders", <RequestsPage />, "edit")} />
             <Route path="close" element={g("daily_close", <DailyClosePage />)} />

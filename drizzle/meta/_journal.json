@@ -92,6 +92,13 @@
       "when": 1797288770413,
       "tag": "0012_line_discounts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797427236253,
+      "tag": "0013_cashier_held_orders",
+      "breakpoints": true
     }
   ]
 }
