@@ -136,7 +136,7 @@ export function PrintingTab() {
   const { can } = useAuth();
   const { s, reload } = useAppSettings();
   const { busy, run } = useSaver();
-  const [seen, setSeen] = useState({ left: "0", right: "72" });
+  const [seen, setSeen] = useState({ left: "0", right: "80" });
   const [f, setF] = useState({ receiptWidthMm: "80", invoiceSize: "thermal", labelWidthMm: "50", labelHeightMm: "30", receiptFooterAr: "", receiptFooterEn: "", ox: "0", oy: "0", pad: "1.2", rm: "4", rx: "0", wa: "", social: "", qr: true, linkQr: true, linkBase: "" });
   useEffect(() => {
     if (!s) return;
@@ -209,7 +209,7 @@ export function PrintingTab() {
   const PX = 4; // preview scale: px per mm
   /** Auto-centre: from the first and last ruler numbers the printer burned, centre the receipt in that strip, 1 mm clear each side. */
   const paperW = f.receiptWidthMm === "58" ? 58 : 80;
-  const pageW = paperW === 58 ? 48 : 72;
+  const pageW = paperW; // the test page and its ruler span the whole paper width
   const autoCentre = () => {
     const a = Math.min(pageW, Math.max(0, num(seen.left) || 0));
     const b = Math.min(pageW, Math.max(0, num(seen.right) || pageW));

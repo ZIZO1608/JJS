@@ -359,8 +359,8 @@ export function PrintReceipt() {
   const width = rc?.printing.receiptWidthMm ?? 80;
   const sp2 = useSmartPrint(
     !!rc,
-    size === "a4" ? "size: A4; margin: 12mm" : `size: ${PRINTABLE_MM[width] ?? width}mm 200mm; margin: 0`,
-    size === "a4" ? null : { kind: "receipt", widthMm: PRINTABLE_MM[width] ?? width, heightMm: "auto" },
+    size === "a4" ? "size: A4; margin: 12mm" : `size: ${width}mm 200mm; margin: 0`,
+    size === "a4" ? null : { kind: "receipt", widthMm: width, heightMm: "auto" },
   );
   const lang: Lang = rc?.client?.language ?? ui.lang;
   const fresh = useCallback(() => (rc ? docFromReceipt(rc, lang, s, rc.client?.template ?? INVOICE_TEMPLATE_DEFAULTS) : null), [rc, lang, s]);
@@ -663,12 +663,20 @@ function lineOptions(l: Receipt["lines"][number], lang: Lang) {
 
 /** What a thermal head can actually burn: 58 mm paper → 48 mm, 80 mm paper → 72 mm. Wider content gets cut at the edge. */
 const PRINTABLE_MM: Record<number, number> = { 58: 48, 80: 72 };
+/**
+ * The widest the text may run, centred on the full-width page. A few mm narrower than the head on purpose: the
+ * driver's paper ("Receipt 58" is really 82 mm) never sits exactly on the roll, and a receipt that ran edge to edge
+ * lost its first Arabic letters on the right.
+ */
+const SAFE_MM: Record<number, number> = { 58: 44, 80: 66 };
 
 /** Content width and sideways shift for a thermal receipt, from Settings → Printing. */
 export function receiptBox(p: Partial<AppSettings["printing"]> | undefined, width: number, override?: { side?: number; x?: number }) {
   const side = override?.side ?? p?.receiptSideMm ?? 4;
-  const content = Math.max(30, Math.min(width - 2 * side, PRINTABLE_MM[width] ?? width - 8));
-  return { content, x: override?.x ?? p?.receiptOffsetXMm ?? 0 };
+  const x = override?.x ?? p?.receiptOffsetXMm ?? 0;
+  // the shifted box must still sit inside the page (1 mm spare each side), or the shift itself cuts the text
+  const content = Math.max(30, Math.min(width - 2 * side, SAFE_MM[width] ?? width - 14, width - 2 * (Math.abs(x) + 1)));
+  return { content, x };
 }
 
 /**
@@ -910,8 +918,8 @@ export function PrintTest() {
   const box = receiptBox(s?.printing, width, { side: num0("rm", 0, 25, s?.printing.receiptSideMm ?? 4), x: num0("rx", -15, 15, s?.printing.receiptOffsetXMm ?? 0) });
   const sp2 = useSmartPrint(
     !!s,
-    kind === "label" ? `size: ${w}mm ${h}mm; margin: 0` : `size: ${PRINTABLE_MM[width] ?? width}mm 200mm; margin: 0`,
-    kind === "label" ? { kind: "label", widthMm: w, heightMm: h } : { kind: "receipt", widthMm: PRINTABLE_MM[width] ?? width, heightMm: "auto" },
+    kind === "label" ? `size: ${w}mm ${h}mm; margin: 0` : `size: ${width}mm 200mm; margin: 0`,
+    kind === "label" ? { kind: "label", widthMm: w, heightMm: h } : { kind: "receipt", widthMm: width, heightMm: "auto" },
   );
   if (!s) return <Loading />;
   const now = new Date().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -952,9 +960,9 @@ export function PrintTest() {
           </LabelBox>
         </div>
       ) : (
-        <div id="print-root" className="mx-auto bg-white pb-2 pt-1" style={{ ...RECEIPT_STYLE, width: `${PRINTABLE_MM[width] ?? width}mm` }}>
+        <div id="print-root" className="mx-auto bg-white pb-2 pt-1" style={{ ...RECEIPT_STYLE, width: `${width}mm` }}>
           {/* Page ruler (not shifted): the first and last number you can read go into Settings → Printing → Auto-centre */}
-          <PageRuler mm={PRINTABLE_MM[width] ?? width} />
+          <PageRuler mm={width} />
           <div className="mx-auto leading-snug" style={{ width: `${box.content}mm`, transform: box.x ? `translateX(${box.x}mm)` : undefined }}>
           <ReceiptFit width={width} content={box.content}>
           {/* edge bars: both must print fully, or move it with Settings → Printing */}
@@ -1556,7 +1564,7 @@ export function PrintReport() {
   // Reports print like the invoices: on the 80 mm roll by default, A4 only when asked for (?size=a4).
   const a4 = sp.get("size") === "a4";
   const width = s?.printing.receiptWidthMm ?? 80;
-  const smart = useSmartPrint(!!r.data && !!s, a4 ? "size: A4; margin: 12mm" : `size: ${PRINTABLE_MM[width] ?? width}mm 200mm; margin: 0`, a4 ? null : { kind: "receipt", widthMm: PRINTABLE_MM[width] ?? width, heightMm: "auto" });
+  const smart = useSmartPrint(!!r.data && !!s, a4 ? "size: A4; margin: 12mm" : `size: ${width}mm 200mm; margin: 0`, a4 ? null : { kind: "receipt", widthMm: width, heightMm: "auto" });
   if (r.error) return <p className="p-6 text-bad">{ui.err(r.error)}</p>;
   if (!r.data || !s) return <Loading />;
   const d = r.data;
