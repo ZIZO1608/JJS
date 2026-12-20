@@ -17,7 +17,8 @@ async function printHere(r: ReceiptHandoff) {
     `#jjs-print-slot { position: fixed; left: -10000px; top: 0; width: ${r.widthMm}mm; background: #fff; } ` +
     `@page { size: ${r.widthMm}mm ${r.heightMm}mm; margin: 0 } ` +
     "@media print { html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; min-height: 0 !important; overflow: visible !important; } " +
-    "body > *:not(#jjs-print-slot) { display: none !important; } #jjs-print-slot { position: static; left: auto; } }";
+    // browser extensions hang their floating buttons on <html> or <body>: none of them may reach the paper
+    "body > *:not(#jjs-print-slot), html > *:not(head):not(body) { display: none !important; } #jjs-print-slot { position: static; left: auto; } }";
   const slot = document.createElement("div");
   slot.id = "jjs-print-slot";
   slot.dir = r.dir;
