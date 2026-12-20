@@ -51,7 +51,9 @@ const openHeld = (tx: Q, id: string) => {
 
 /** A basket with a discount is a manager's decision: whoever can't give one can't save, change or sell it (never silently drop it). */
 const assertMayHandle = (user: AuthUser, b: z.infer<typeof basketSchema>) => {
-  const discounted = Number(b.discountValue) > 0 || b.lines.some((l) => l.discount && l.discount.value > 0);
+  // read the way the screen reads it (num() in web/src/lib/format.ts): Arabic digits and commas count
+  const typed = b.discountValue.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/,/g, "").trim();
+  const discounted = Number(typed) > 0 || b.lines.some((l) => l.discount && l.discount.value > 0);
   if (discounted && !can(user, "orders", "edit")) throw new HttpError(403, "held_discount", "This waiting order has a discount: someone who may give discounts has to finish it.");
 };
 

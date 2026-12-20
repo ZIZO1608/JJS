@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
-import { getRoll, readDevicePrinters, setRoll, type ReceiptHandoff } from "../../lib/print";
+import { desktop, getRoll, readDevicePrinters, setRoll, type ReceiptHandoff } from "../../lib/print";
 
 /**
  * Prints a receipt the hidden frame handed up, from this page, so Chrome takes the exact paper size and zero margins
@@ -35,12 +35,28 @@ async function printHere(r: ReceiptHandoff) {
       }),
     ),
   );
-  window.print();
-  setTimeout(() => {
-    slot.remove();
-    st.remove();
-  }, 1000);
+  // desktop app with a receipt printer chosen for this PC: straight to it; otherwise Chrome (silent with --kiosk-printing)
+  const api = desktop();
+  const cfg = readDevicePrinters();
+  let sent = false;
+  if (api && cfg.direct && cfg.receipt) {
+    try {
+      sent = (await api.print({ deviceName: cfg.receipt, widthMm: r.widthMm, heightMm: r.heightMm })).ok;
+    } catch {
+      sent = false;
+    }
+  }
+  if (!sent) window.print();
+  await new Promise((res) => setTimeout(res, 1000));
+  slot.remove();
+  st.remove();
 }
+
+/** One receipt on the page at a time: a second one waits, so it can never replace the first before it printed. */
+let printing: Promise<void> = Promise.resolve();
+const printInTurn = (r: ReceiptHandoff) => {
+  printing = printing.then(() => printHere(r)).catch(() => undefined);
+};
 
 /**
  * Prints a receipt without opening a window: the normal receipt page loads in a hidden frame and prints itself.
@@ -71,7 +87,7 @@ export function useReceiptPrinter() {
           try {
             await setRoll("receipt");
           } catch {
-            /* the receipt page asks again if this didn't save */
+            /* the roll is in (the cashier said so); the next job just asks again */
           }
         }
       } catch {
@@ -114,7 +130,7 @@ export function useReceiptPrinter() {
       if (!f) return;
       frames.current.delete(f);
       f.remove();
-      void printHere(r);
+      printInTurn(r);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

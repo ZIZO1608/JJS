@@ -171,7 +171,8 @@ function useSmartPrint(ready: boolean, page: string, job: Job | null) {
       window.print();
       return;
     }
-    if (cfg.sharedRoll) {
+    // inside the cashier's hidden frame the cashier page already asked for the roll: a swap prompt here would never be seen
+    if (cfg.sharedRoll && window.parent === window) {
       try {
         const r = await getRoll();
         if (r.roll !== job.kind) {

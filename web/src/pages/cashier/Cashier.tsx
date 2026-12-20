@@ -417,7 +417,8 @@ export function CashierPage() {
         ...EMPTY,
         clientId: r.clientId,
         fulfilment: r.fulfilment,
-        methodId: (r.paymentChoice === "on_account" ? credit?.id : cash?.id) ?? null,
+        // on account, or paid to the driver: nothing is taken now (cash only when they pay at the counter)
+        methodId: (r.paymentChoice === "on_account" || r.fulfilment === "delivery" ? credit?.id : cash?.id) ?? null,
         note: [payNote, r.note].filter(Boolean).join(" · ").slice(0, 300),
         lines: withKeys(r.lines.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.options.map((o) => o.id) }))),
       });

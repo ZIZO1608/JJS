@@ -6,7 +6,8 @@
 //        cash boxes & payment methods, taxes, assets, monthly expenses, exchange rates.
 // REMOVES: orders, payments, money in boxes, client balances, stock quantities & batches,
 //        purchases, expenses, returns, consignments, production, payroll & advances,
-//        subscriptions, sales calls, portal requests, notifications, business days, audit log.
+//        subscriptions, sales calls, portal requests, cashier waiting orders, notifications,
+//        business days, audit log.
 //        Order / invoice numbers start again from 1.
 //
 //   node scripts/clear-test-data.mjs          → shows what would be removed (changes nothing)
@@ -23,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 
 const WIPE = [
-  "order_lines", "orders", "payments", "order_requests", "order_reports",
+  "held_orders", "order_lines", "orders", "payments", "order_requests", "order_reports",
   "box_moves", "client_moves", "subscriptions", "subscription_requests",
   "stock_moves", "batches", "purchase_lines", "purchases", "price_changes",
   "production_runs", "consignment_lines", "consignments", "return_lines", "returns",

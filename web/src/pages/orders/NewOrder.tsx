@@ -389,6 +389,8 @@ export function NewOrderPage() {
   const orderCur: Currency = quote?.currency ?? settings?.defaultCurrency ?? "USD";
   const methodKind = methods.find((m) => m.id === methodId)?.kind;
   const paidValue = !noPay && methodKind === "box" && paidNow.trim() !== "" && !Number.isNaN(num(paidNow)) ? Math.max(0, fromTyped(num(paidNow), orderCur)) : null;
+  // short only by more than the server rounds away (whole pounds, or cents): typing the shown total is paid in full
+  const paidShort = paidValue !== null && !!quote && quote.total - paidValue >= (orderCur === "SYP" ? 0.5 : 0.005);
   const payload = useMemo(
     () => ({
       clientId: who === "client" || who === "trial" ? clientId : null,
@@ -1025,7 +1027,7 @@ export function NewOrderPage() {
                       />
                     </Field>
                     {paidValue !== null &&
-                      paidValue < quote.total &&
+                      paidShort &&
                       (clientId && who === "client" ? (
                         <p className="text-sm font-semibold">
                           {tr("الباقي على الحساب", "Rest on account")}: <span className="num ltr">{money(quote.total - paidValue, cur, lang)}</span>
@@ -1135,7 +1137,7 @@ export function NewOrderPage() {
                   (!methodId && !noPay && (quote?.total ?? 0) > 0) ||
                   !!quoteErr ||
                   (!!creditWarn && !!quote?.client?.creditBlock) ||
-                  (paidValue !== null && !!quote && paidValue < quote.total && !(clientId && who === "client"))
+                  (paidShort && !(clientId && who === "client"))
                 }
                 onClick={confirm}
               >

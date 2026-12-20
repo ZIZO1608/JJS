@@ -156,6 +156,16 @@ await step("a held basket with a discount: a member can't sell it, change it or 
   assert.ok(near(r.total, listed.total), "sold at the price the list showed");
 });
 
+await step("a discount typed in Arabic digits or with a comma still counts as a discount", async () => {
+  for (const discountValue of ["١٠", "5,000"]) {
+    const h = ok(await admin("POST", "/cashier/held", { basket: basket({ discountValue }), order: order() }), 201);
+    const r = await member("POST", "/cashier/sell", { order: order(), heldId: h.id });
+    assert.equal(r.status, 403, discountValue);
+    assert.equal(r.json.error, "held_discount");
+    ok(await admin("DELETE", `/cashier/held/${h.id}`));
+  }
+});
+
 await step("two presses at the same moment sell a held basket once", async () => {
   const h = ok(await admin("POST", "/cashier/held", held(basket())), 201);
   const before = await orderCount();
