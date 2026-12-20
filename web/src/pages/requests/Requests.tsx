@@ -6,7 +6,7 @@ import { Tabs } from "../../components/Tabs";
 import { Empty, Field, Modal, PageHeader, Spinner, TextInput } from "../../components/ui";
 import { get, post } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { money, type Currency } from "../../lib/format";
+import { fromTyped, money, toTyped, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
@@ -157,8 +157,8 @@ const toNum = (v: string) => (v.trim() === "" ? NaN : Number(v));
 function PriceDialog({ r, onClose, onSent }: { r: OrderRequest; onClose: () => void; onSent: () => void }) {
   const { tr, pick, lang, err } = useI18n();
   const toast = useToast();
-  const [prices, setPrices] = useState<string[] | null>(r.quote ? r.quote.prices.map(String) : null);
-  const [fee, setFee] = useState(r.quote ? String(r.quote.deliveryFee) : "");
+  const [prices, setPrices] = useState<string[] | null>(r.quote ? r.quote.prices.map((p) => String(toTyped(p, r.currency))) : null);
+  const [fee, setFee] = useState(r.quote ? String(toTyped(r.quote.deliveryFee, r.currency)) : "");
   const [deltas, setDeltas] = useState<number[]>([]);
   const [preview, setPreview] = useState<QuoteTotals | null>(null);
   const [problem, setProblem] = useState("");
@@ -172,8 +172,8 @@ function PriceDialog({ r, onClose, onSent }: { r: OrderRequest; onClose: () => v
         setDeltas(s.lines.map((l) => l.optionsDelta));
         if (s.problem) setProblem(s.problem);
         if (!r.quote) {
-          setPrices(r.lines.map((_, i) => (s.lines[i] ? String(s.lines[i]!.basePrice) : "")));
-          setFee(String(s.deliveryFee ?? 0));
+          setPrices(r.lines.map((_, i) => (s.lines[i] ? String(toTyped(s.lines[i]!.basePrice, r.currency)) : "")));
+          setFee(String(toTyped(s.deliveryFee ?? 0, r.currency)));
         }
       })
       .catch((e) => {
@@ -182,9 +182,10 @@ function PriceDialog({ r, onClose, onSent }: { r: OrderRequest; onClose: () => v
       });
   }, [r, err]);
 
-  const nums = (prices ?? []).map(toNum);
+  // typed in the currency on screen (pounds while the dollar is hidden), sent in the order's
+  const nums = (prices ?? []).map((p) => fromTyped(toNum(p), r.currency));
   const valid = !!prices && nums.every((n) => Number.isFinite(n) && n >= 0) && (!delivery || (Number.isFinite(toNum(fee)) && toNum(fee) >= 0));
-  const body = { prices: nums, deliveryFee: delivery ? toNum(fee) : 0 };
+  const body = { prices: nums, deliveryFee: delivery ? fromTyped(toNum(fee), r.currency) : 0 };
 
   // Live totals with taxes and delivery, exactly as the client will see them.
   useEffect(() => {

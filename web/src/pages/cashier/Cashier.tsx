@@ -111,7 +111,7 @@ const clock = (iso: string) => {
 };
 
 /** The order the server gets for a basket: the same shape as the New order page sends. */
-function orderPayload(b: Basket | StoredBasket, methods: PaymentMethod[], canDiscount: boolean, currency: Currency) {
+function orderPayload(b: Basket | StoredBasket, methods: PaymentMethod[], canDiscount: boolean, currency: Currency, fromPortal = false) {
   const method = methods.find((m) => m.id === b.methodId);
   const paid = method?.kind === "box" && b.clientId && b.paidNow.trim() !== "" && !Number.isNaN(num(b.paidNow)) ? Math.max(0, fromTyped(num(b.paidNow), currency)) : null;
   const d = canDiscount && b.discountValue.trim() !== "" && num(b.discountValue) > 0 ? num(b.discountValue) : 0;
@@ -120,7 +120,8 @@ function orderPayload(b: Basket | StoredBasket, methods: PaymentMethod[], canDis
     type: "normal" as const,
     fulfilment: b.fulfilment,
     // "Delivery" here only marks the order: no fee, the driver is picked later on the Deliveries page.
-    deliveryFee: b.fulfilment === "delivery" ? 0 : null,
+    // A portal order keeps the shop's usual fee (null = the default): the client already saw it in their total.
+    deliveryFee: b.fulfilment === "delivery" && !fromPortal ? 0 : null,
     methodId: b.methodId,
     ...(d > 0 ? (b.discountMode === "pct" ? { manualDiscountPct: Math.min(100, d) } : { manualDiscountAmount: fromTyped(d, currency) }) : {}),
     ...(paid !== null ? { paidAmount: paid } : {}),
@@ -352,7 +353,7 @@ export function CashierPage() {
   }, [methods, method, b.clientId]);
 
   /* ----- live price from the server (the same pricing as every order) ----- */
-  const payload = useMemo(() => orderPayload(b, methods, canDiscount, cur), [b, methods, canDiscount, cur]);
+  const payload = useMemo(() => orderPayload(b, methods, canDiscount, cur, source.kind === "request"), [b, methods, canDiscount, cur, source.kind]);
   const quoteSeq = useRef(0);
   useEffect(() => {
     if (!b.lines.length) {
@@ -1078,7 +1079,7 @@ export function CashierPage() {
       <div className="shrink-0 border-t border-line bg-sunken/50 px-3 py-2.5">
         {quote ? (
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 text-sm">
-            {(quote.discount > 0 || quote.taxTotal > 0) && (
+            {(quote.discount > 0 || quote.taxTotal > 0 || quote.deliveryFee > 0) && (
               <>
                 <dt className="text-muted">{tr("المجموع", "Subtotal")}</dt>
                 <dd className="num ltr text-end">{money(quote.subtotal, cur, lang)}</dd>
@@ -1104,6 +1105,12 @@ export function CashierPage() {
                 <dd className="num ltr text-end">{money(t.amount, cur, lang)}</dd>
               </div>
             ))}
+            {quote.deliveryFee > 0 && (
+              <>
+                <dt className="text-muted">🛵 {tr("أجرة التوصيل", "Delivery fee")}</dt>
+                <dd className="num ltr text-end">{money(quote.deliveryFee, cur, lang)}</dd>
+              </>
+            )}
             <dt className="mt-1 text-xl font-bold">{tr("الإجمالي", "Total")}</dt>
             <dd className={`num ltr mt-1 text-end text-2xl font-extrabold ${quoting ? "opacity-50" : ""}`}>{money(quote.total, cur, lang)}</dd>
           </dl>

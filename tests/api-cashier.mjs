@@ -200,5 +200,17 @@ await step("a request and a held basket can't be sold in one go", async () => {
   assert.ok(ok(await admin("GET", "/cashier/held")).rows.some((x) => x.id === h.id), "still waiting");
 });
 
+await step("a portal delivery order opened at the cashier keeps the default fee the client saw", async () => {
+  const orders = ok(await admin("GET", "/system/app-settings")).orders;
+  ok(await admin("PUT", "/system/settings/orders", { ...orders, defaultDeliveryFee: 2 }));
+  const lines = [{ productId: S.p.TC.id, qty: 1, optionIds: [] }];
+  const seen = ok(await sara("POST", "/portal/quote", { fulfilment: "delivery", lines }));
+  assert.equal(seen.deliveryFee, 2);
+  const req = ok(await sara("POST", "/portal/order-requests", { fulfilment: "delivery", paymentChoice: "on_delivery", lines }), 201);
+  const r = ok(await admin("POST", "/cashier/sell", { order: order({ clientId: S.sara, fulfilment: "delivery", deliveryFee: null, lines }), requestId: req.id }), 201);
+  assert.ok(near(r.total, seen.total), "the same total the client saw");
+  ok(await admin("PUT", "/system/settings/orders", orders));
+});
+
 console.log(failed ? `\n${failed} step(s) failed` : "\nCashier API: all passed");
 process.exit(failed ? 1 : 0);

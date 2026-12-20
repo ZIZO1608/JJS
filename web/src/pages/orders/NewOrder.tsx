@@ -395,7 +395,7 @@ export function NewOrderPage() {
       type: who === "trial" ? "trial" : who === "staff" ? "staff" : who === "internal" ? "internal" : "normal",
       employeeId: who === "staff" ? employeeId : null,
       fulfilment: who === "internal" ? "pickup" : fulfilment,
-      deliveryFee: fulfilment === "delivery" && fee !== "" && !Number.isNaN(num(fee)) ? num(fee) : null,
+      deliveryFee: fulfilment === "delivery" && fee !== "" && !Number.isNaN(num(fee)) ? fromTyped(num(fee), orderCur) : null,
       assignedTo: fulfilment === "delivery" && assignedTo ? assignedTo : null,
       methodId: noPay ? null : methodId,
       ...(can("orders", "edit") && !noPay && manualPct !== "" && num(manualPct) > 0 ? (manualMode === "pct" ? { manualDiscountPct: Math.min(100, num(manualPct)) } : { manualDiscountAmount: fromTyped(num(manualPct), orderCur) }) : {}),
@@ -954,14 +954,14 @@ export function NewOrderPage() {
                       <Field
                         label={tr("أجرة التوصيل", "Delivery fee")}
                         htmlFor="fee"
-                        hint={tr(`الافتراضي ${settings?.orders.defaultDeliveryFee ?? 0}`, `Default ${settings?.orders.defaultDeliveryFee ?? 0}`)}
+                        hint={tr(`الافتراضي ${money(settings?.orders.defaultDeliveryFee ?? 0, cur, lang)}`, `Default ${money(settings?.orders.defaultDeliveryFee ?? 0, cur, lang)}`)}
                       >
                         <TextInput
                           id="fee"
                           inputMode="decimal"
                           dir="ltr"
                           className="num"
-                          placeholder={String(settings?.orders.defaultDeliveryFee ?? 0)}
+                          placeholder={String(toTyped(settings?.orders.defaultDeliveryFee ?? 0, cur))}
                           value={fee}
                           onChange={(e) => setFee(e.target.value)}
                         />

@@ -4,7 +4,7 @@ import { Field, Select, Spinner } from "../../components/ui";
 import { post, put } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
-import { currencyChoices, money, num, startCurrency, type Currency } from "../../lib/format";
+import { currencyChoices, fromTyped, money, num, startCurrency, toTyped, typedCurrency, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useData } from "../../lib/useData";
 import { ActionDialog, Check, CurrencySelect, DeleteConfirm, NameFields, NumInput, RowActions, useSaver } from "../kit";
@@ -30,6 +30,7 @@ interface Plan {
   active: boolean;
 }
 interface Full {
+  defaultCurrency: Currency;
   loyalty: { enabled: boolean; buyQty: number; freeQty: number };
   orders: { defaultDeliveryFee: number; allowStacking: boolean; defaultPaymentTermsDays?: number; defaultReturnAction?: "restock" | "waste" };
   costing?: { targetMarginPct: number; priceAlertPct: number };
@@ -142,7 +143,7 @@ export function SalesTab() {
     const d = full.data;
     if (!d) return;
     setL({ enabled: d.loyalty.enabled, buyQty: String(d.loyalty.buyQty), freeQty: String(d.loyalty.freeQty) });
-    setO({ defaultDeliveryFee: String(d.orders.defaultDeliveryFee), allowStacking: d.orders.allowStacking, defaultPaymentTermsDays: String(d.orders.defaultPaymentTermsDays ?? 7), defaultReturnAction: d.orders.defaultReturnAction ?? "waste" });
+    setO({ defaultDeliveryFee: String(toTyped(d.orders.defaultDeliveryFee, d.defaultCurrency)), allowStacking: d.orders.allowStacking, defaultPaymentTermsDays: String(d.orders.defaultPaymentTermsDays ?? 7), defaultReturnAction: d.orders.defaultReturnAction ?? "waste" });
     if (d.costing) setC({ targetMarginPct: String(d.costing.targetMarginPct), priceAlertPct: String(d.costing.priceAlertPct) });
   }, [full.data]);
   if (!full.data || !tiers.data || !plans.data) return <Spinner />;
@@ -160,10 +161,10 @@ export function SalesTab() {
         can={edit}
         busy={ord.busy}
         onSave={async () =>
-          after(await ord.run(() => put("/system/settings/orders", { defaultDeliveryFee: num(o.defaultDeliveryFee) || 0, allowStacking: o.allowStacking, defaultPaymentTermsDays: Math.round(num(o.defaultPaymentTermsDays) || 0), defaultReturnAction: o.defaultReturnAction })))
+          after(await ord.run(() => put("/system/settings/orders", { defaultDeliveryFee: fromTyped(num(o.defaultDeliveryFee) || 0, full.data!.defaultCurrency), allowStacking: o.allowStacking, defaultPaymentTermsDays: Math.round(num(o.defaultPaymentTermsDays) || 0), defaultReturnAction: o.defaultReturnAction })))
         }
       >
-        <Field label={tr("رسم التوصيل الافتراضي", "Default delivery fee")} htmlFor="o-fee">
+        <Field label={`${tr("رسم التوصيل الافتراضي", "Default delivery fee")} (${typedCurrency(full.data.defaultCurrency) === "USD" ? "$" : tr("ل.س", "SYP")})`} htmlFor="o-fee">
           <NumInput id="o-fee" value={o.defaultDeliveryFee} onChange={(v) => setO({ ...o, defaultDeliveryFee: v })} />
         </Field>
         <Field label={tr("مدة السداد للزبون الجديد (أيام)", "Payment terms for new clients (days)")} htmlFor="o-t" hint={tr("0 = دفع فوري", "0 = pay on the spot")}>
