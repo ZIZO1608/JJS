@@ -10,7 +10,7 @@ import { InvoiceA4View, InvoiceEditBar, docTotals, type InvoiceDoc } from "./Inv
 import { useAppSettings, type AppSettings } from "../../lib/appSettings";
 import { money, qty as fq, showsUsd, today, usd, type Currency } from "../../lib/format";
 import { useI18n, type Lang } from "../../lib/i18n";
-import { desktop, getRoll, readDevicePrinters, receiptLinkUrl, setRoll, type PrintKind, type RollState } from "../../lib/print";
+import { desktop, getRoll, readDevicePrinters, receiptLinkUrl, setRoll, type PrintKind, type ReceiptHandoff, type RollState } from "../../lib/print";
 import { useData } from "../../lib/useData";
 import type { PeriodReport } from "../../lib/types";
 import { waLink } from "../distribution/common";
@@ -81,6 +81,24 @@ function usePrintOnce(ready: boolean, page: string) {
   }, [ready]);
 }
 
+/**
+ * Chrome ignores a hidden frame's own @page rule when the frame prints itself: it falls back to the driver's
+ * 82×200 mm paper and default margins, and prints the date, title and web address in them. So inside the cashier's
+ * frame the finished receipt goes up to the cashier page (see cashier/printer.tsx), which prints it at the exact size.
+ */
+function handToCashier(widthMm: number, heightMm: number) {
+  if (window.parent === window) return false;
+  const root = document.getElementById("print-root");
+  if (!root) return false;
+  try {
+    const msg: ReceiptHandoff = { type: "jjs-print", html: root.outerHTML, dir: root.closest("[dir]")?.getAttribute("dir") ?? "ltr", widthMm, heightMm };
+    window.parent.postMessage(msg, window.location.origin);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A label or receipt job: which printer it needs and its paper size. `heightMm: "auto"` measures the receipt. */
 interface Job {
   kind: PrintKind;
@@ -129,8 +147,10 @@ function useSmartPrint(ready: boolean, page: string, job: Job | null) {
     if (!job) return;
     const height = exactPage(job);
     if (!direct || !api) {
-      // browser (or no printer chosen): the print window opens at the right size; the hint says which printer to pick
       setStage("idle");
+      // inside the cashier's hidden frame: hand the receipt to the cashier page, which prints it itself
+      if (handToCashier(job.widthMm, height)) return;
+      // browser (or no printer chosen): the print window opens at the right size; the hint says which printer to pick
       window.print();
       return;
     }

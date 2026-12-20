@@ -106,3 +106,12 @@ export function waDigits(phone: string) {
   if (d.startsWith("0")) return `963${d.slice(1)}`;
   return d;
 }
+
+/** What the receipt page in the cashier's hidden frame sends up to be printed by the cashier page itself. */
+export interface ReceiptHandoff {
+  type: "jjs-print";
+  html: string;
+  dir: string;
+  widthMm: number;
+  heightMm: number;
+}
