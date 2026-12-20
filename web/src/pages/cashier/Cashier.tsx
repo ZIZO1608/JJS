@@ -315,6 +315,11 @@ export function CashierPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<{ id: string; number: number; total: number; currency: Currency } | null>(null);
   const [autoPrint, setAutoPrint] = useState(readAutoPrint);
+  /** What a walk-in customer handed over in cash: only for working out the change, never saved. */
+  const [received, setReceived] = useState("");
+  /** The basket line just added to: scrolled into view and lit up for a moment. */
+  const [flashKey, setFlashKey] = useState<string | null>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [fillRef, fillHeight] = useFillHeight(lang);
 
@@ -381,6 +386,15 @@ export function CashierPage() {
     return () => clearTimeout(t);
   }, [payload, b.lines.length, err]);
 
+  // the line just added comes into view and lights up briefly, even far down a long basket
+  useEffect(() => {
+    if (!flashKey) return;
+    const el = linesRef.current?.querySelector(`[data-key="${CSS.escape(flashKey)}"]`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const t = setTimeout(() => setFlashKey(null), 900);
+    return () => clearTimeout(t);
+  }, [flashKey, b.lines]);
+
   /* ----- basket actions ----- */
   const addLine = (productId: string, optionIds: string[], qty = 1) => {
     const key = keyOf(productId, optionIds);
@@ -388,6 +402,7 @@ export function CashierPage() {
       ...x,
       lines: x.lines.some((l) => l.key === key) ? x.lines.map((l) => (l.key === key ? { ...l, qty: Math.min(ORDER_QTY_MAX, l.qty + qty) } : l)) : [...x.lines, { key, productId, qty, optionIds }],
     }));
+    setFlashKey(key);
   };
   const tapProduct = (p: CatalogProduct) => (groupsFor(p).length ? setAddonsFor(p) : addLine(p.id, []));
   const setQty = (key: string, q: number) => setB((x) => ({ ...x, lines: q <= 0 ? x.lines.filter((l) => l.key !== key) : x.lines.map((l) => (l.key === key ? { ...l, qty: Math.min(ORDER_QTY_MAX, q) } : l)) }));
@@ -395,6 +410,7 @@ export function CashierPage() {
     // every new basket starts on cash, so a Sham Cash sale never carries over to the next customer by mistake
     setB(EMPTY);
     setSource({ kind: "new" });
+    setReceived("");
     setShowDiscount(false);
     setShowNote(false);
   };
@@ -574,11 +590,20 @@ export function CashierPage() {
   /* ----- keys: F2 search, F9 sell ----- */
   const sellRef = useRef(sell);
   sellRef.current = sell;
+  const holdKeyRef = useRef(() => {});
+  holdKeyRef.current = () => {
+    if (!b.lines.length || busy || source.kind === "request") return;
+    setHoldAsk(source.kind === "held" ? (heldQ.data?.rows.find((h) => h.id === source.id)?.label ?? "") : "");
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "F2") {
         e.preventDefault();
         searchRef.current?.focus();
+      } else if (e.key === "F4") {
+        e.preventDefault();
+        if (e.repeat || document.querySelector('[role="dialog"]')) return;
+        holdKeyRef.current();
       } else if (e.key === "F9") {
         e.preventDefault();
         // not on key repeat, and not behind an open window
@@ -624,6 +649,12 @@ export function CashierPage() {
             placeholder={tr("ابحث عن منتج بالاسم أو الكود… (F2)", "Search a product by name or code… (F2)")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && search) {
+                e.preventDefault();
+                setSearch("");
+              }
+            }}
           />
         </form>
         {!term && (
@@ -782,6 +813,26 @@ export function CashierPage() {
             ) : sold.length === 0 ? (
               <Empty text={tr("ما في مبيعات اليوم بعد", "No sales yet today")} />
             ) : (
+              <>
+              {(() => {
+                const live = sold.filter((o) => o.status !== "cancelled");
+                const sums = new Map<Currency, number>();
+                for (const o of live) sums.set(o.currency, (sums.get(o.currency) ?? 0) + o.total);
+                return (
+                  <div className="mb-1 flex flex-wrap items-baseline gap-x-3 rounded-lg bg-sunken px-3 py-2 text-sm">
+                    <span className="text-muted">
+                      <span className="num font-bold text-ink">{live.length}</span> {tr("فاتورة اليوم", "invoices today")}
+                    </span>
+                    <span className="ms-auto flex flex-wrap gap-x-3">
+                      {[...sums].map(([c, v]) => (
+                        <span key={c} className="num ltr text-base font-extrabold">
+                          {money(v, c, lang)}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                );
+              })()}
               <ul className="divide-y divide-line">
                 {sold.map((o) => {
                   const [ar, en, cls] = PAY_LABEL[o.paymentStatus];
@@ -807,6 +858,7 @@ export function CashierPage() {
                   );
                 })}
               </ul>
+              </>
             )}
           </div>
         )}
@@ -857,7 +909,7 @@ export function CashierPage() {
       )}
 
       {/* lines */}
-      <div className="min-h-[140px] flex-1 overflow-y-auto px-3">
+      <div ref={linesRef} className="min-h-[140px] flex-1 overflow-y-auto px-3">
         {b.lines.length === 0 ? (
           <div className="grid h-full place-items-center py-8 text-center text-muted">
             <div>
@@ -871,7 +923,7 @@ export function CashierPage() {
               const p = productById.get(l.productId);
               const ql = quote?.lines[i];
               return (
-                <li key={l.key} className="py-2">
+                <li key={l.key} data-key={l.key} className={`-mx-3 px-3 py-2 transition-colors duration-500 ${flashKey === l.key ? "bg-good/15" : ""}`}>
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold leading-tight">{p ? pick(p) : ql ? pick(ql) : "?"}</div>
@@ -1030,6 +1082,33 @@ export function CashierPage() {
             )}
           </div>
         )}
+        {method?.systemKey === "cash" && !b.clientId && quote && quote.total > 0 && (
+          <div className="flex items-center gap-2 text-sm">
+            <label htmlFor="received" className="shrink-0 text-muted">
+              💵 {tr("استلمت", "Received")}
+            </label>
+            <TextInput
+              id="received"
+              inputMode="decimal"
+              dir="ltr"
+              className="num !min-h-[38px] !py-1.5"
+              placeholder={toTyped(quote.total, cur).toLocaleString("en-US")}
+              value={received}
+              onChange={(e) => setReceived(e.target.value)}
+            />
+            {(() => {
+              if (received.trim() === "" || Number.isNaN(num(received))) return null;
+              const diff = fromTyped(num(received), cur) - quote.total;
+              const short = diff < -(cur === "SYP" ? 0.5 : 0.005);
+              return (
+                <span className={`shrink-0 text-end leading-tight ${short ? "text-bad" : "text-good"}`}>
+                  <span className="block text-[11px] font-semibold">{short ? tr("ناقص", "Short") : tr("رجّع للزبون", "Change")}</span>
+                  <span className="num ltr text-lg font-extrabold">{money(short ? -diff : Math.max(0, diff), cur, lang)}</span>
+                </span>
+              );
+            })()}
+          </div>
+        )}
         {creditWarn && <p className="text-sm font-semibold text-bad">{creditWarn}</p>}
 
         {/* discount + note */}
@@ -1135,10 +1214,16 @@ export function CashierPage() {
             onClick={() => setHoldAsk(source.kind === "held" ? (held.find((h) => h.id === source.id)?.label ?? "") : "")}
           >
             ⏸ {tr("انتظار", "Hold")}
+            <span className="ms-1.5 text-xs font-normal opacity-60">F4</span>
           </button>
           <button type="button" className="btn btn-primary min-h-[60px] flex-1 text-lg font-extrabold" disabled={!canSell} onClick={() => void sell()}>
-            {busy === "sell" ? tr("عم يحفظ…", "Saving…") : autoPrint ? tr("بيع وطباعة 🖨", "Sell & Print 🖨") : tr("بيع ✓", "Sell ✓")}
-            <span className="ms-2 text-xs font-normal opacity-70">F9</span>
+            <span className="flex flex-col items-center leading-tight">
+              <span>
+                {busy === "sell" ? tr("عم يحفظ…", "Saving…") : autoPrint ? tr("بيع وطباعة 🖨", "Sell & Print 🖨") : tr("بيع ✓", "Sell ✓")}
+                <span className="ms-2 text-xs font-normal opacity-70">F9</span>
+              </span>
+              {quote && quote.total > 0 && busy !== "sell" && <span className="num ltr text-sm font-bold opacity-90">{money(quote.total, cur, lang)}</span>}
+            </span>
           </button>
         </div>
         <label className="mt-2 flex items-center gap-2 text-xs text-muted">
