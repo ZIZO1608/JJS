@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "../lib/i18n";
+import { G } from "./Glyph";
 import { Empty } from "./ui";
 
 export interface Column<T> {
@@ -90,7 +91,7 @@ export function DataTable<T>({
                     {c.sortValue ? (
                       <button className="inline-flex items-center gap-1 hover:text-ink" onClick={() => toggleSort(c.key)}>
                         {c.header}
-                        <span aria-hidden>{sort?.key === c.key ? (sort.dir === 1 ? "▲" : "▼") : "↕"}</span>
+                        {sort?.key === c.key ? <G n="arrow-up" className={`text-[.85em] ${sort.dir === 1 ? "" : "rotate-180"}`} /> : <G n="sort" className="text-[.85em] opacity-50" />}
                       </button>
                     ) : (
                       c.header

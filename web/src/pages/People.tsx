@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { DataTable, type Column } from "../components/DataTable";
+import { G } from "../components/Glyph";
 import { DiscountInput, discountLabel, readDiscount, type DiscountMode } from "../components/DiscountInput";
 import { Stat, Tabs } from "../components/Tabs";
 import { ConfirmDialog, Empty, Field, Modal, PageHeader, Select, Spinner, TextInput } from "../components/ui";
@@ -491,7 +492,7 @@ function PayrollTab() {
         </Field>
         {data?.status === "paid" ? (
           <span className="chip mb-2">
-            ✓ {tr("مدفوعة", "Paid")} {data.run?.paidAt ? fmtDate(data.run.paidAt, true) : ""}
+            <G n="check" /> {tr("مدفوعة", "Paid")} {data.run?.paidAt ? fmtDate(data.run.paidAt, true) : ""}
           </span>
         ) : (
           can("people", "edit") &&

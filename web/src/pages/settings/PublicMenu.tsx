@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Field, Spinner, TextInput } from "../../components/ui";
+import { G } from "../../components/Glyph";
 import { put } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
@@ -62,7 +63,7 @@ export function PublicMenuTab() {
           </div>
           {cur.data?.enabled && (
             <a className="btn" href="/menu" target="_blank" rel="noreferrer">
-              {tr("افتح الصفحة ↗", "Open the page ↗")}
+              {tr("افتح الصفحة", "Open the page")} <G n="external" />
             </a>
           )}
         </div>

@@ -12,6 +12,7 @@ import type { Lookup } from "../../lib/types";
 import { DeliverDialog } from "../deliveries/Deliveries";
 import { ReturnDialog } from "../distribution/common";
 import { Confirm, discountWords, lineRuleWords, PortalBadge, payStatusLabel, statusLabel, timeOf, typeLabel, type OrderDetail, type OrderRow } from "./shared";
+import { G } from "../../components/Glyph";
 
 interface DueRow {
   id: string;
@@ -69,7 +70,7 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
               ))}
             {o.status !== "cancelled" && o.type === "normal" && can("orders", "edit") && (
               <button className="btn" disabled={busy} onClick={() => setReturning(true)}>
-                ↩ {tr("رجعت الطلبية", "Came back")}
+                <G n="undo" /> {tr("رجعت الطلبية", "Came back")}
               </button>
             )}
             <button className="btn" onClick={onClose}>
@@ -132,7 +133,7 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
                     )}
                     {(l.discount ?? 0) > 0 && (
                       <div className="text-xs font-semibold text-good">
-                        🏷️ {lineRuleWords(l.discountRule, (n) => money(n, o.currency, lang), tr)} · −<span className="num ltr">{money(l.discount ?? 0, o.currency, lang)}</span>
+                        <G n="tag" /> {lineRuleWords(l.discountRule, (n) => money(n, o.currency, lang), tr)} · −<span className="num ltr">{money(l.discount ?? 0, o.currency, lang)}</span>
                       </div>
                     )}
                   </td>
@@ -155,7 +156,7 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
             <dd className="num ltr text-end">{money(o.subtotal, o.currency, lang)}</dd>
             {(o.lineDiscount ?? 0) > 0 && (
               <>
-                <dt className="text-muted">🏷️ {tr("خصم على الأصناف", "Item discounts")}</dt>
+                <dt className="text-muted"><G n="tag" /> {tr("خصم على الأصناف", "Item discounts")}</dt>
                 <dd className="num ltr text-end">−{money(o.lineDiscount ?? 0, o.currency, lang)}</dd>
               </>
             )}
@@ -447,7 +448,7 @@ export function OrdersPage() {
                           <>
                             {tr("توصيل", "Delivery")}
                             {o.assignedName && <span className="text-muted"> · {o.assignedName}</span>}
-                            {o.status === "delivered" && <span className="ms-1 text-good">✓</span>}
+                            {o.status === "delivered" && <G n="check" className="ms-1 text-good" />}
                           </>
                         ) : (
                           <span className="text-muted">{tr("استلام", "Pickup")}</span>

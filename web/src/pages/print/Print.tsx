@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { INVOICE_TEMPLATE_DEFAULTS, readInvoiceTemplate, type InvoiceTemplate } from "@shared/invoiceTemplate";
 import { put } from "../../lib/api";
 import { useToast } from "../../lib/toast";
+import { G } from "../../components/Glyph";
 import { InvoiceA4View, InvoiceEditBar, docTotals, type InvoiceDoc } from "./InvoiceA4";
 import { useAppSettings, type AppSettings } from "../../lib/appSettings";
 import { money, qty as fq, showsUsd, today, usd, type Currency } from "../../lib/format";
@@ -273,8 +274,8 @@ function PrintStatus({
     return (
       <div className="no-print fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
         <div className="card grid w-full max-w-sm gap-3 text-center">
-          <div className="text-4xl" aria-hidden>
-            🔄
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-brand/10 text-3xl text-brand" aria-hidden>
+            <G n="refresh" />
           </div>
           <h2 className="text-lg font-bold">{tr("بدّل الرول أولاً", "Swap the roll first")}</h2>
           <p className="text-sm">
@@ -306,7 +307,11 @@ function PrintStatus({
   return (
     <div className={`no-print mx-2 mb-3 rounded-lg bg-sunken px-3 py-2 text-center text-sm font-semibold ${tone}`} role="status">
       {stage === "printing" && tr(`عم يطبع على ${device}…`, `Printing on ${device}…`)}
-      {stage === "done" && tr(`انبعتت على ${device} ✓`, `Sent to ${device} ✓`)}
+      {stage === "done" && (
+        <>
+          <G n="check" /> {tr(`انبعتت على ${device}`, `Sent to ${device}`)}
+        </>
+      )}
       {stage === "error" && (
         <>
           {tr("ما زبطت الطباعة", "Printing didn't work")}: {error || "—"}
@@ -445,7 +450,15 @@ export function PrintReceipt() {
           ))}
         </div>
         <button className={`btn px-3 py-1.5 ${editing ? "btn-primary" : ""}`} onClick={() => setEditing(!editing)}>
-          {editing ? ui.tr("✓ خلص التعديل", "✓ Done editing") : ui.tr("✏️ عدّل الفاتورة", "✏️ Edit invoice")}
+          {editing ? (
+            <>
+              <G n="check" /> {ui.tr("خلص التعديل", "Done editing")}
+            </>
+          ) : (
+            <>
+              <G n="pencil" /> {ui.tr("عدّل الفاتورة", "Edit invoice")}
+            </>
+          )}
         </button>
         {rc.client?.phone && (
           <a className="btn px-3 py-1.5" href={waLink(rc.client.phone, summary)} target="_blank" rel="noreferrer">

@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import { useI18n } from "../lib/i18n";
 import { platform, pushState, sendTestPush, turnOffPush, turnOnPush, type PushAs, type PushState } from "../lib/push";
 import { useToast } from "../lib/toast";
+import { G, GlyphBadge, type GlyphName } from "./Glyph";
 
 /**
- * "Turn on notifications 🔔" for this device, with its state: on / off / blocked / not supported,
+ * "Turn on notifications" for this device, with its state: on / off / blocked / not supported,
  * and on an iPhone outside the Home Screen app, "add it to the Home Screen first".
  */
 export function PushCard({
@@ -51,13 +52,13 @@ export function PushCard({
     run(async () => {
       const s = await turnOnPush(as);
       setState(s);
-      if (s === "on") toast(tr("تمام ✓ رح توصلك الإشعارات على هالجهاز", "Done ✓ this device will get notifications"));
+      if (s === "on") toast(tr("تمام، رح توصلك الإشعارات على هالجهاز", "Done, this device will get notifications"));
     });
   const off = () => run(async () => setState(await turnOffPush(as)));
   const test = () =>
     run(async () => {
       await sendTestPush(as);
-      toast(tr("انبعت إشعار تجربة، لازم يوصلك هلق 🔔", "Test sent, it should arrive in a moment 🔔"));
+      toast(tr("انبعت إشعار تجربة، لازم يوصلك هلق", "Test sent, it should arrive in a moment"));
     });
 
   if (state === null || (hideWhenOn && state === "on")) return null;
@@ -67,11 +68,10 @@ export function PushCard({
       {tr("شوف الشرح خطوة بخطوة", "See the step-by-step guide")}
     </Link>
   );
-  const box = (emoji: string, title: string, body: ReactNode, tone = "bg-sunken/70") => (
+  const badgeSize = compact ? "!h-8 !w-8 !text-base" : "";
+  const box = (glyph: GlyphName, badge: "brand" | "mute" | "bad", title: string, body: ReactNode, tone = "bg-sunken/70") => (
     <div className={`flex items-start gap-3 rounded-2xl ${tone} ${pad} ${className}`}>
-      <span className={compact ? "text-xl" : "text-2xl"} aria-hidden>
-        {emoji}
-      </span>
+      <GlyphBadge n={glyph} tone={badge} className={badgeSize} />
       <div className="min-w-0 flex-1">
         <div className="font-bold">{title}</div>
         <div className="mt-0.5 text-muted">{body}</div>
@@ -81,7 +81,8 @@ export function PushCard({
 
   if (state === "needs-install")
     return box(
-      "📲",
+      "install",
+      "brand",
       tr("أول شي ضيف التطبيق على الشاشة الرئيسية", "First add the app to your Home Screen"),
       <>
         {tr(
@@ -93,7 +94,8 @@ export function PushCard({
     );
   if (state === "unsupported")
     return box(
-      "🔕",
+      "bell-off",
+      "mute",
       tr("هالمتصفح ما بيدعم الإشعارات", "This browser can't show notifications"),
       <>
         {tr("جرّب Chrome على أندرويد أو الكمبيوتر. ", "Try Chrome on Android or a computer. ")}
@@ -106,9 +108,10 @@ export function PushCard({
         ? tr("افتح الإعدادات ← الإشعارات ← JJ's ← فعّل «السماح بالإشعارات».", "Open Settings → Notifications → JJ's → turn on Allow Notifications.")
         : platform() === "android"
           ? tr("اضغط مطوّل على أيقونة JJ's ← معلومات التطبيق ← الإشعارات ← شغّلها.", "Long-press the JJ's icon → App info → Notifications → turn them on.")
-          : tr("اضغط على القفل 🔒 جنب العنوان ← الإشعارات ← سماح، وبعدين حدّث الصفحة.", "Click the lock 🔒 next to the address → Notifications → Allow, then reload the page.");
+          : tr("اضغط على القفل جنب العنوان ← الإشعارات ← سماح، وبعدين حدّث الصفحة.", "Click the lock next to the address → Notifications → Allow, then reload the page.");
     return box(
-      "🚫",
+      "ban",
+      "bad",
       tr("الإشعارات مسكّرة على هالجهاز", "Notifications are blocked on this device"),
       <>
         {how} {guide}
@@ -120,9 +123,7 @@ export function PushCard({
     return (
       <div className={`rounded-2xl border-2 border-brand/40 bg-brand/5 ${pad} ${className}`}>
         <div className="flex items-start gap-3">
-          <span className={compact ? "text-xl" : "text-2xl"} aria-hidden>
-            🔔
-          </span>
+          <GlyphBadge n="bell" tone="brand" className={badgeSize} />
           <div className="min-w-0 flex-1">
             <div className="font-bold">{tr("خلّي الإشعارات توصلك", "Get notified")}</div>
             <div className="mt-0.5 text-muted">
@@ -136,16 +137,14 @@ export function PushCard({
           </div>
         </div>
         <button className={`btn btn-primary mt-3 w-full ${compact ? "" : "!py-3 text-base"}`} disabled={busy} onClick={() => void on()}>
-          {busy ? "…" : tr("شغّل الإشعارات 🔔", "Turn on notifications 🔔")}
+          {busy ? "…" : <><G n="bell" /> {tr("شغّل الإشعارات", "Turn on notifications")}</>}
         </button>
       </div>
     );
   return (
     <div className={`rounded-2xl bg-good/10 ${pad} ${className}`}>
       <div className="flex items-center gap-3">
-        <span className={compact ? "text-xl" : "text-2xl"} aria-hidden>
-          ✅
-        </span>
+        <GlyphBadge n="check" tone="good" className={badgeSize} />
         <div className="min-w-0 flex-1 font-bold">{tr("الإشعارات شغّالة على هالجهاز", "Notifications are on for this device")}</div>
       </div>
       <div className="mt-2 flex flex-wrap gap-2">

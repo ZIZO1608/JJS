@@ -48,7 +48,7 @@ function RuleDialog({ rule, onClose, onSaved }: { rule: DiscountRule | null; onC
       const body = { ...f, nameEn: f.nameEn.trim() || f.nameAr.trim(), minQty: min, amountPerPiece: per };
       if (rule) await put(`/clients/discount-rules/${rule.id}`, body);
       else await post("/clients/discount-rules", body);
-      toast(tr("انحفظ ✓", "Saved ✓"));
+      toast(tr("انحفظ", "Saved"));
       onSaved();
     } catch (e) {
       if (e instanceof ApiError && e.issues) setErrors(fieldErrors(e));

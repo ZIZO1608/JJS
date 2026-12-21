@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Modal } from "../../components/ui";
 import { fromTyped, money, num, toTyped, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { G, type GlyphName } from "../../components/Glyph";
 
 /** A discount on one cart line: a percentage, an amount off each piece, or a new price for each piece. */
 export interface LineDiscount {
@@ -19,10 +20,10 @@ export function offEach(d: LineDiscount | null | undefined, unitPrice: number) {
   return Math.max(0, unitPrice - d.value);
 }
 
-/** The small coloured tag a discounted line wears: "−10%", "🎁", "−2,000", "@15,000". */
+/** The small coloured tag a discounted line wears: "−10%", a gift icon, "−2,000", "@15,000". */
 export function DiscountTag({ d, currency }: { d: LineDiscount; currency: Currency }) {
   const { lang } = useI18n();
-  const text = d.kind === "pct" ? (d.value >= 100 ? "🎁" : `−${d.value}%`) : d.kind === "off" ? `−${money(d.value, currency, lang)}` : `@${money(d.value, currency, lang)}`;
+  const text = d.kind === "pct" ? (d.value >= 100 ? <G n="gift" /> : `−${d.value}%`) : d.kind === "off" ? `−${money(d.value, currency, lang)}` : `@${money(d.value, currency, lang)}`;
   return <span className="num ltr inline-block rounded-full bg-good/15 px-2 py-0.5 text-[11px] font-bold text-good">{text}</span>;
 }
 
@@ -72,15 +73,15 @@ export function LineDiscountDialog({
   const saving = off * paid;
   const pctOf = unitPrice > 0 ? Math.round((off / unitPrice) * 100) : 0;
 
-  const modes: { k: LineDiscount["kind"]; ar: string; en: string; icon: string }[] = [
-    { k: "pct", ar: "نسبة", en: "Percent", icon: "%" },
-    { k: "off", ar: "حسم عالقطعة", en: "Off each", icon: "−" },
-    { k: "price", ar: "سعر جديد", en: "New price", icon: "✎" },
+  const modes: { k: LineDiscount["kind"]; ar: string; en: string; icon: GlyphName }[] = [
+    { k: "pct", ar: "نسبة", en: "Percent", icon: "percent" },
+    { k: "off", ar: "حسم عالقطعة", en: "Off each", icon: "minus" },
+    { k: "price", ar: "سعر جديد", en: "New price", icon: "pencil" },
   ];
 
   return (
     <Modal
-      title={`🏷️ ${tr("خصم على", "Discount on")} ${name}`}
+      title={`${tr("خصم على", "Discount on")} ${name}`}
       onClose={onClose}
       footer={
         <>
@@ -122,7 +123,7 @@ export function LineDiscountDialog({
               }}
               className={`rounded-lg px-2 py-2 text-sm font-bold transition-all ${kind === x.k ? "bg-surface text-brand shadow-sm" : "text-muted hover:text-ink"}`}
             >
-              <span className="me-1 opacity-70">{x.icon}</span>
+              <G n={x.icon} className="me-1 opacity-70" />
               {tr(x.ar, x.en)}
             </button>
           ))}
@@ -145,7 +146,7 @@ export function LineDiscountDialog({
               onClick={() => setText("100")}
               className={`rounded-full border px-3 py-1 text-sm font-bold transition-all active:scale-95 ${typed && value === 100 ? "border-good bg-good text-bg" : "border-line hover:border-good hover:text-good"}`}
             >
-              🎁 {tr("هدية", "Gift")}
+              <G n="gift" /> {tr("هدية", "Gift")}
             </button>
           </div>
         )}
@@ -181,7 +182,7 @@ export function LineDiscountDialog({
           </div>
           {saving > 0 && (
             <p className="mt-2 text-center font-bold text-good">
-              🎉 {tr("وفّر الزبون", "The client saves")} <span className="num ltr">{m(saving)}</span>
+              <G n="party" /> {tr("وفّر الزبون", "The client saves")} <span className="num ltr">{m(saving)}</span>
               {kind !== "pct" && pctOf > 0 && <span className="num ms-1 text-xs opacity-80">({pctOf}%)</span>}
             </p>
           )}

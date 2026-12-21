@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Modal } from "../../components/ui";
 import type { Currency } from "../../lib/format";
+import { G } from "../../components/Glyph";
 
 /** An order as the list/detail endpoints return it. */
 export interface OrderRow {
@@ -82,7 +83,7 @@ type Tr = (ar: string, en: string) => string;
 
 /** "tier:10%,subscription:5%" → "Favourite client 10% · Subscription 5%" */
 /** Marks an order a client sent from the portal. */
-export const PortalBadge = ({ label }: { label: string }) => <span className="ms-1.5 inline-block rounded-full bg-brand/15 px-2 py-0.5 align-middle text-[11px] font-bold text-brand no-underline">📱 {label}</span>;
+export const PortalBadge = ({ label }: { label: string }) => <span className="ms-1.5 inline-block rounded-full bg-brand/15 px-2 py-0.5 align-middle text-[11px] font-bold text-brand no-underline"><G n="mobile" /> {label}</span>;
 
 export function discountWords(reason: string, tr: Tr) {
   if (!reason) return "";
@@ -122,7 +123,7 @@ export function lineRuleWords(rule: string | undefined, fmt: (n: number) => stri
   const [kind, raw] = rule.split(":");
   const v = Number(raw);
   if (!Number.isFinite(v)) return "";
-  if (kind === "pct") return v >= 100 ? tr("هدية 🎁", "Gift 🎁") : `${v}%`;
+  if (kind === "pct") return v >= 100 ? tr("هدية", "Gift") : `${v}%`;
   if (kind === "off") return `−${fmt(v)} ${tr("عالقطعة", "each")}`;
   if (kind === "price") return `${tr("بسعر", "at")} ${fmt(v)}`;
   return "";

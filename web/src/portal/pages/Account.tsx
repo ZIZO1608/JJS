@@ -6,6 +6,7 @@ import { SupportLink } from "../../components/SupportLink";
 import { Field, TextInput } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { G } from "../../components/Glyph";
 import { usePortalAuth } from "../auth";
 import { readSent, SignupCard, WhatsAppButton } from "./Signup";
 
@@ -79,7 +80,7 @@ export function LoginPage({ startSignup = false }: { startSignup?: boolean }) {
         <p className="mt-4 text-center text-sm text-faint">{tr("نسيت كلمة المرور؟ تواصل مع المحل.", "Forgot your password? Contact the shop.")}</p>
         {sent ? (
           <div className="mt-4 rounded-2xl border border-good/30 bg-good/10 p-4 text-center">
-            <div className="font-bold">{tr(`طلبك واصل يا ${sent.name} ✓`, `We got your request, ${sent.name} ✓`)}</div>
+            <div className="font-bold"><G n="check" className="text-good" /> {tr(`طلبك واصل يا ${sent.name}`, `We got your request, ${sent.name}`)}</div>
             <p className="mb-3 mt-1 text-sm text-muted">{tr("ناطرين رسالتك عواتساب لنبعتلك اسم المستخدم وكلمة المرور.", "We're waiting for your WhatsApp message to send your username and password.")}</p>
             <WhatsAppButton number={business?.whatsapp ?? ""} text={sent.text} label={tr("ابعت الرسالة عواتساب", "Send the WhatsApp message")} />
           </div>
@@ -87,7 +88,7 @@ export function LoginPage({ startSignup = false }: { startSignup?: boolean }) {
           <div className="mt-5 border-t border-line pt-5 text-center">
             <div className="text-sm text-muted">{tr("ما عندك حساب لسّا؟", "No account yet?")}</div>
             <button type="button" className="btn mt-2 w-full !py-3 text-base font-bold" onClick={() => setSignup(true)}>
-              {tr("✨ اطلب حساب جديد", "✨ Request an account")}
+              <G n="sparkle" className="text-brand" /> {tr("اطلب حساب جديد", "Request an account")}
             </button>
           </div>
         )}
@@ -118,15 +119,15 @@ export function AccountPage() {
         <LangToggle />
       </div>
       <div className="card flex items-start gap-3 rounded-3xl text-sm">
-        <span className="text-xl" aria-hidden>
-          🔐
+        <span className="text-xl text-brand" aria-hidden>
+          <G n="lock" />
         </span>
         <span className="text-muted">{tr("كلمة المرور من المحل. إذا بدك تغيّرها أو نسيتها، احكينا عواتساب.", "Your password is set by the shop. To change it or if you forgot it, message us on WhatsApp.")}</span>
       </div>
       <SupportLink className="!rounded-3xl" />
       <InstallButton className="w-full !py-3" />
       <Link to="/portal/install" className="btn w-full !py-3">
-        📲 {tr("شرح التثبيت والإشعارات", "Install & notifications guide")}
+        <G n="install" /> {tr("شرح التثبيت والإشعارات", "Install & notifications guide")}
       </Link>
       <button className="btn w-full !py-3 text-bad" onClick={() => void logout()}>
         {tr("تسجيل الخروج", "Sign out")}

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { DataTable } from "../components/DataTable";
+import { G } from "../components/Glyph";
 import { DiscountInput, readDiscount, type DiscountMode } from "../components/DiscountInput";
 import { Tabs } from "../components/Tabs";
 import { Empty, Field, Modal, PageHeader, Select, Spinner, TextInput } from "../components/ui";
@@ -457,7 +458,7 @@ function NewTab() {
                 />
               </Field>
               <button className="btn btn-ghost btn-danger px-2 py-2" aria-label={tr("حذف السطر", "Remove line")} onClick={() => setLines(lines.length > 1 ? lines.filter((_, j) => j !== i) : [emptyLine()])}>
-                ✕
+                <G n="x" />
               </button>
               {pack && (
                 <div className="md:col-span-4">

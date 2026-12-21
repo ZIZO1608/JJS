@@ -5,6 +5,8 @@ import { QtySelect, Spinner } from "../../components/ui";
 import { post, put } from "../../lib/api";
 import { money, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { G, GlyphBadge, type GlyphName } from "../../components/Glyph";
+import { Illus } from "../../components/Illus";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import { discountWords } from "../../pages/orders/shared";
@@ -133,7 +135,7 @@ function OptionsSheet({ product, groups, onAdd, onClose }: { product: MenuProduc
                   <button key={o.id} onClick={() => toggle(g, o.id)} aria-pressed={on} className={`flex items-center justify-between rounded-xl border-2 px-3.5 py-2.5 text-start ${on ? "border-brand bg-brand/10" : "border-line"}`}>
                     <span className="flex items-center gap-2.5">
                       <span className={`grid h-5 w-5 place-items-center ${g.maxSelect === 1 ? "rounded-full" : "rounded-md"} border-2 text-[11px] ${on ? "border-brand bg-brand text-white" : "border-line"}`} aria-hidden>
-                        {on ? "✓" : ""}
+                        {on ? <G n="check" /> : ""}
                       </span>
                       {pick(o)}
                     </span>
@@ -152,18 +154,16 @@ function OptionsSheet({ product, groups, onAdd, onClose }: { product: MenuProduc
 /** For clients the shop prices by hand: what happens after they send their list. */
 function PriceSteps() {
   const { tr } = useI18n();
-  const steps = [
-    { icon: "📝", title: tr("ابعت طلبك", "Send your list"), sub: tr("بدون أسعار، بس الكميات", "Just the items and amounts") },
-    { icon: "🔔", title: tr("بتوصلك الأسعار", "Get your prices"), sub: tr("إشعار فوري من المحل", "A notification from the shop") },
-    { icon: "✅", title: tr("وافق ونحنا منجهّز", "Approve and we make it"), sub: tr("ما في شي بينعمل قبل موافقتك", "Nothing is made before you approve") },
+  const steps: { icon: GlyphName; title: string; sub: string }[] = [
+    { icon: "note", title: tr("ابعت طلبك", "Send your list"), sub: tr("بدون أسعار، بس الكميات", "Just the items and amounts") },
+    { icon: "bell", title: tr("بتوصلك الأسعار", "Get your prices"), sub: tr("إشعار فوري من المحل", "A notification from the shop") },
+    { icon: "check", title: tr("وافق ونحنا منجهّز", "Approve and we make it"), sub: tr("ما في شي بينعمل قبل موافقتك", "Nothing is made before you approve") },
   ];
   return (
     <ol className="grid gap-2 rounded-2xl bg-brand/10 p-4">
       {steps.map((st, i) => (
         <li key={i} className="flex items-center gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-lg shadow-sm" aria-hidden>
-            {st.icon}
-          </span>
+          <GlyphBadge n={st.icon} tone={i === 2 ? "good" : "brand"} className="!bg-surface shadow-sm" />
           <span className="min-w-0">
             <span className="block text-sm font-bold">
               <span className="num">{i + 1}.</span> {st.title}
@@ -176,13 +176,13 @@ function PriceSteps() {
   );
 }
 
-function Toggle<K extends string>({ value, onChange, items }: { value: K; onChange: (k: K) => void; items: { key: K; icon: string; label: string; sub?: string }[] }) {
+function Toggle<K extends string>({ value, onChange, items }: { value: K; onChange: (k: K) => void; items: { key: K; icon: GlyphName; label: string; sub?: string }[] }) {
   return (
     <div className="grid grid-cols-2 gap-2">
       {items.map((it) => (
         <button key={it.key} onClick={() => onChange(it.key)} aria-pressed={value === it.key} className={`rounded-2xl border-2 p-3 text-start ${value === it.key ? "border-brand bg-brand/10" : "border-line"}`}>
-          <div className="text-xl" aria-hidden>
-            {it.icon}
+          <div className={`text-xl ${value === it.key ? "text-brand" : "text-muted"}`} aria-hidden>
+            <G n={it.icon} />
           </div>
           <div className="mt-1 font-bold leading-tight">{it.label}</div>
           {it.sub && <div className="text-xs text-muted">{it.sub}</div>}
@@ -253,17 +253,17 @@ export function NewOrderPage() {
   if (sent) {
     return (
       <div className="flex flex-col items-center py-10 text-center">
-        <div className="portal-pop grid h-24 w-24 place-items-center rounded-full bg-good/15 text-5xl" aria-hidden>
-          ✓
+        <div className="portal-pop">
+          <Illus name="done" className="h-28 w-32" />
         </div>
         <h1 className="mt-5 text-2xl font-bold">{editId ? tr("وصل تعديلك للمحل!", "Your change reached the shop!") : sent.needsPrice ? tr("وصل طلبك للمحل!", "Your list reached the shop!") : tr("تم إرسال طلبك!", "Order sent!")}</h1>
         <p className="mt-2 max-w-xs text-muted">
           {editId
             ? sent.editOf
-              ? tr(`المحل لازم يوافق على تعديل الفاتورة #${sent.editOf}. لحتى يوافق بتضل الفاتورة متل ما هي، ورح يوصلك إشعار 🔔.`, `The shop approves your change to invoice #${sent.editOf} first. Until then the invoice stays as it is; you'll get a notification 🔔.`)
-              : tr(`طلب #${sent.number} رجع للمحل ليوافق عليه من جديد. رح يوصلك إشعار 🔔.`, `Order #${sent.number} went back to the shop to approve again. You'll get a notification 🔔.`)
+              ? tr(`المحل لازم يوافق على تعديل الفاتورة #${sent.editOf}. لحتى يوافق بتضل الفاتورة متل ما هي، ورح يوصلك إشعار.`, `The shop approves your change to invoice #${sent.editOf} first. Until then the invoice stays as it is; you'll get a notification.`)
+              : tr(`طلب #${sent.number} رجع للمحل ليوافق عليه من جديد. رح يوصلك إشعار.`, `Order #${sent.number} went back to the shop to approve again. You'll get a notification.`)
             : sent.needsPrice
-            ? tr(`المحل عم يجهّز أسعار طلب #${sent.number}. رح يوصلك إشعار 🔔 لتشوفها وتوافق.`, `The shop is pricing request #${sent.number}. You'll get a notification 🔔 to see the prices and approve them.`)
+            ? tr(`المحل عم يجهّز أسعار طلب #${sent.number}. رح يوصلك إشعار لتشوفها وتوافق.`, `The shop is pricing request #${sent.number}. You'll get a notification to see the prices and approve them.`)
             : tr(`طلب #${sent.number} بانتظار موافقة المحل. سنرسل لك إشعاراً فور الرد.`, `Request #${sent.number} is waiting for the shop. You'll get a notification as soon as they answer.`)}
         </p>
         <div className="mt-6 grid w-full max-w-xs gap-2">
@@ -343,7 +343,7 @@ export function NewOrderPage() {
             return (
               <div key={p.id} className={`flex flex-col overflow-hidden rounded-2xl border bg-surface ${q ? "border-brand ring-1 ring-brand" : "border-line"}`}>
                 <button className="relative block aspect-[4/3] w-full bg-sunken" onClick={() => tapProduct(p)} aria-label={pick(p)}>
-                  {p.photo ? <img src={p.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl" aria-hidden>🥪</span>}
+                  {p.photo ? <img src={p.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center" aria-hidden><Illus name="food" className="h-16 w-20" /></span>}
                   {q > 0 && <span className="absolute end-2 top-2 grid h-7 min-w-7 place-items-center rounded-full bg-brand px-1.5 text-sm font-bold text-white num">{q}</span>}
                   {p.special && <span className="absolute start-2 top-2 rounded-full bg-good px-2 py-0.5 text-xs font-bold text-white">{tr("سعرك", "Your price")}</span>}
                 </button>
@@ -370,7 +370,7 @@ export function NewOrderPage() {
         <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 px-4">
           {showPrices && quote?.volume?.next && (
             <div className="portal-pop mx-auto mb-2 w-full max-w-xl rounded-2xl bg-brand px-4 py-2.5 text-center text-sm font-bold text-white shadow-lg">
-              🎯 {tr(`زيد ${quote.volume.next.missing} قطعة وبتاخد حسم ${m(quote.volume.next.perPiece, quote.currency)} على كل قطعة!`, `Add ${quote.volume.next.missing} more and get ${m(quote.volume.next.perPiece, quote.currency)} off every piece!`)}
+              <G n="target" /> {tr(`زيد ${quote.volume.next.missing} قطعة وبتاخد حسم ${m(quote.volume.next.perPiece, quote.currency)} على كل قطعة!`, `Add ${quote.volume.next.missing} more and get ${m(quote.volume.next.perPiece, quote.currency)} off every piece!`)}
             </div>
           )}
           <button onClick={() => setCheckout(true)} className="portal-pop mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-ink px-5 py-3.5 text-bg shadow-xl active:scale-[0.99]">
@@ -378,7 +378,7 @@ export function NewOrderPage() {
               <span className="grid h-7 min-w-7 place-items-center rounded-full bg-brand px-1.5 text-sm text-white num">{count}</span>
               {tr("عرض السلة", "View cart")}
             </span>
-            {showPrices ? <span className="font-bold num ltr">{quote ? m(quote.total, quote.currency) : "…"}</span> : <span className="text-sm font-bold">💰 {tr("اطلب الأسعار", "Ask for prices")}</span>}
+            {showPrices ? <span className="font-bold num ltr">{quote ? m(quote.total, quote.currency) : "…"}</span> : <span className="text-sm font-bold"><G n="coins" /> {tr("اطلب الأسعار", "Ask for prices")}</span>}
           </button>
         </div>
       )}
@@ -404,7 +404,7 @@ export function NewOrderPage() {
               {sending ? (
                 "…"
               ) : !showPrices ? (
-                <>💰 {tr("ابعت واطلب الأسعار", "Send & ask for prices")}</>
+                <><G n="coins" /> {tr("ابعت واطلب الأسعار", "Send & ask for prices")}</>
               ) : (
                 <>
                   {editId ? tr("ابعت التعديل", "Send change") : tr("أرسل الطلب", "Send order")} · <span className="num ltr">{quote ? m(quote.total, quote.currency) : ""}</span>
@@ -430,7 +430,7 @@ export function NewOrderPage() {
                     )}
                     {ql && (ql.listPrice ?? 0) > ql.unitPrice + 0.0001 && (
                       <div className="text-xs font-semibold text-good">
-                        🏷 {tr("سعرك الخاص", "Your special price")}: <s className="num ltr opacity-70">{m(ql.listPrice!, quote!.currency)}</s> → <span className="num ltr">{m(ql.unitPrice, quote!.currency)}</span> ({tr("نزل", "−")}{" "}
+                        <G n="tag" /> {tr("سعرك الخاص", "Your special price")}: <s className="num ltr opacity-70">{m(ql.listPrice!, quote!.currency)}</s> → <span className="num ltr">{m(ql.unitPrice, quote!.currency)}</span> ({tr("نزل", "−")}{" "}
                         <span className="num ltr">{m(ql.listPrice! - ql.unitPrice, quote!.currency)}</span> {tr("عالقطعة", "each")})
                       </div>
                     )}
@@ -447,8 +447,8 @@ export function NewOrderPage() {
             value={fulfilment}
             onChange={setFulfilment}
             items={[
-              { key: "pickup", icon: "🛍️", label: tr("استلام من المحل", "Pick up") },
-              { key: "delivery", icon: "🛵", label: tr("توصيل", "Delivery") },
+              { key: "pickup", icon: "bag", label: tr("استلام من المحل", "Pick up") },
+              { key: "delivery", icon: "scooter", label: tr("توصيل", "Delivery") },
             ]}
           />
 
@@ -458,8 +458,8 @@ export function NewOrderPage() {
             value={payment}
             onChange={setPayment}
             items={[
-              { key: "on_account", icon: "📒", label: tr("على الحساب", "On my account"), sub: tr("يُضاف لرصيدك", "Added to your balance") },
-              { key: "on_delivery", icon: "💵", label: tr("عند الاستلام", "Pay on delivery"), sub: tr("ادفع عند الاستلام", "Pay when you receive it") },
+              { key: "on_account", icon: "book", label: tr("على الحساب", "On my account"), sub: tr("يُضاف لرصيدك", "Added to your balance") },
+              { key: "on_delivery", icon: "cash", label: tr("عند الاستلام", "Pay on delivery"), sub: tr("ادفع عند الاستلام", "Pay when you receive it") },
             ]}
           />}
 
@@ -525,7 +525,7 @@ function Deals({ quote }: { quote: Quote }) {
     <div className="mt-5 grid gap-2">
       {quote.discount > 0 && (
         <div className="rounded-2xl border border-good/30 bg-good/10 p-3 text-sm">
-          <div className="font-bold text-good">🎉 {tr("المحل عملك خصم", "The shop gave you a discount")}</div>
+          <div className="font-bold text-good"><G n="party" /> {tr("المحل عملك خصم", "The shop gave you a discount")}</div>
           {quote.discountReason && <div className="mt-0.5 text-muted">{discountWords(quote.discountReason, tr)}</div>}
           <div className="mt-1">
             {tr("وفّرت", "You save")} <b className="num ltr">{m(quote.discount)}</b>
@@ -538,14 +538,14 @@ function Deals({ quote }: { quote: Quote }) {
           </div>
           {v?.applied && (
             <div className="mt-1 text-good">
-              ✓ {pick(v.applied)}: <span className="num ltr">−{m(v.applied.perPiece)}</span> {tr("عالقطعة", "each")}
+              <G n="check" /> {pick(v.applied)}: <span className="num ltr">−{m(v.applied.perPiece)}</span> {tr("عالقطعة", "each")}
             </div>
           )}
         </div>
       )}
       {v?.next && (
         <div className="rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm">
-          <div className="font-bold">🎯 {tr(`باقي ${v.next.missing} قطعة للحسم!`, `${v.next.missing} more pieces to a discount!`)}</div>
+          <div className="font-bold"><G n="target" className="text-brand" /> {tr(`باقي ${v.next.missing} قطعة للحسم!`, `${v.next.missing} more pieces to a discount!`)}</div>
           <div className="mt-0.5">
             {tr(
               `إذا وصّيت ${v.next.minQty} قطعة أو أكتر، بتاخد ${m(v.next.perPiece)} حسم على كل قطعة (بتوفّر ${m(v.next.saving)}).`,

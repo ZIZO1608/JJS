@@ -3,6 +3,8 @@ import { useI18n } from "../lib/i18n";
 import { isStandalone, platform, type Platform, type PushAs } from "../lib/push";
 import { useInstall } from "./InstallButton";
 import { PushCard } from "./PushCard";
+import { G, GlyphBadge, type GlyphName } from "./Glyph";
+import { Illus } from "./Illus";
 
 /** Safari's share button, drawn so people recognise it. */
 const ShareGlyph = () => (
@@ -34,7 +36,7 @@ function Steps({ steps }: { steps: Step[] }) {
       {steps.map((s, i) => (
         <li key={i} className="flex items-center gap-3 rounded-2xl bg-sunken/60 p-3">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-white num">{i + 1}</span>
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface text-2xl shadow-sm" aria-hidden>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface text-xl text-brand shadow-sm" aria-hidden>
             {s.icon}
           </span>
           <span className="min-w-0 flex-1 leading-relaxed">{s.text}</span>
@@ -66,10 +68,10 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
   const appName = as === "client" ? "JJ's" : "JJ's ERP";
   const arrow = tr("←", "→");
 
-  const sections: { id: Platform; emoji: string; title: string; body: ReactNode }[] = [
+  const sections: { id: Platform; glyph: GlyphName; title: string; body: ReactNode }[] = [
     {
       id: "ios",
-      emoji: "📱",
+      glyph: "mobile",
       title: tr("آيفون / آيباد", "iPhone / iPad"),
       body: (
         <>
@@ -82,7 +84,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
           <Part title={tr("ثبّت التطبيق", "Install the app")}>
             <Steps
               steps={[
-                { icon: "🧭", text: tr("افتح الموقع بمتصفح Safari (مو Chrome).", "Open this site in Safari (not Chrome).") },
+                { icon: <G n="compass" />, text: tr("افتح الموقع بمتصفح Safari (مو Chrome).", "Open this site in Safari (not Chrome).") },
                 {
                   icon: <ShareGlyph />,
                   text: (
@@ -92,7 +94,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
                   ),
                 },
                 {
-                  icon: "➕",
+                  icon: <G n="plus" />,
                   text: (
                     <>
                       {tr("انزل لتحت واختار", "Scroll down and choose")} <Key>{tr("إضافة إلى الشاشة الرئيسية", "Add to Home Screen")}</Key>
@@ -100,7 +102,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
                   ),
                 },
                 {
-                  icon: "✅",
+                  icon: <G n="check" />,
                   text: (
                     <>
                       {tr("اضغط", "Tap")} <Key>{tr("إضافة", "Add")}</Key>{" "}
@@ -114,18 +116,20 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
           <Part title={tr("شغّل الإشعارات", "Turn on notifications")}>
             <Steps
               steps={[
-                { icon: "👆", text: tr(`سكّر Safari وافتح التطبيق من أيقونة ${appName} الجديدة.`, `Close Safari and open the app from the new ${appName} icon.`) },
+                { icon: <G n="tap" />, text: tr(`سكّر Safari وافتح التطبيق من أيقونة ${appName} الجديدة.`, `Close Safari and open the app from the new ${appName} icon.`) },
                 {
-                  icon: "🔔",
+                  icon: <G n="bell" />,
                   text: (
                     <>
-                      {tr("اضغط", "Tap")} <Key>{tr("شغّل الإشعارات 🔔", "Turn on notifications 🔔")}</Key>{" "}
+                      {tr("اضغط", "Tap")} <Key>
+                        <G n="bell" /> {tr("شغّل الإشعارات", "Turn on notifications")}
+                      </Key>{" "}
                       {tr(as === "client" ? "بصفحة حسابي." : "من جرس الإشعارات فوق.", as === "client" ? "on the Account page." : "in the bell menu at the top.")}
                     </>
                   ),
                 },
                 {
-                  icon: "👍",
+                  icon: <G n="thumb" />,
                   text: (
                     <>
                       {tr("لما يسألك الآيفون اضغط", "When the iPhone asks, tap")} <Key>{tr("السماح", "Allow")}</Key>
@@ -139,16 +143,16 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
             <Steps
               steps={[
                 {
-                  icon: "⚙️",
+                  icon: <G n="gear" />,
                   text: (
                     <>
                       {tr("افتح", "Open")} <Key>{tr("الإعدادات", "Settings")}</Key> {arrow} <Key>{tr("الإشعارات", "Notifications")}</Key>
                     </>
                   ),
                 },
-                { icon: "🔎", text: tr(`دوّر على ${appName} بالقائمة واضغط عليه.`, `Find ${appName} in the list and tap it.`) },
+                { icon: <G n="search" />, text: tr(`دوّر على ${appName} بالقائمة واضغط عليه.`, `Find ${appName} in the list and tap it.`) },
                 {
-                  icon: "🟢",
+                  icon: <G n="check" />,
                   text: (
                     <>
                       {tr("شغّل", "Turn on")} <Key>{tr("السماح بالإشعارات", "Allow Notifications")}</Key> {tr("وشغّل الأصوات كمان.", "and Sounds too.")}
@@ -163,14 +167,14 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
     },
     {
       id: "android",
-      emoji: "🤖",
+      glyph: "mobile",
       title: tr("أندرويد", "Android"),
       body: (
         <>
           <Part title={tr("ثبّت التطبيق", "Install the app")}>
             <Steps
               steps={[
-                { icon: "🌐", text: tr("افتح الموقع بمتصفح Chrome.", "Open this site in Chrome.") },
+                { icon: <G n="globe" />, text: tr("افتح الموقع بمتصفح Chrome.", "Open this site in Chrome.") },
                 {
                   icon: "⋮",
                   text: (
@@ -180,7 +184,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
                   ),
                 },
                 {
-                  icon: "📲",
+                  icon: <G n="install" />,
                   text: (
                     <>
                       {tr("اختار", "Choose")} <Key>{tr("تثبيت التطبيق", "Install app")}</Key> {tr("أو", "or")} <Key>{tr("إضافة إلى الشاشة الرئيسية", "Add to Home screen")}</Key>
@@ -188,7 +192,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
                   ),
                 },
                 {
-                  icon: "✅",
+                  icon: <G n="check" />,
                   text: (
                     <>
                       {tr("اضغط", "Tap")} <Key>{tr("تثبيت", "Install")}</Key> {tr(`— بتطلع أيقونة ${appName} بين تطبيقاتك.`, `— the ${appName} icon appears with your apps.`)}
@@ -201,18 +205,20 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
           <Part title={tr("شغّل الإشعارات", "Turn on notifications")}>
             <Steps
               steps={[
-                { icon: "👆", text: tr(`افتح التطبيق من أيقونة ${appName}.`, `Open the app from the ${appName} icon.`) },
+                { icon: <G n="tap" />, text: tr(`افتح التطبيق من أيقونة ${appName}.`, `Open the app from the ${appName} icon.`) },
                 {
-                  icon: "🔔",
+                  icon: <G n="bell" />,
                   text: (
                     <>
-                      {tr("اضغط", "Tap")} <Key>{tr("شغّل الإشعارات 🔔", "Turn on notifications 🔔")}</Key>{" "}
+                      {tr("اضغط", "Tap")} <Key>
+                        <G n="bell" /> {tr("شغّل الإشعارات", "Turn on notifications")}
+                      </Key>{" "}
                       {tr(as === "client" ? "بصفحة حسابي." : "من جرس الإشعارات فوق.", as === "client" ? "on the Account page." : "in the bell menu at the top.")}
                     </>
                   ),
                 },
                 {
-                  icon: "👍",
+                  icon: <G n="thumb" />,
                   text: (
                     <>
                       {tr("لما يسألك التلفون اضغط", "When the phone asks, tap")} <Key>{tr("سماح", "Allow")}</Key>
@@ -226,7 +232,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
             <Steps
               steps={[
                 {
-                  icon: "👇",
+                  icon: <G n="tap" />,
                   text: (
                     <>
                       {tr(`اضغط مطوّل على أيقونة ${appName} واختار`, `Long-press the ${appName} icon and choose`)} <Key>{tr("معلومات التطبيق", "App info")}</Key> ⓘ
@@ -234,7 +240,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
                   ),
                 },
                 {
-                  icon: "🔔",
+                  icon: <G n="bell" />,
                   text: (
                     <>
                       {tr("ادخل على", "Open")} <Key>{tr("الإشعارات", "Notifications")}</Key> {tr("وشغّلها كلها.", "and turn them all on.")}
@@ -242,10 +248,10 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
                   ),
                 },
                 {
-                  icon: "🌐",
+                  icon: <G n="globe" />,
                   text: (
                     <>
-                      {tr("أو من Chrome: القفل 🔒 جنب العنوان", "Or in Chrome: the lock 🔒 next to the address")} {arrow} <Key>{tr("الأذونات", "Permissions")}</Key> {arrow}{" "}
+                      {tr("أو من Chrome: القفل", "Or in Chrome: the lock")} <G n="lock" /> {tr("جنب العنوان", "next to the address")} {arrow} <Key>{tr("الأذونات", "Permissions")}</Key> {arrow}{" "}
                       <Key>{tr("الإشعارات", "Notifications")}</Key> {arrow} <Key>{tr("سماح", "Allow")}</Key>
                     </>
                   ),
@@ -258,32 +264,32 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
     },
     {
       id: "desktop",
-      emoji: "💻",
+      glyph: "laptop",
       title: tr("الكمبيوتر", "Computer"),
       body: (
         <>
           <Part title={tr("ثبّت التطبيق", "Install the app")}>
             <Steps
               steps={[
-                { icon: "🌐", text: tr("افتح الموقع بمتصفح Chrome أو Edge.", "Open this site in Chrome or Edge.") },
+                { icon: <G n="globe" />, text: tr("افتح الموقع بمتصفح Chrome أو Edge.", "Open this site in Chrome or Edge.") },
                 {
-                  icon: "🖥️",
+                  icon: <G n="monitor" />,
                   text: (
                     <>
-                      {tr("اضغط أيقونة التثبيت", "Click the install icon")} <Key>⊕ / 🖥️⬇</Key> {tr("بآخر شريط العنوان، أو القائمة", "at the end of the address bar, or the menu")}{" "}
+                      {tr("اضغط أيقونة التثبيت", "Click the install icon")} <Key>⊕ / <G n="download" /></Key> {tr("بآخر شريط العنوان، أو القائمة", "at the end of the address bar, or the menu")}{" "}
                       <Key>⋮</Key>
                     </>
                   ),
                 },
                 {
-                  icon: "📥",
+                  icon: <G n="download" />,
                   text: (
                     <>
                       {tr("اختار", "Choose")} <Key>{tr(`تثبيت ${appName}`, `Install ${appName}`)}</Key>
                     </>
                   ),
                 },
-                { icon: "✅", text: tr("بيفتح كبرنامج لحاله، وبتطلع أيقونته على سطح المكتب.", "It opens as its own app, with an icon on the desktop.") },
+                { icon: <G n="check" />, text: tr("بيفتح كبرنامج لحاله، وبتطلع أيقونته على سطح المكتب.", "It opens as its own app, with an icon on the desktop.") },
               ]}
             />
           </Part>
@@ -291,16 +297,18 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
             <Steps
               steps={[
                 {
-                  icon: "🔔",
+                  icon: <G n="bell" />,
                   text: (
                     <>
-                      {tr("اضغط", "Click")} <Key>{tr("شغّل الإشعارات 🔔", "Turn on notifications 🔔")}</Key>{" "}
+                      {tr("اضغط", "Click")} <Key>
+                        <G n="bell" /> {tr("شغّل الإشعارات", "Turn on notifications")}
+                      </Key>{" "}
                       {tr(as === "client" ? "بصفحة حسابي." : "من جرس الإشعارات فوق.", as === "client" ? "on the Account page." : "in the bell menu at the top.")}
                     </>
                   ),
                 },
                 {
-                  icon: "👍",
+                  icon: <G n="thumb" />,
                   text: (
                     <>
                       {tr("لما يسألك المتصفح اضغط", "When the browser asks, click")} <Key>{tr("سماح", "Allow")}</Key>
@@ -308,7 +316,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
                   ),
                 },
                 {
-                  icon: "🔊",
+                  icon: <G n="speaker" />,
                   text: tr("خلّي صوت الكمبيوتر شغّال، وبويندوز تأكد إنو «عدم الإزعاج» مطفي.", "Keep the computer's sound on, and on Windows make sure Do Not Disturb is off."),
                 },
               ]}
@@ -317,16 +325,23 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
           <Part title={tr("إذا كانت الإشعارات مسكّرة", "If notifications are blocked")}>
             <Steps
               steps={[
-                { icon: "🔒", text: tr("اضغط على القفل 🔒 (أو ⚙️) جنب عنوان الموقع.", "Click the lock 🔒 (or ⚙️) next to the site address.") },
                 {
-                  icon: "🔔",
+                  icon: <G n="lock" />,
+                  text: (
+                    <>
+                      {tr("اضغط على القفل", "Click the lock")} <G n="lock" /> {tr("(أو", "(or")} <G n="gear" />{tr(") جنب عنوان الموقع.", ") next to the site address.")}
+                    </>
+                  ),
+                },
+                {
+                  icon: <G n="bell" />,
                   text: (
                     <>
                       {tr("حط", "Set")} <Key>{tr("الإشعارات", "Notifications")}</Key> {tr("على", "to")} <Key>{tr("سماح", "Allow")}</Key>
                     </>
                   ),
                 },
-                { icon: "🔄", text: tr("حدّث الصفحة واضغط «شغّل الإشعارات» مرة تانية.", "Reload the page and click “Turn on notifications” again.") },
+                { icon: <G n="refresh" />, text: tr("حدّث الصفحة واضغط «شغّل الإشعارات» مرة تانية.", "Reload the page and click “Turn on notifications” again.") },
               ]}
             />
           </Part>
@@ -340,9 +355,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
   return (
     <div className="mx-auto grid max-w-xl gap-4">
       <div className="text-center">
-        <div className="text-5xl" aria-hidden>
-          📲🔔
-        </div>
+        <Illus name="install" className="h-24 w-28" />
         <h1 className="mt-2 text-xl font-bold">{tr("ثبّت التطبيق وشغّل الإشعارات", "Install the app and turn on notifications")}</h1>
         <p className="mt-1 text-muted">{tr("خطوات بسيطة، دقيقة وحدة بتخلص.", "A few simple steps, done in a minute.")}</p>
       </div>
@@ -357,9 +370,7 @@ export function InstallGuide({ as, push = true }: { as: PushAs; push?: boolean }
       {ordered.map((s) => (
         <section key={s.id} className="card rounded-3xl !p-0">
           <button className="flex w-full items-center gap-3 p-4 text-start" onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id}>
-            <span className="text-3xl" aria-hidden>
-              {s.emoji}
-            </span>
+            <GlyphBadge n={s.glyph} tone={s.id === here ? "brand" : "mute"} className="!h-11 !w-11 !text-xl" />
             <span className="min-w-0 flex-1">
               <span className="block text-lg font-bold">{s.title}</span>
               {s.id === here && <span className="block text-xs font-semibold text-brand">{tr("جهازك هذا", "This device")}</span>}

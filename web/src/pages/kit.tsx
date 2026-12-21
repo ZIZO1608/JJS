@@ -1,5 +1,6 @@
 /* Small building blocks shared by the menu, materials, purchasing, costing and settings screens. */
 import { useState, type ReactNode } from "react";
+import { G } from "../components/Glyph";
 import { ConfirmDialog, Field, Modal, Select, TextInput } from "../components/ui";
 import { ApiError, del } from "../lib/api";
 import { UNIT_LABEL, currencyChoices, displayRate, money, num, qty as fmtQty, showsUsd, usd, type Currency } from "../lib/format";
@@ -264,7 +265,7 @@ export function RecipeEditor({ lines, setLines, items, seeCost }: { lines: Recip
                       set(i, { small: !l.small, qty: Number.isFinite(q) && l.qty !== "" ? String(l.small ? q / 1000 : Math.round(q * 1000 * 1000) / 1000) : l.qty });
                     }}
                   >
-                    {l.small ? smallUnit(it.unitCode, lang) : unitOf(it.unitCode, lang)} ⇄
+                    {l.small ? smallUnit(it.unitCode, lang) : unitOf(it.unitCode, lang)} <G n="swap" />
                   </button>
                 ) : (
                   <span className="shrink-0 px-1 text-xs text-faint">{it ? unitOf(it.unitCode, lang) : ""}</span>
@@ -272,7 +273,7 @@ export function RecipeEditor({ lines, setLines, items, seeCost }: { lines: Recip
               </div>
               <NumInput value={l.wastePct} onChange={(v) => set(i, { wastePct: v })} placeholder="0" />
               <button className="btn btn-ghost btn-danger px-2 py-1" aria-label={tr("حذف السطر", "Remove line")} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
-                ✕
+                <G n="x" />
               </button>
               {seeCost && it && baseQty(l) > 0 && (
                 <span className="col-span-4 -mt-1 text-xs text-faint">

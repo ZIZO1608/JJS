@@ -6,6 +6,7 @@ import { useToast } from "../lib/toast";
 import type { CashBox, PaymentMethod } from "../lib/types";
 import { useData } from "../lib/useData";
 import { Field, Modal, Spinner, TextInput } from "./ui";
+import { G, type GlyphName } from "./Glyph";
 
 interface MyMoney {
   rate: number | null;
@@ -54,8 +55,8 @@ function ActionDialog({ action, rate, onClose, onDone }: { action: Action; rate:
   const [busy, setBusy] = useState(false);
   const choices =
     action.kind === "client"
-      ? (methods.data?.rows ?? []).filter((m) => m.kind === "box" && m.active).map((m) => ({ id: m.id, label: pick(m), icon: m.systemKey === "cash" ? "💵" : m.systemKey === "sham" ? "📱" : "💳" }))
-      : (boxes.data?.rows ?? []).filter((b) => b.active && b.kind !== "rep").map((b) => ({ id: b.id, label: `${pick(b)}${b.balance !== null ? ` · ${money(b.balance, b.currency, lang)}` : ""}`, icon: b.kind === "wallet" ? "📱" : "💵" }));
+      ? (methods.data?.rows ?? []).filter((m) => m.kind === "box" && m.active).map((m) => ({ id: m.id, label: pick(m), icon: (m.systemKey === "cash" ? "cash" : m.systemKey === "sham" ? "mobile" : "card") as GlyphName }))
+      : (boxes.data?.rows ?? []).filter((b) => b.active && b.kind !== "rep").map((b) => ({ id: b.id, label: `${pick(b)}${b.balance !== null ? ` · ${money(b.balance, b.currency, lang)}` : ""}`, icon: (b.kind === "wallet" ? "mobile" : "cash") as GlyphName }));
   const chosen = pickId || choices[0]?.id || "";
   const n = num(amount);
   const ready = !!chosen && (action.kind === "expense" || n > 0);
@@ -71,7 +72,7 @@ function ActionDialog({ action, rate, onClose, onDone }: { action: Action; rate:
       if (action.kind === "client") await post(`/clients/${action.refId}/payments`, { amount: n, currency, methodId: chosen, note });
       else if (action.kind === "supplier") await post(`/purchases/suppliers/${action.refId}/pay`, { amount: n, currency, boxId: chosen, note });
       else await post(`/expenses/${action.refId}/pay`, { boxId: chosen });
-      toast(tr("انسجّل ✓", "Recorded ✓"));
+      toast(tr("انسجّل", "Recorded"));
       onDone();
     } catch (e) {
       toast(err(e), "error");
@@ -100,9 +101,7 @@ function ActionDialog({ action, rate, onClose, onDone }: { action: Action; rate:
           <div className="grid grid-cols-2 gap-2">
             {choices.map((c) => (
               <button key={c.id} type="button" onClick={() => setPickId(c.id)} aria-pressed={chosen === c.id} className={`rounded-xl border-2 p-2.5 text-start text-sm font-bold ${chosen === c.id ? "border-brand bg-brand/5" : "border-line hover:border-muted"}`}>
-                <span className="me-1" aria-hidden>
-                  {c.icon}
-                </span>
+                <G n={c.icon} className="me-1 text-brand" />
                 {c.label}
               </button>
             ))}
@@ -194,7 +193,7 @@ function Line({ sign, label, value, tone, open, onToggle }: { sign: "+" | "−";
 }
 
 /** One big side of the cloud: what comes in from clients, or what goes out to suppliers. */
-function Side({ tone, icon, title, hint, total, rate, children }: { tone: "good" | "bad"; icon: string; title: string; hint: string; total: number; rate: number | null; children: ReactNode }) {
+function Side({ tone, icon, title, hint, total, rate, children }: { tone: "good" | "bad"; icon: ReactNode; title: string; hint: string; total: number; rate: number | null; children: ReactNode }) {
   const { lang } = useI18n();
   return (
     <section className={`rounded-2xl border p-4 ${tone === "good" ? "border-good/40 bg-good/5" : "border-bad/40 bg-bad/5"}`}>
@@ -248,7 +247,19 @@ function Details({ section, onAction }: { section: Section; onAction: (a: Action
                   className="btn mt-1 px-2.5 py-1 text-xs"
                   onClick={() => onAction({ kind: section === "clients" ? "client" : section === "suppliers" ? "supplier" : "expense", refId: d.refId!, who: title, amountUsd: d.amount })}
                 >
-                  {section === "clients" ? `💵 ${tr("سجّل دفعة", "Record a payment")}` : section === "suppliers" ? `💸 ${tr("ادفع للمورّد", "Pay supplier")}` : `✓ ${tr("ادفعو", "Pay it")}`}
+                  {section === "clients" ? (
+                    <>
+                      <G n="cash" /> {tr("سجّل دفعة", "Record a payment")}
+                    </>
+                  ) : section === "suppliers" ? (
+                    <>
+                      <G n="cash" /> {tr("ادفع للمورّد", "Pay supplier")}
+                    </>
+                  ) : (
+                    <>
+                      <G n="check" /> {tr("ادفعو", "Pay it")}
+                    </>
+                  )}
                 </button>
               )}
             </li>
@@ -291,13 +302,13 @@ function MoneyCloudDialog({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="mb-4 grid gap-3">
-            <Side tone="good" icon="⬇️" title={tr("رح آخد من الزبائن", "To get from clients")} hint={tr("ديون الزبائن والبضاعة اللي عندهم", "What clients owe and goods they hold")} total={data.clientsOweUsd + data.goodsAtShopsUsd} rate={data.rate}>
+            <Side tone="good" icon={<G n="arrow-up" className="rotate-180" />} title={tr("رح آخد من الزبائن", "To get from clients")} hint={tr("ديون الزبائن والبضاعة اللي عندهم", "What clients owe and goods they hold")} total={data.clientsOweUsd + data.goodsAtShopsUsd} rate={data.rate}>
               <Line sign="+" label={tr("ديون على الزبائن", "Clients owe you")} value={data.clientsOweUsd} {...line("clients")} />
               {opened === "clients" && <Details key={`c${version}`} section="clients" onAction={setAction} />}
               <Line sign="+" label={tr("بضاعة بالمحلات (أمانة)", "Goods at shops (consignment)")} value={data.goodsAtShopsUsd} {...line("goods")} />
               {opened === "goods" && <Details key={`g${version}`} section="goods" onAction={setAction} />}
             </Side>
-            <Side tone="bad" icon="⬆️" title={tr("رح أعطي للموردين", "To give to suppliers")} hint={tr("اللي لازم ندفعو للموردين", "What we still have to pay suppliers")} total={data.weOweUsd} rate={data.rate}>
+            <Side tone="bad" icon={<G n="arrow-up" />} title={tr("رح أعطي للموردين", "To give to suppliers")} hint={tr("اللي لازم ندفعو للموردين", "What we still have to pay suppliers")} total={data.weOweUsd} rate={data.rate}>
               <Line sign="−" label={tr("علينا للموردين", "We owe suppliers")} value={data.weOweUsd} tone={data.weOweUsd > 0 ? "bad" : undefined} {...line("suppliers")} />
               {opened === "suppliers" && <Details key={`s${version}`} section="suppliers" onAction={setAction} />}
             </Side>

@@ -6,6 +6,8 @@ import { PushCard } from "../../components/PushCard";
 import { Spinner } from "../../components/ui";
 import type { Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { G } from "../../components/Glyph";
+import { Illus } from "../../components/Illus";
 import { useData } from "../../lib/useData";
 import type { PortalClient } from "../auth";
 import { stageOf, StageChip, useAgo, useMoney, useRefreshOn, useRequestMoney, type PortalRequest } from "../shared";
@@ -70,7 +72,7 @@ function InstallCard() {
       <button onClick={() => void install()} className="flex items-center gap-4 rounded-3xl bg-ink p-4 text-start text-bg transition-transform active:scale-[0.98]">
         <img src="/icon-192.png" alt="" className="h-14 w-14 shrink-0 rounded-2xl bg-white p-1" />
         <span className="min-w-0 flex-1">
-          <span className="block font-bold">{tr("ثبّت تطبيق JJ's 📲", "Install the JJ's app 📲")}</span>
+          <span className="block font-bold"><G n="install" className="text-brand" /> {tr("ثبّت تطبيق JJ's", "Install the JJ's app")}</span>
           <span className="block text-sm opacity-75">{tr("أيقونة على هاتفك أو الكمبيوتر، واطلب بضغطة واحدة", "An icon on your phone or computer — order in one tap")}</span>
         </span>
         <span className="rounded-full bg-brand px-3.5 py-2 text-sm font-bold text-white">{tr("تثبيت", "Install")}</span>
@@ -100,8 +102,8 @@ export function HomePage() {
       {/* prices the shop sent: the one thing that needs the client now */}
       {data.quotesWaiting.map((q) => (
         <Link key={q.id} to={`/portal/orders/${q.id}`} className="portal-glow portal-pop flex items-center gap-4 rounded-3xl border-2 border-brand bg-surface p-4 transition-transform active:scale-[0.98]">
-          <span className="portal-coin grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand/15 text-3xl" aria-hidden>
-            💰
+          <span className="portal-coin grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand/15 text-3xl text-brand" aria-hidden>
+            <G n="coins" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-bold">{tr(`أسعار طلبك #${q.number} جاهزة!`, `Prices for order #${q.number} are ready!`)}</span>
@@ -115,12 +117,12 @@ export function HomePage() {
 
       {/* greeting + balance */}
       <section className="portal-hero relative overflow-hidden rounded-3xl p-5 text-white shadow-lg shadow-brand/20">
-        <div className="text-sm text-white/80">{greet} 👋</div>
+        <div className="text-sm text-white/80">{greet} <G n="wave" /></div>
         <div className="mt-0.5 truncate text-2xl font-bold">{data.client.name}</div>
         <div className="mt-5 flex items-end justify-between gap-3">
           <div>
             <div className="text-xs text-white/75">{owes ? tr("المبلغ المستحق عليك", "You owe") : credit ? tr("رصيدك لدينا", "Your credit") : tr("حسابك", "Your account")}</div>
-            <div className="mt-1 text-3xl font-bold num ltr text-start">{owes || credit ? m(Math.abs(data.balanceUsd)) : tr("لا ديون ✓", "All clear ✓")}</div>
+            <div className="mt-1 text-3xl font-bold num ltr text-start">{owes || credit ? m(Math.abs(data.balanceUsd)) : <>{tr("لا ديون", "All clear")} <G n="check" /></>}</div>
           </div>
           <div className="text-end text-xs text-white/80">
             <div className="num">
@@ -139,7 +141,7 @@ export function HomePage() {
           <div className="text-sm text-muted">{data.showPrices ? tr("اختر من القائمة بأسعارك الخاصة", "Pick from the menu at your prices") : tr("اختر طلبك والمحل بيبعتلك الأسعار", "Pick your items and the shop sends you prices")}</div>
         </div>
         <span className="grid h-12 w-12 place-items-center rounded-full bg-brand text-2xl text-white" aria-hidden>
-          +
+          <G n="plus" />
         </span>
       </Link>
 
@@ -161,8 +163,8 @@ export function HomePage() {
           </Link>
         ) : (
           <Link to="/portal/subscription" className="card flex items-center gap-4 rounded-3xl p-5">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-sunken text-2xl" aria-hidden>
-              ⭐
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand/10 text-2xl text-brand" aria-hidden>
+              <G n="star" />
             </span>
             <div className="min-w-0">
               <div className="font-bold">{data.pendingSubscriptionRequest ? tr("طلب الاشتراك قيد المراجعة", "Plan request under review") : tr("وفّر مع اشتراك شهري", "Save with a monthly plan")}</div>
@@ -176,13 +178,13 @@ export function HomePage() {
           <div className="card rounded-3xl p-5">
             <div className="flex items-center justify-between">
               <div className="font-bold">{tr("بطاقة الولاء", "Loyalty card")}</div>
-              {loy.available > 0 && <span className="rounded-full bg-good/15 px-2.5 py-0.5 text-xs font-bold text-good">🎁 {tr(`${loy.available} مجاناً`, `${loy.available} free`)}</span>}
+              {loy.available > 0 && <span className="rounded-full bg-good/15 px-2.5 py-0.5 text-xs font-bold text-good"><G n="gift" /> {tr(`${loy.available} مجاناً`, `${loy.available} free`)}</span>}
             </div>
             {loy.buyQty <= 12 ? (
               <div className="mt-3 flex flex-wrap gap-1.5" aria-label={`${loy.progress}/${loy.buyQty}`}>
                 {Array.from({ length: loy.buyQty }, (_, i) => (
                   <span key={i} className={`grid h-7 w-7 place-items-center rounded-full text-xs ${i < loy.progress ? "bg-brand text-white" : "border-2 border-dashed border-line text-faint"}`} aria-hidden>
-                    {i < loy.progress ? "✓" : ""}
+                    {i < loy.progress ? <G n="check" /> : ""}
                   </span>
                 ))}
               </div>
@@ -212,7 +214,10 @@ export function HomePage() {
           )}
         </div>
         {data.requests.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-line px-4 py-8 text-center text-faint">{tr("لا طلبات بعد. ابدأ بأول طلب!", "No orders yet. Place your first one!")}</div>
+          <div className="rounded-3xl border border-dashed border-line px-4 py-8 text-center text-faint">
+            <Illus name="basket" className="mb-2 h-16 w-20" />
+            {tr("لا طلبات بعد. ابدأ بأول طلب!", "No orders yet. Place your first one!")}
+          </div>
         ) : (
           <div className="grid gap-2">
             {data.requests.map((r) => (
@@ -229,8 +234,8 @@ export function RequestRow({ r, ago, money }: { r: PortalRequest; ago: string; m
   const { tr } = useI18n();
   return (
     <Link to={`/portal/orders/${r.id}`} className={`card flex items-center gap-3 rounded-2xl p-3.5 transition-colors hover:border-brand/40 ${r.status === "quoted" ? "!border-brand" : ""}`}>
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sunken text-lg" aria-hidden>
-        {r.fulfilment === "delivery" ? "🛵" : "🛍️"}
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sunken text-lg text-muted" aria-hidden>
+        <G n={r.fulfilment === "delivery" ? "scooter" : "bag"} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -240,8 +245,8 @@ export function RequestRow({ r, ago, money }: { r: PortalRequest; ago: string; m
         <div className="truncate text-sm text-faint">
           {r.itemsCount} {tr("قطعة", "items")} · {ago}
         </div>
-        {r.editOf && <div className="truncate text-xs font-semibold text-brand">✎ {tr(`تعديل الفاتورة #${r.editOf.number}`, `Change of invoice #${r.editOf.number}`)}</div>}
-        {!r.editOf && r.editedAt && <div className="truncate text-xs font-semibold text-brand">✎ {tr("معدّل", "Edited")}</div>}
+        {r.editOf && <div className="truncate text-xs font-semibold text-brand"><G n="pencil" /> {tr(`تعديل الفاتورة #${r.editOf.number}`, `Change of invoice #${r.editOf.number}`)}</div>}
+        {!r.editOf && r.editedAt && <div className="truncate text-xs font-semibold text-brand"><G n="pencil" /> {tr("معدّل", "Edited")}</div>}
       </div>
       <div className="font-bold num ltr">{money}</div>
     </Link>

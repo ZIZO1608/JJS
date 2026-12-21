@@ -11,6 +11,7 @@ import type { PaymentMethod } from "../../lib/types";
 import { useData } from "../../lib/useData";
 import { NumInput } from "../kit";
 import { PortalBadge } from "../orders/shared";
+import { G, GlyphBadge, type GlyphName } from "../../components/Glyph";
 
 interface DeliveryRow {
   id: string;
@@ -86,7 +87,7 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
     try {
       const collection = owes ? { mode, currency, methodId: mode === "none" ? null : chosenMethod, ...(mode === "part" ? { amount: typed } : {}) } : undefined;
       await post(`/orders/${order.id}/deliver`, { ...(collection ? { collection } : {}) });
-      toast(mode === "none" && owes ? tr("انسجل التسليم، والمبلغ صار دين على الزبون", "Delivered. The amount is now on the client's account") : tr("تم التسليم ✓", "Delivered ✓"));
+      toast(mode === "none" && owes ? tr("انسجل التسليم، والمبلغ صار دين على الزبون", "Delivered. The amount is now on the client's account") : tr("تم التسليم", "Delivered"));
       void refresh();
       onDone();
     } catch (e) {
@@ -95,10 +96,10 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
     }
   };
 
-  const choices: { key: Mode; icon: string; title: string; sub: string; on: string }[] = [
-    { key: "full", icon: "✅", title: tr("دفع كل المبلغ", "Paid everything"), sub: money(order.remaining, order.currency, lang), on: "border-good bg-good/5" },
-    { key: "part", icon: "🪙", title: tr("دفع جزء منو", "Paid part of it"), sub: tr("اكتب قديش استلمت", "Type how much you got"), on: "border-warn bg-warn/5" },
-    { key: "none", icon: "📒", title: tr("ما دفع (على الحساب)", "Didn't pay (on account)"), sub: tr("بيصير دين عليه", "Goes on their account"), on: "border-bad bg-bad/5" },
+  const choices: { key: Mode; icon: GlyphName; tone: "good" | "warn" | "bad"; title: string; sub: string; on: string }[] = [
+    { key: "full", icon: "check", tone: "good", title: tr("دفع كل المبلغ", "Paid everything"), sub: money(order.remaining, order.currency, lang), on: "border-good bg-good/5" },
+    { key: "part", icon: "coins", tone: "warn", title: tr("دفع جزء منو", "Paid part of it"), sub: tr("اكتب قديش استلمت", "Type how much you got"), on: "border-warn bg-warn/5" },
+    { key: "none", icon: "book", tone: "bad", title: tr("ما دفع (على الحساب)", "Didn't pay (on account)"), sub: tr("بيصير دين عليه", "Goes on their account"), on: "border-bad bg-bad/5" },
   ];
 
   return (
@@ -111,7 +112,7 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
             {tr("رجوع", "Back")}
           </button>
           <button className="btn btn-primary" disabled={busy || !ready} onClick={() => void save()}>
-            ✓ {tr("تم التسليم", "Mark delivered")}
+            <G n="check" /> {tr("تم التسليم", "Mark delivered")}
           </button>
         </>
       }
@@ -119,7 +120,7 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
       <div className="grid gap-4">
         <p className="font-semibold">{order.clientName ?? tr("زبون عابر", "Walk-in")}</p>
         {!owes ? (
-          <p className="rounded-xl bg-good/10 p-3 font-semibold text-good">✓ {tr("هالطلب مدفوع، ما في شي تستلمو.", "This order is paid: nothing to collect.")}</p>
+          <p className="rounded-xl bg-good/10 p-3 font-semibold text-good"><G n="check" /> {tr("هالطلب مدفوع، ما في شي تستلمو.", "This order is paid: nothing to collect.")}</p>
         ) : (
           <>
             <div>
@@ -127,9 +128,7 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
               <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={tr("استلمت المصاري؟", "Did you get the money?")}>
                 {choices.map((c) => (
                   <button key={c.key} type="button" role="radio" aria-checked={mode === c.key} onClick={() => setMode(c.key)} className={`rounded-xl border-2 p-3 text-start transition-colors ${mode === c.key ? c.on : "border-line hover:border-muted"}`}>
-                    <span className="block text-xl" aria-hidden>
-                      {c.icon}
-                    </span>
+                    <GlyphBadge n={c.icon} tone={c.tone} className="mb-2" />
                     <span className="block font-bold leading-tight">{c.title}</span>
                     <span className="num block text-xs text-muted">{c.sub}</span>
                   </button>
@@ -149,9 +148,7 @@ export function DeliverDialog({ order, onClose, onDone }: { order: DeliverTarget
                       onClick={() => setMethodId(pm.id)}
                       className={`rounded-xl border-2 p-3 text-start font-bold transition-colors ${chosenMethod === pm.id ? "border-brand bg-brand/5" : "border-line hover:border-muted"}`}
                     >
-                      <span className="me-1" aria-hidden>
-                        {pm.systemKey === "cash" ? "💵" : pm.systemKey === "sham" ? "📱" : "💳"}
-                      </span>
+                      <G n={pm.systemKey === "cash" ? "cash" : pm.systemKey === "sham" ? "mobile" : "card"} className="me-1" />
                       {pick(pm)}
                     </button>
                   ))}
@@ -219,7 +216,7 @@ function DeliveryCard({ o, reps, onAssign, onDeliver }: { o: DeliveryRow; reps: 
         <div className="min-w-0 flex-1">
           <div className="font-bold">
             {o.clientId ? (
-              <Link to={`/clients/${o.clientId}`} className="hover:underline">
+              <Link to={`/clients/${o.clientId}`} className="hit hover:underline">
                 {o.clientName}
               </Link>
             ) : (
@@ -232,7 +229,7 @@ function DeliveryCard({ o, reps, onAssign, onDeliver }: { o: DeliveryRow; reps: 
             {o.clientAddress && <span className="break-words">{o.clientAddress}</span>}
           </div>
         </div>
-        <span className="chip">{o.fulfilment === "delivery" ? `🛵 ${tr("توصيل", "Delivery")}` : `🛍️ ${tr("استلام", "Pickup")}`}</span>
+        <span className="chip">{o.fulfilment === "delivery" ? <><G n="scooter" /> {tr("توصيل", "Delivery")}</> : <><G n="bag" /> {tr("استلام", "Pickup")}</>}</span>
       </div>
 
       <ul className="text-sm">
@@ -260,7 +257,7 @@ function DeliveryCard({ o, reps, onAssign, onDeliver }: { o: DeliveryRow; reps: 
       )}
       {done && o.assignedName && (
         <p className="text-sm text-muted">
-          🛵 {tr("وصّله", "Delivered by")} {o.assignedName}
+          <G n="scooter" /> {tr("وصّله", "Delivered by")} {o.assignedName}
         </p>
       )}
 
@@ -274,23 +271,23 @@ function DeliveryCard({ o, reps, onAssign, onDeliver }: { o: DeliveryRow; reps: 
                 {tr("باقي", "owes")} <span className="num ltr">{money(o.remaining, o.currency, lang)}</span>
               </div>
             ) : (
-              <div className="text-sm font-semibold text-good">✓ {tr("مدفوع", "Paid")}</div>
+              <div className="text-sm font-semibold text-good"><G n="check" /> {tr("مدفوع", "Paid")}</div>
             )
           ) : o.remaining > 0 ? (
             <div className="text-sm font-semibold text-warn">
               {tr("لازم يدفع", "To collect")} <span className="num ltr">{money(o.remaining, o.currency, lang)}</span>
             </div>
           ) : (
-            <div className="text-sm font-semibold text-good">✓ {tr("مدفوع", "Paid")}</div>
+            <div className="text-sm font-semibold text-good"><G n="check" /> {tr("مدفوع", "Paid")}</div>
           )}
           {done && o.deliveredAt && <div className="text-xs text-faint">{fmtDate(o.deliveredAt, true)}</div>}
         </div>
         <button className="btn" onClick={() => openPrint(`/print/receipt/${o.id}`)}>
-          🖨 {tr("طباعة", "Print")}
+          <G n="printer" /> {tr("طباعة", "Print")}
         </button>
         {!done && (
           <button className="btn btn-primary min-h-[44px] px-5" onClick={() => onDeliver(o)}>
-            ✓ {tr("تم التسليم", "Delivered")}
+            <G n="check" /> {tr("تم التسليم", "Delivered")}
           </button>
         )}
       </div>
@@ -367,7 +364,7 @@ export function DeliveriesPage() {
       ) : !list.data ? (
         <Spinner />
       ) : rows.length === 0 ? (
-        <Empty text={status === "open" ? tr("كل الطلبات تسلّمت 🎉", "Everything is delivered 🎉") : tr("ما تسلّم شي اليوم بعد", "Nothing delivered yet today")} />
+        <Empty text={status === "open" ? tr("كل الطلبات تسلّمت", "Everything is delivered") : tr("ما تسلّم شي اليوم بعد", "Nothing delivered yet today")} art={status === "open" ? "done" : "empty"} />
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {rows.map((o) => (

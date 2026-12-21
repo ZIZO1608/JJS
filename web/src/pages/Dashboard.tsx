@@ -84,7 +84,7 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
           <ul className="grid gap-1.5 text-sm">
             {a.nearCreditLimit.map((c) => (
               <li key={c.id}>
-                <Link to={`/clients/${c.id}`} className="text-warn hover:underline">
+                <Link to={`/clients/${c.id}`} className="hit text-warn hover:underline">
                   {tr("قريب من حد الدين", "Near credit limit")}: {c.name} — <span className="num ltr">{usd(-c.balanceUsd)}</span> /{" "}
                   <span className="num ltr">{usd(c.limitUsd)}</span>
                 </Link>
@@ -100,21 +100,21 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
             {overdue.length > 6 && <li className="text-muted">+{overdue.length - 6}</li>}
             {dueExp.length > 0 && (
               <li>
-                <Link to="/expenses" className="text-warn hover:underline">
+                <Link to="/expenses" className="hit text-warn hover:underline">
                   {tr("مصاريف مستحقة لازم تندفع", "Expenses due to pay")}: {dueExp.length} · {dueExp.map((e) => money(e.amount, e.currency, lang)).join("، ")}
                 </Link>
               </li>
             )}
             {supOverdue > 0.009 && (
               <li>
-                <Link to="/purchasing" className="text-warn hover:underline">
+                <Link to="/purchasing" className="hit text-warn hover:underline">
                   {tr("فواتير موردين فات موعدها", "Supplier invoices past due")}: <span className="num ltr">{usd(supOverdue)}</span>
                 </Link>
               </li>
             )}
             {a.repCash.map((b) => (
               <li key={b.id}>
-                <Link to="/close" className="text-warn hover:underline">
+                <Link to="/close" className="hit text-warn hover:underline">
                   {tr("نقد لم يُسلَّم بعد", "Cash not handed over yet")}: {pick(b)} — <span className="num ltr">{money(b.balance, b.currency, lang)}</span>
                 </Link>
               </li>
@@ -211,7 +211,7 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
                 {data.unpaid.slice(0, 8).map((c) => (
                   <tr key={c.id}>
                     <td className="td">
-                      <Link to={`/clients/${c.id}`} className="hover:underline">
+                      <Link to={`/clients/${c.id}`} className="hit hover:underline">
                         {c.name}
                       </Link>
                     </td>

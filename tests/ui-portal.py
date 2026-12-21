@@ -119,7 +119,7 @@ with sync_playwright() as p:
         phone.fill("#cp-new", "yasmin2026")
         phone.fill("#cp-again", "yasmin2026")
         phone.get_by_role("button", name="حفظ").click()
-        expect(phone.get_by_text("لا ديون ✓")).to_be_visible()
+        expect(phone.get_by_text("لا ديون")).to_be_visible()
         shot(phone, "05-client-home-empty")
 
     def client_orders():
@@ -168,22 +168,22 @@ with sync_playwright() as p:
         mgr.get_by_text("طلب جديد من مقهى الياسمين").click()
         expect(mgr.get_by_role("heading", name="طلبات الزبائن")).to_be_visible()
         expect(mgr.get_by_text("بدون بصل لو سمحت")).to_be_visible()
-        expect(mgr.get_by_text("💵 الدفع عند الاستلام")).to_be_visible()
+        expect(mgr.get_by_text("الدفع عند الاستلام")).to_be_visible()
         shot(mgr, "11-manager-requests")
-        mgr.get_by_role("button", name="✓ قبول").click()
-        expect(mgr.get_by_text("لا طلبات بانتظار الرد 🎉")).to_be_visible()
+        mgr.get_by_role("button", name="قبول", exact=True).click()
+        expect(mgr.get_by_text("لا طلبات بانتظار الرد")).to_be_visible()
 
     def client_sees_accepted():
         phone.reload()
         expect(phone.get_by_text("قبله المحل")).to_be_visible()
         shot(phone, "12-client-order-accepted")
         phone.get_by_role("button", name="الإشعارات").click()
-        expect(phone.get_by_text("تم قبول طلبك #1 ✅")).to_be_visible()
+        expect(phone.get_by_text("تم قبول طلبك #1")).to_be_visible()
         shot(phone, "13-client-notifications")
 
     def portal_badge_on_orders():
         mgr.goto(BASE + "/orders")
-        expect(mgr.get_by_text("📱 من التطبيق").first).to_be_visible()
+        expect(mgr.get_by_text("من التطبيق").first).to_be_visible()
         shot(mgr, "14-manager-orders-portal-badge")
 
     def decline_flow():
@@ -193,12 +193,12 @@ with sync_playwright() as p:
         phone.get_by_role("dialog").get_by_role("button").filter(has_text="أرسل الطلب").click()
         expect(phone.get_by_text("تم إرسال طلبك!")).to_be_visible()
         mgr.goto(BASE + "/requests")
-        mgr.get_by_role("button", name="✕ رفض").click()
+        mgr.get_by_role("button", name="رفض").click()
         dlg = mgr.get_by_role("dialog")
         dlg.get_by_role("button", name="نفدت الكمية اليوم").click()
         shot(mgr, "15-manager-decline")
         dlg.get_by_role("button", name="رفض الطلب").click()
-        expect(mgr.get_by_text("لا طلبات بانتظار الرد 🎉")).to_be_visible()
+        expect(mgr.get_by_text("لا طلبات بانتظار الرد")).to_be_visible()
         phone.goto(BASE + "/portal/orders")
         phone.get_by_role("link").filter(has_text="#2").click()
         expect(phone.get_by_text("نفدت الكمية اليوم")).to_be_visible()
@@ -211,8 +211,8 @@ with sync_playwright() as p:
         phone.get_by_role("button", name="أرسل طلب الاشتراك").click()
         expect(phone.get_by_text("طلبك قيد المراجعة")).to_be_visible()
         mgr.goto(BASE + "/requests?tab=subscriptions")
-        mgr.get_by_role("button", name="✓ قبول وتفعيل").click()
-        expect(mgr.get_by_text("لا طلبات بانتظار الرد 🎉")).to_be_visible()
+        mgr.get_by_role("button", name="قبول وتفعيل").click()
+        expect(mgr.get_by_text("لا طلبات بانتظار الرد")).to_be_visible()
         phone.goto(BASE + "/portal")
         expect(phone.get_by_text("باقة الغداء").first).to_be_visible()
         shot(phone, "18-client-home-with-plan")

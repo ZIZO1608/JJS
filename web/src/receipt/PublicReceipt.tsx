@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { money, setMoneyDisplay, showsUsd, usd, type Currency, type MoneyDisplay } from "../lib/format";
 import { waDigits } from "../lib/print";
+import { G } from "../components/Glyph";
+import { Illus, type IllusName } from "../components/Illus";
 import { discountWords, lineRuleWords } from "../pages/orders/shared";
 
 /**
@@ -111,10 +113,10 @@ export function PublicReceiptPage({ linkKey }: { linkKey: string }) {
       <main className="mx-auto mt-3 max-w-md">
         {state.kind === "loading" && <Skeleton />}
         {state.kind === "ok" && <Receipt rc={state.rc} lang={lang} linkKey={linkKey} />}
-        {state.kind === "test" && <Message icon="✓" title={t("كود QR شغّال!", "The QR code works!")} text={t("هيك رح يفتح الزبون فاتورته الحقيقية من تلفونه.", "This is where a client will see their real receipt on their phone.")} />}
-        {state.kind === "invalid" && <Message icon="🧾" title={t("ما لقينا هالفاتورة", "We couldn't find this receipt")} text={t("يمكن الرابط ناقص. جرّب تمسح الكود مرة تانية.", "The link may be incomplete. Try scanning the code again.")} />}
+        {state.kind === "test" && <Message icon="done" title={t("كود QR شغّال!", "The QR code works!")} text={t("هيك رح يفتح الزبون فاتورته الحقيقية من تلفونه.", "This is where a client will see their real receipt on their phone.")} />}
+        {state.kind === "invalid" && <Message icon="receipt" title={t("ما لقينا هالفاتورة", "We couldn't find this receipt")} text={t("يمكن الرابط ناقص. جرّب تمسح الكود مرة تانية.", "The link may be incomplete. Try scanning the code again.")} />}
         {state.kind === "offline" && (
-          <Message icon="📶" title={t("ما قدرنا نفتح الفاتورة", "Couldn't open the receipt")} text={t("تأكد من الإنترنت وجرّب كمان مرة.", "Check your internet connection and try again.")}>
+          <Message icon="offline" title={t("ما قدرنا نفتح الفاتورة", "Couldn't open the receipt")} text={t("تأكد من الإنترنت وجرّب كمان مرة.", "Check your internet connection and try again.")}>
             <button type="button" className="mt-4 min-h-[44px] rounded-full bg-[#141312] px-5 font-semibold text-white" onClick={() => window.location.reload()}>
               {t("جرّب مرة تانية", "Try again")}
             </button>
@@ -134,7 +136,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
   const status = useMemo(() => {
     if (cancelled) return { label: t("ملغاة", "Cancelled"), cls: "bg-[#fde2e1] text-[#a1231b]", stamp: t("ملغاة", "CANCELLED") };
     if (o.total <= 0.009) return { label: t("مجانية", "Free"), cls: "bg-[#e3f4e8] text-[#17663a]", stamp: "" };
-    if (rc.payment.remaining <= 0.009) return { label: t("مدفوعة ✓", "Paid ✓"), cls: "bg-[#e3f4e8] text-[#17663a]", stamp: t("مدفوعة", "PAID") };
+    if (rc.payment.remaining <= 0.009) return { label: <><G n="check" /> {t("مدفوعة", "Paid")}</>, cls: "bg-[#e3f4e8] text-[#17663a]", stamp: t("مدفوعة", "PAID") };
     if (rc.payment.paid > 0.009) return { label: t("مدفوعة جزئياً", "Part paid"), cls: "bg-[#fff1d6] text-[#8a5a00]", stamp: "" };
     return { label: t("على الحساب", "On account"), cls: "bg-[#ece9e6] text-[#3d3935]", stamp: "" };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -199,7 +201,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
           )}
           {o.discount > 0 && !cancelled && (
             <p className="mx-auto mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#fff1d6] px-3 py-1 text-sm font-bold text-[#8a5a00]">
-              🎉 {t("وفّرت", "You saved")} <span dir="ltr">{m(o.discount)}</span>
+              <G n="party" /> {t("وفّرت", "You saved")} <span dir="ltr">{m(o.discount)}</span>
             </p>
           )}
         </section>
@@ -211,7 +213,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
           {rc.client && <Info label={t("الزبون", "Client")} value={rc.client.name} />}
           {o.method && <Info label={t("طريقة الدفع", "Payment")} value={pk(o.method)} />}
           {o.type !== "normal" && <Info label={t("نوع الطلب", "Order type")} value={discountWords(o.type, t) || o.type} />}
-          {o.fulfilment === "delivery" && <Info label={t("الاستلام", "Fulfilment")} value={t("توصيل 🛵", "Delivery 🛵")} />}
+          {o.fulfilment === "delivery" && <Info label={t("الاستلام", "Fulfilment")} value={<><G n="scooter" /> {t("توصيل", "Delivery")}</>} />}
         </dl>
 
         {/* Ticket tear line with punched notches */}
@@ -269,7 +271,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
                     {l.freeQty > 0 && <span className="ms-2 rounded-full bg-[#e3f4e8] px-2 py-0.5 text-xs font-bold text-[#17663a]">{t(`${l.freeQty} مجاناً`, `${l.freeQty} free`)}</span>}
                     {(l.discount ?? 0) > 0 && (
                       <span className="ms-2 rounded-full bg-[#e3f4e8] px-2 py-0.5 text-xs font-bold text-[#17663a]">
-                        🏷️ {lineRuleWords(l.discountRule, m, t)} −<span dir="ltr">{m(l.discount ?? 0)}</span>
+                        <G n="tag" /> {lineRuleWords(l.discountRule, m, t)} −<span dir="ltr">{m(l.discount ?? 0)}</span>
                       </span>
                     )}
                   </p>
@@ -286,7 +288,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
         {/* Totals */}
         <section className="mx-5 mt-2 border-t-2 border-[#141312] pt-3 text-[15px]">
           {row(t("المجموع الفرعي", "Subtotal"), m(o.subtotal))}
-          {(o.lineDiscount ?? 0) > 0 && row(`🏷️ ${t("خصم على الأصناف", "Item discounts")}`, `− ${m(o.lineDiscount ?? 0)}`)}
+          {(o.lineDiscount ?? 0) > 0 && row(<><G n="tag" /> {t("خصم على الأصناف", "Item discounts")}</>, `− ${m(o.lineDiscount ?? 0)}`)}
           {o.discount - (o.lineDiscount ?? 0) > 0.0001 &&
             row(
               `${t("خصم", "Discount")}${o.discountReason.replace(/(^|,)items(?=,|$)/, "") ? ` · ${discountWords(o.discountReason.split(",").filter((x) => x !== "items").join(","), t)}` : ""}`,
@@ -315,7 +317,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
         {rc.loyalty?.enabled && rc.loyalty.buyQty > 0 && (
           <section className="mx-5 mt-4 rounded-2xl border border-[#eee6dc] p-3">
             <div className="flex items-baseline justify-between text-sm">
-              <span className="font-semibold">⭐ {t("نقاط الولاء", "Loyalty")}</span>
+              <span className="font-semibold"><G n="star" className="text-[#d2561a]" /> {t("نقاط الولاء", "Loyalty")}</span>
               <span className="tabular-nums text-[#8c857e]" dir="ltr">
                 {Math.min(rc.loyalty.progress, rc.loyalty.buyQty)} / {rc.loyalty.buyQty}
               </span>
@@ -323,7 +325,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#f0e9e1]" role="progressbar" aria-valuemin={0} aria-valuemax={rc.loyalty.buyQty} aria-valuenow={Math.min(rc.loyalty.progress, rc.loyalty.buyQty)}>
               <div className="h-full rounded-full bg-gradient-to-r from-[#d2561a] to-[#f0a24b] transition-[width] duration-700" style={{ width: `${Math.min(100, (rc.loyalty.progress / rc.loyalty.buyQty) * 100)}%` }} />
             </div>
-            {rc.loyalty.available > 0 && <p className="mt-2 text-sm font-bold text-[#17663a]">🎁 {t(`لك ${rc.loyalty.available} قطع مجاناً بطلبك الجاي`, `${rc.loyalty.available} free items waiting for you`)}</p>}
+            {rc.loyalty.available > 0 && <p className="mt-2 text-sm font-bold text-[#17663a]"><G n="gift" /> {t(`لك ${rc.loyalty.available} قطع مجاناً بطلبك الجاي`, `${rc.loyalty.available} free items waiting for you`)}</p>}
           </section>
         )}
 
@@ -333,7 +335,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
           <ol className="grid gap-2">
             <Step done label={t("انطلب", "Ordered")} at={when(lang, o.createdAt ?? o.businessDate)} />
             {o.fulfilment === "delivery" && !cancelled && (
-              <Step done={!!o.deliveredAt} label={o.deliveredAt ? t("توصّل 🛵", "Delivered 🛵") : t("عالطريق / بانتظار التوصيل", "Out for delivery / waiting")} at={o.deliveredAt ? when(lang, o.deliveredAt) : ""} sub={o.deliveredBy ? t(`مع ${o.deliveredBy}`, `by ${o.deliveredBy}`) : ""} />
+              <Step done={!!o.deliveredAt} label={o.deliveredAt ? <>{t("توصّل", "Delivered")} <G n="scooter" /></> : t("عالطريق / بانتظار التوصيل", "Out for delivery / waiting")} at={o.deliveredAt ? when(lang, o.deliveredAt) : ""} sub={o.deliveredBy ? t(`مع ${o.deliveredBy}`, `by ${o.deliveredBy}`) : ""} />
             )}
             {o.fulfilment === "pickup" && !cancelled && <Step done label={t("استلام من المحل", "Picked up at the shop")} at="" />}
             {cancelled && <Step done label={t("انلغى", "Cancelled")} at={o.cancelledAt ? when(lang, o.cancelledAt) : ""} bad />}
@@ -342,7 +344,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
         {/* Pay to the shop's Sham Cash */}
         {!cancelled && rc.payment.remaining > 0.009 && (rc.payQrs ?? []).length > 0 && (
           <section className="mx-5 mt-4 rounded-2xl border border-[#eee6dc] p-3 text-center">
-            <h2 className="font-bold">💳 {t("ادفع الباقي بشام كاش", "Pay the rest with Sham Cash")}</h2>
+            <h2 className="font-bold"><G n="card" /> {t("ادفع الباقي بشام كاش", "Pay the rest with Sham Cash")}</h2>
             <p className="text-sm text-[#8c857e]">
               {t("الباقي", "Left to pay")}: <b dir="ltr">{m(rc.payment.remaining)}</b>
             </p>
@@ -374,19 +376,19 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
           <div className="grid grid-cols-2 gap-2.5">
             {rc.business.phone && (
               <a href={`tel:${rc.business.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-[48px] items-center justify-center rounded-2xl bg-white/10 font-semibold text-white backdrop-blur active:scale-[.98]">
-                📞 {t("اتصل فينا", "Call us")}
+                <G n="phone" className="me-1.5" /> {t("اتصل فينا", "Call us")}
               </a>
             )}
             {rc.mapUrl && (
               <a href={rc.mapUrl} target="_blank" rel="noreferrer" className="flex min-h-[48px] items-center justify-center rounded-2xl bg-white/10 font-semibold text-white backdrop-blur active:scale-[.98]">
-                📍 {t("موقع المحل", "Find the shop")}
+                <G n="pin" className="me-1.5" /> {t("موقع المحل", "Find the shop")}
               </a>
             )}
           </div>
         )}
         <div className="grid grid-cols-2 gap-2.5">
           <button type="button" onClick={share} className="min-h-[48px] rounded-2xl bg-white/10 font-semibold text-white backdrop-blur active:scale-[.98]">
-            {copied ? t("انتسخ الرابط ✓", "Link copied ✓") : t("مشاركة", "Share")}
+            {copied ? <><G n="check" /> {t("انتسخ الرابط", "Link copied")}</> : <><G n="share" /> {t("مشاركة", "Share")}</>}
           </button>
           <button type="button" onClick={() => window.print()} className="min-h-[48px] rounded-2xl bg-white/10 font-semibold text-white backdrop-blur active:scale-[.98]">
             {t("حفظ / طباعة", "Save / print")}
@@ -397,11 +399,11 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
   );
 }
 
-function Step({ done, label, at, sub, bad }: { done: boolean; label: string; at: string; sub?: string; bad?: boolean }) {
+function Step({ done, label, at, sub, bad }: { done: boolean; label: ReactNode; at: string; sub?: string; bad?: boolean }) {
   return (
     <li className="flex items-start gap-2.5">
       <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white ${bad ? "bg-[#c4322a]" : done ? "bg-[#1f8a4c]" : "bg-[#d9d2ca]"}`} aria-hidden>
-        {bad ? "×" : done ? "✓" : ""}
+        {bad ? <G n="x" /> : done ? <G n="check" /> : ""}
       </span>
       <div className="min-w-0 flex-1 leading-snug">
         <div className={`font-semibold ${done ? "" : "text-[#8c857e]"}`}>{label}</div>
@@ -426,12 +428,10 @@ function Info({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function Message({ icon, title, text, children }: { icon: string; title: string; text: string; children?: ReactNode }) {
+function Message({ icon, title, text, children }: { icon: IllusName; title: string; text: string; children?: ReactNode }) {
   return (
     <div className="rc-up rounded-[22px] bg-[#fffdf9] px-6 py-10 text-center shadow-[0_30px_60px_-20px_rgba(0,0,0,.6)]">
-      <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#f5f1ec] text-3xl" aria-hidden>
-        {icon}
-      </div>
+      <Illus name={icon} className="h-24 w-28" />
       <h1 className="mt-4 text-xl font-bold">{title}</h1>
       <p className="mt-2 text-[#5c5650]">{text}</p>
       {children}

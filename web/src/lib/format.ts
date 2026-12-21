@@ -90,3 +90,8 @@ export function num(v: string): number {
   const s = v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/,/g, "").trim();
   return s === "" ? NaN : Number(s);
 }
+
+/** Notification titles come from the server with an emoji for phone push messages; inside the app the
+ *  emoji is dropped (the list shows its own icons). Also cleans older stored notifications. */
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{2B06}\u{1F000}-\u{1F2FF}\u{FE0F}]/gu;
+export const noEmoji = (s: string) => s.replace(EMOJI, "").replace(/\s{2,}/g, " ").trim();

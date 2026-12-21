@@ -176,7 +176,7 @@ export function sendQuote(tx: Q, id: string, userId: string, body: unknown) {
 const orderInputOf = (tx: Q, r: RequestRow): OrderInput => {
   const creditMethod = tx.select().from(paymentMethods).where(and(eq(paymentMethods.kind, "credit"), eq(paymentMethods.active, true), isNull(paymentMethods.deletedAt))).orderBy(asc(paymentMethods.sort)).get();
   if (!creditMethod) throw new HttpError(409, "no_credit_method", "Add an active “On credit” payment method first (Settings → Money).");
-  const payNote = r.paymentChoice === "on_delivery" ? "💵 الدفع عند الاستلام / Pay on delivery" : "";
+  const payNote = r.paymentChoice === "on_delivery" ? "الدفع عند الاستلام / Pay on delivery" : "";
   const note = [payNote, r.note].filter(Boolean).join(" · ").slice(0, 300);
   return { ...toOrderInput(r.clientId, { fulfilment: r.fulfilment, lines: linesOf(r), note }), methodId: creditMethod.id, paidAmount: 0 };
 };
@@ -194,7 +194,7 @@ function placeOrder(tx: Q, r: RequestRow, userId: string, opts: OrderOptions = {
     if (!old || old.status !== "confirmed")
       throw new HttpError(409, "edit_order_closed", `Invoice #${old?.number ?? ""} was already ${old?.status ?? "removed"}, so this change can't replace it. Decline the change.`);
     replaced = cancelOrder(tx, old.id, userId, `Replaced by the client's change (request #${r.number})`);
-    input.note = [`✎ بدل الفاتورة #${old.number} / Replaces #${old.number}`, input.note].filter(Boolean).join(" · ").slice(0, 300);
+    input.note = [`بدل الفاتورة #${old.number} / Replaces #${old.number}`, input.note].filter(Boolean).join(" · ").slice(0, 300);
   }
   const order = createOrder(tx, input, userId, { source: "portal", ...opts });
   // Every request that pointed at the old invoice now follows the new one.

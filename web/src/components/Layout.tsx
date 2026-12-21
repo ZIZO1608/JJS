@@ -5,6 +5,7 @@ import { ApiError, get, put } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
+import { G } from "./Glyph";
 import { Icon } from "./Icon";
 import { InboxProvider, NotificationBell, useInbox } from "./Inbox";
 import { InstallButton } from "./InstallButton";
@@ -119,8 +120,8 @@ function OwnPasswordBanner({ onChoose, onLater }: { onChoose: () => void; onLate
   const { tr } = useI18n();
   return (
     <div role="status" className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
-      <span className="text-lg" aria-hidden>
-        🔑
+      <span className="text-lg text-warn" aria-hidden>
+        <G n="key" />
       </span>
       <p className="min-w-0 flex-1 basis-56">{tr("كلمة مرورك حدا تاني اختارها. اختار وحدة ما بيعرفها غيرك.", "Your password was chosen by someone else. Pick one only you know.")}</p>
       <div className="flex w-full justify-end gap-2 sm:w-auto">

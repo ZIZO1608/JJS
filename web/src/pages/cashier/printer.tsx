@@ -138,7 +138,7 @@ export function useReceiptPrinter() {
 
   const dialog = answer ? (
     <Modal
-      title={tr("🧾 حط رول الفواتير", "🧾 Put the receipt roll in")}
+      title={tr("حط رول الفواتير", "Put the receipt roll in")}
       onClose={() => answer(false)}
       footer={
         <>

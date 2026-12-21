@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { get, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { setMoneyDisplay } from "../lib/format";
+import { G } from "./Glyph";
 import { useI18n } from "../lib/i18n";
 
 interface Current {
@@ -85,7 +86,7 @@ export function LiveRate() {
   const diff = prev ? c.rate - prev : 0;
   const pct = prev ? (diff / prev) * 100 : 0;
   const dir = Math.abs(diff) < 1e-9 ? "flat" : diff > 0 ? "up" : "down";
-  const arrow = dir === "up" ? "▲" : dir === "down" ? "▼" : "•";
+  const arrow = dir === "flat" ? "•" : <G n="arrow-up" className={dir === "down" ? "rotate-180" : ""} />;
   // more pounds per dollar = the pound got weaker (red); fewer = stronger (green)
   const tone = dir === "up" ? "text-bad" : dir === "down" ? "text-good" : "text-muted";
   const unit = lang === "ar" ? "ل.س" : "SYP";
@@ -123,7 +124,7 @@ export function LiveRate() {
       </button>
 
       {open && (
-        <div className="absolute end-0 top-full z-40 mt-2 w-72 rounded-2xl border border-line bg-surface p-4 shadow-xl">
+        <div className="fixed inset-x-3 top-[60px] z-40 rounded-2xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-72 border border-line bg-surface p-4 shadow-xl">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-xs text-muted">{tr("سعر الدولار اليوم", "Today's dollar rate")}</div>
@@ -131,7 +132,7 @@ export function LiveRate() {
                 {fmt(c.rate)} <span className="text-sm font-semibold text-muted">{unit}</span>
               </div>
             </div>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${c.source === "manual" ? "bg-warn/15 text-warn" : "bg-good/15 text-good"}`}>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${c.source === "manual" ? "bg-warn/10 text-warn" : "bg-good/10 text-good"}`}>
               {c.source === "manual" ? tr("يدوي", "Manual") : tr("مباشر", "Live")}
             </span>
           </div>
@@ -160,18 +161,18 @@ export function LiveRate() {
             <span>{tr("آخر تحديث", "Updated")} {ago(c.updatedAt, tr)}</span>
             <div className="flex gap-1">
               {can("settings", "edit") && (
-                <button type="button" className="btn px-2 py-1 text-xs" disabled={busy} onClick={() => void refresh()}>
-                  {busy ? "…" : tr("↻ حدّث", "↻ Refresh")}
+                <button type="button" className="btn min-h-[40px] px-3 py-1 text-xs sm:min-h-0 sm:px-2" disabled={busy} onClick={() => void refresh()}>
+                  {busy ? "…" : <><G n="refresh" /> {tr("حدّث", "Refresh")}</>}
                 </button>
               )}
               {can("settings", "view") && (
-                <Link to="/settings/currency" className="btn px-2 py-1 text-xs" onClick={() => setOpen(false)}>
+                <Link to="/settings/currency" className="btn min-h-[40px] px-3 py-1 text-xs sm:min-h-0 sm:px-2" onClick={() => setOpen(false)}>
                   {tr("الإعدادات", "Settings")}
                 </Link>
               )}
             </div>
           </div>
-          {c.hideUsd && <p className="mt-2 border-t border-line pt-2 text-[11px] text-faint">{tr("كل المبالغ بالنظام معروضة بالليرة السورية على هالسعر.", "All amounts in the system are shown in Syrian pounds at this rate.")}</p>}
+          {c.hideUsd && <p className="mt-2 border-t border-line pt-2 text-xs text-faint">{tr("كل المبالغ بالنظام معروضة بالليرة السورية على هالسعر.", "All amounts in the system are shown in Syrian pounds at this rate.")}</p>}
         </div>
       )}
     </div>

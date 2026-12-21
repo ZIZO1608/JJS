@@ -4,6 +4,8 @@ import { Modal, Spinner } from "../../components/ui";
 import { post } from "../../lib/api";
 import type { Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { G, GlyphBadge, type GlyphName } from "../../components/Glyph";
+import { Illus } from "../../components/Illus";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import { stageOf, StageChip, useAgo, useMoney, useRefreshOn, useRequestMoney, type PortalRequest, type Stage } from "../shared";
@@ -71,19 +73,19 @@ function EditStrip({ r, big = false }: { r: PortalRequest; big?: boolean }) {
     <div className={`flex flex-wrap items-center gap-2 ${big ? "" : "px-1"}`}>
       {waiting && (
         <Link to={`/portal/orders/${e.id}`} className={`min-w-0 flex-1 rounded-xl bg-warn/10 px-3 py-2 font-semibold text-warn ${big ? "" : "text-xs"}`}>
-          ⏳ {tr("تعديلك بانتظار موافقة المحل", "Edit waiting for the shop's approval")}
+          <G n="clock" /> {tr("تعديلك بانتظار موافقة المحل", "Edit waiting for the shop's approval")}
         </Link>
       )}
       {!waiting && declined && (
         <Link to={`/portal/orders/${e.id}`} className={`min-w-0 flex-1 rounded-xl bg-bad/10 px-3 py-2 font-semibold text-bad ${big ? "" : "text-xs"}`}>
-          ✕ {tr("ما انقبل التعديل", "Edit declined")}
+          <G n="x" /> {tr("ما انقبل التعديل", "Edit declined")}
           {e.declineReason ? `: ${e.declineReason}` : ""}
           <span className="block font-normal text-muted">{tr("طلبك الأصلي باقي متل ما هو", "Your original order stays as it was")}</span>
         </Link>
       )}
       {r.editable && (
         <Link to={`/portal/order?edit=${r.id}`} className={`btn shrink-0 ${big ? "w-full !py-3" : "!py-1.5 text-sm"}`}>
-          ✎ {r.editable === "order" ? tr("تعديل الطلب", "Edit order") : tr("تعديل", "Edit")}
+          <G n="pencil" /> {r.editable === "order" ? tr("تعديل الطلب", "Edit order") : tr("تعديل", "Edit")}
         </Link>
       )}
     </div>
@@ -100,13 +102,13 @@ interface Detail extends PortalRequest {
 }
 
 type ReportCategory = "late" | "missing" | "wrong" | "quality" | "payment" | "other";
-const REPORT_CHOICES: { key: ReportCategory; ar: string; en: string; icon: string }[] = [
-  { key: "late", ar: "الطلب تأخر", en: "Order is late", icon: "⏰" },
-  { key: "missing", ar: "في شي ناقص", en: "Something is missing", icon: "📦" },
-  { key: "wrong", ar: "الطلب غلط", en: "Wrong order", icon: "🔄" },
-  { key: "quality", ar: "مشكلة بالجودة", en: "Quality problem", icon: "🥪" },
-  { key: "payment", ar: "مشكلة بالحساب", en: "Payment problem", icon: "💰" },
-  { key: "other", ar: "شي تاني", en: "Something else", icon: "💬" },
+const REPORT_CHOICES: { key: ReportCategory; ar: string; en: string; icon: GlyphName }[] = [
+  { key: "late", ar: "الطلب تأخر", en: "Order is late", icon: "clock" },
+  { key: "missing", ar: "في شي ناقص", en: "Something is missing", icon: "box" },
+  { key: "wrong", ar: "الطلب غلط", en: "Wrong order", icon: "refresh" },
+  { key: "quality", ar: "مشكلة بالجودة", en: "Quality problem", icon: "food" },
+  { key: "payment", ar: "مشكلة بالحساب", en: "Payment problem", icon: "coins" },
+  { key: "other", ar: "شي تاني", en: "Something else", icon: "chat" },
 ];
 
 /** The client tells the shop what went wrong: one tap for the kind of problem, then a few words. */
@@ -147,9 +149,7 @@ function ReportDialog({ requestId, number, onClose, onSent }: { requestId: strin
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={tr("شو المشكلة؟", "What went wrong?")}>
           {REPORT_CHOICES.map((c) => (
             <button key={c.key} type="button" role="radio" aria-checked={category === c.key} onClick={() => setCategory(c.key)} className={`rounded-xl border-2 p-3 text-start text-sm font-semibold transition-colors ${category === c.key ? "border-brand bg-brand/10" : "border-line"}`}>
-              <span className="me-1.5" aria-hidden>
-                {c.icon}
-              </span>
+              <G n={c.icon} className="me-1.5 text-brand" />
               {pick(c)}
             </button>
           ))}
@@ -194,7 +194,7 @@ function Timeline({ r }: { r: Detail }) {
         <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
           {i < steps.length - 1 && <span className="absolute start-[13px] top-7 h-[calc(100%-20px)] w-0.5 bg-line" aria-hidden />}
           <span className={`relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${dot[s.state]}`} aria-hidden>
-            {s.state === "bad" ? "✕" : s.state === "done" ? "✓" : i + 1}
+            {s.state === "bad" ? <G n="x" /> : s.state === "done" ? <G n="check" /> : i + 1}
           </span>
           <div className="pt-0.5">
             <div className={`font-semibold ${s.state === "todo" ? "text-faint" : ""}`}>{s.label}</div>
@@ -221,9 +221,7 @@ function Celebration({ title, sub, onClose }: { title: string; sub: string; onCl
         {pieces.map((p, i) => (
           <span key={i} className="portal-confetti" aria-hidden style={{ left: `${p.left}%`, background: p.color, animationDelay: `${p.delay}s`, ["--dx" as string]: p.dx, ["--rot" as string]: p.rot }} />
         ))}
-        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-good/15 text-4xl" aria-hidden>
-          🎉
-        </div>
+        <Illus name="done" className="h-24 w-28" />
         <h2 className="mt-4 text-xl font-bold">{title}</h2>
         <p className="mt-1 text-muted">{sub}</p>
         <button className="btn btn-primary mt-5 w-full !py-3" onClick={onClose} autoFocus>
@@ -288,7 +286,7 @@ function QuoteCard({ r, busy, onApprove, onReject }: { r: Detail; busy: boolean;
     <section className="portal-glow overflow-hidden rounded-3xl border-2 border-brand bg-surface">
       <div className="portal-hero flex items-center gap-4 p-5 text-white">
         <span className="portal-coin grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/20 text-3xl" aria-hidden>
-          💰
+          <G n="coins" />
         </span>
         <div className="min-w-0">
           <div className="text-sm text-white/85">{tr("أسعارك وصلت من المحل", "Your prices are here")}</div>
@@ -302,7 +300,7 @@ function QuoteCard({ r, busy, onApprove, onReject }: { r: Detail; busy: boolean;
       <div className="grid gap-2 p-4">
         <p className="text-sm text-muted">{tr("شوف الأسعار تحت. إذا موافق، اضغط وافق ومنبلّش نجهّز طلبك فوراً.", "Check the prices below. If they work for you, approve and we start on your order right away.")}</p>
         <button className="btn btn-primary !border-good !bg-good w-full !py-3.5 text-base font-bold !text-white" disabled={busy} onClick={onApprove}>
-          ✓ {tr("موافق، اعتمد الطلب", "Approve & place order")}
+          <G n="check" /> {tr("موافق، اعتمد الطلب", "Approve & place order")}
         </button>
         <button className="btn w-full !py-2.5 text-muted" disabled={busy} onClick={onReject}>
           {tr("لا، ما بدي", "No thanks")}
@@ -351,8 +349,8 @@ export function RequestDetailPage() {
       const out = await post<{ placed: boolean; orderNumber: number | null }>(`/portal/order-requests/${r.id}/approve`);
       setCelebrate(
         out.placed
-          ? { title: tr("تم! طلبك تأكّد 🎉", "Done! Your order is confirmed"), sub: tr(`فاتورة #${out.orderNumber} · منبلّش نجهّزه هلّق`, `Invoice #${out.orderNumber} · we're starting on it now`) }
-          : { title: tr("وصلت موافقتك ✓", "Your OK reached the shop"), sub: tr("المحل رح يأكّد الطلب ويبعتلك إشعار", "The shop will confirm the order and notify you") },
+          ? { title: tr("تم! طلبك تأكّد", "Done! Your order is confirmed"), sub: tr(`فاتورة #${out.orderNumber} · منبلّش نجهّزه هلّق`, `Invoice #${out.orderNumber} · we're starting on it now`) }
+          : { title: tr("وصلت موافقتك", "Your OK reached the shop"), sub: tr("المحل رح يأكّد الطلب ويبعتلك إشعار", "The shop will confirm the order and notify you") },
       );
       await reload();
     } catch (e) {
@@ -376,7 +374,7 @@ export function RequestDetailPage() {
 
       {r.editOf && (
         <div className="rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm">
-          ✎ {tr(`هاد تعديل على الفاتورة #${r.editOf.number}.`, `This is a change of invoice #${r.editOf.number}.`)}{" "}
+          <G n="pencil" className="text-brand" /> {tr(`هاد تعديل على الفاتورة #${r.editOf.number}.`, `This is a change of invoice #${r.editOf.number}.`)}{" "}
           {stage === "waiting" || stage === "pricing" || stage === "quoted"
             ? tr("لحتى يوافق المحل بتضل الفاتورة متل ما هي.", "Until the shop approves it, the invoice stays as it is.")
             : stage === "declined"
@@ -387,7 +385,7 @@ export function RequestDetailPage() {
         </div>
       )}
       {!r.editOf && r.editedAt && (stage === "waiting" || stage === "pricing") && (
-        <div className="rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm">✎ {tr("عدّلت هالطلب، وهو بانتظار موافقة المحل.", "You edited this order: it is waiting for the shop's approval.")}</div>
+        <div className="rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm"><G n="pencil" className="text-brand" /> {tr("عدّلت هالطلب، وهو بانتظار موافقة المحل.", "You edited this order: it is waiting for the shop's approval.")}</div>
       )}
       <EditStrip r={r} big />
 
@@ -395,12 +393,10 @@ export function RequestDetailPage() {
 
       {stage === "pricing" && (
         <div className="flex items-center gap-3 rounded-3xl border border-warn/40 bg-warn/10 p-4">
-          <span className="text-3xl" aria-hidden>
-            ⏳
-          </span>
+          <GlyphBadge n="clock" tone="warn" />
           <div>
             <div className="font-bold">{tr("المحل عم يجهّز أسعارك", "The shop is preparing your prices")}</div>
-            <div className="text-sm text-muted">{tr("رح يوصلك إشعار 🔔 أول ما تجهز، وبتوافق قبل ما ينعمل أي شي.", "You'll get a notification 🔔 as soon as they're ready, and nothing is made until you approve.")}</div>
+            <div className="text-sm text-muted">{tr("رح يوصلك إشعار أول ما تجهز، وبتوافق قبل ما ينعمل أي شي.", "You'll get a notification as soon as they're ready, and nothing is made until you approve.")}</div>
           </div>
         </div>
       )}
@@ -418,8 +414,8 @@ export function RequestDetailPage() {
 
       {r.delivery && (
         <div className="card flex items-center gap-3 rounded-3xl p-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand/15 text-2xl" aria-hidden>
-            🛵
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand/15 text-2xl text-brand" aria-hidden>
+            <G n="scooter" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-sm text-muted">{stage === "delivered" ? tr("وصّل طلبك", "Delivered by") : tr("رح يوصّل طلبك", "Delivering your order")}</div>
@@ -428,7 +424,7 @@ export function RequestDetailPage() {
           </div>
           {r.delivery.phone && (
             <a href={`tel:${r.delivery.phone}`} className="btn btn-primary shrink-0">
-              📞 {tr("اتصل", "Call")}
+              <G n="phone" /> {tr("اتصل", "Call")}
             </a>
           )}
         </div>
@@ -436,8 +432,8 @@ export function RequestDetailPage() {
 
       <div className="card rounded-3xl p-5">
         <div className="mb-3 flex flex-wrap gap-2 text-sm">
-          <span className="rounded-full bg-sunken px-3 py-1">{r.fulfilment === "delivery" ? `🛵 ${tr("توصيل", "Delivery")}` : `🛍️ ${tr("استلام", "Pick up")}`}</span>
-          <span className="rounded-full bg-sunken px-3 py-1">{r.paymentChoice === "on_delivery" ? `💵 ${tr("الدفع عند الاستلام", "Pay on delivery")}` : `📒 ${tr("على الحساب", "On account")}`}</span>
+          <span className="rounded-full bg-sunken px-3 py-1">{r.fulfilment === "delivery" ? <><G n="scooter" /> {tr("توصيل", "Delivery")}</> : <><G n="bag" /> {tr("استلام", "Pick up")}</>}</span>
+          <span className="rounded-full bg-sunken px-3 py-1">{r.paymentChoice === "on_delivery" ? <><G n="cash" /> {tr("الدفع عند الاستلام", "Pay on delivery")}</> : <><G n="book" /> {tr("على الحساب", "On account")}</>}</span>
           {r.order && <span className="rounded-full bg-sunken px-3 py-1 num">{tr(`فاتورة #${r.order.number}`, `Invoice #${r.order.number}`)}</span>}
         </div>
         <ul className="divide-y divide-line">
@@ -455,7 +451,7 @@ export function RequestDetailPage() {
             </li>
           ))}
         </ul>
-        {r.note && <p className="mt-2 rounded-xl bg-sunken/60 p-3 text-sm">📝 {r.note}</p>}
+        {r.note && <p className="mt-2 rounded-xl bg-sunken/60 p-3 text-sm"><G n="note" className="text-muted" /> {r.note}</p>}
         <dl className="mt-3 grid gap-1 border-t border-line pt-3 text-sm">
           {r.totals ? (
             <>
@@ -512,9 +508,9 @@ export function RequestDetailPage() {
                 <li key={x.id} className="rounded-2xl bg-sunken/60 p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold">
-                      {c?.icon} {c ? pick(c) : ""}
+                      {c && <G n={c.icon} className="text-brand" />} {c ? pick(c) : ""}
                     </span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${x.status === "open" ? "bg-warn/15 text-warn" : "bg-good/15 text-good"}`}>{x.status === "open" ? tr("عم نشوفو", "Looking into it") : tr("تم الحل ✓", "Resolved ✓")}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${x.status === "open" ? "bg-warn/15 text-warn" : "bg-good/15 text-good"}`}>{x.status === "open" ? tr("عم نشوفو", "Looking into it") : <><G n="check" /> {tr("تم الحل", "Resolved")}</>}</span>
                   </div>
                   <p className="mt-1 whitespace-pre-wrap break-words">{x.message}</p>
                   {x.reply && (
@@ -531,7 +527,7 @@ export function RequestDetailPage() {
       )}
 
       <button className="btn w-full !py-3" onClick={() => setReporting(true)}>
-        ⚠️ {tr("في مشكلة بالطلب؟ بلّغنا", "Something wrong? Report it")}
+        <G n="alert" /> {tr("في مشكلة بالطلب؟ بلّغنا", "Something wrong? Report it")}
       </button>
       {reporting && (
         <ReportDialog
@@ -559,7 +555,7 @@ export function RequestDetailPage() {
       {stage === "quoted" && (
         <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 px-4">
           <button disabled={busy} onClick={() => void approve()} className="portal-pop mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-good px-5 py-3.5 font-bold text-white shadow-xl active:scale-[0.99]">
-            <span>✓ {tr("وافق على الأسعار", "Approve the prices")}</span>
+            <span><G n="check" /> {tr("وافق على الأسعار", "Approve the prices")}</span>
             {r.totals && <span className="num ltr">{m(r.totals.total, r.totals.currency)}</span>}
           </button>
         </div>

@@ -526,7 +526,7 @@ export function ReportsPage() {
                         <tr key={c.clientId ?? "walkin"}>
                           <td className="td">
                             {c.clientId && can("clients", "view") && !simple ? (
-                              <Link to={`/clients/${c.clientId}`} className="hover:underline">
+                              <Link to={`/clients/${c.clientId}`} className="hit hover:underline">
                                 {c.name}
                               </Link>
                             ) : (

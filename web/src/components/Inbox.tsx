@@ -1,3 +1,4 @@
+import { noEmoji } from "../lib/format";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { get, post } from "../lib/api";
@@ -7,6 +8,7 @@ import { useI18n } from "../lib/i18n";
 import { onPushMessage, resyncPush } from "../lib/push";
 import { useToast } from "../lib/toast";
 import { PushCard } from "./PushCard";
+import { G } from "./Glyph";
 
 export interface StaffNotification {
   id: string;
@@ -44,7 +46,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       if (last.current !== null && n > last.current) {
         const { rows } = await get<{ rows: StaffNotification[] }>("/notifications");
         const newest = rows[0];
-        if (newest) toast(`🔔 ${pick({ ar: newest.titleAr, en: newest.titleEn })}`);
+        if (newest) toast(noEmoji(pick({ ar: newest.titleAr, en: newest.titleEn })));
         chime();
         window.dispatchEvent(new Event(INBOX_EVENT));
       }
@@ -124,7 +126,7 @@ export function NotificationBell() {
               <span className="font-bold">{tr("الإشعارات", "Notifications")}</span>
               {can("orders", "edit") && (
                 <button
-                  className="text-sm font-semibold text-brand"
+                  className="-my-2 -me-2 rounded-lg px-2 py-2.5 text-sm font-semibold text-brand hover:bg-brand/10"
                   onClick={() => {
                     setOpen(false);
                     navigate("/requests");
@@ -148,7 +150,7 @@ export function NotificationBell() {
                   >
                     {!n.readAt && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden />}
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold">{pick({ ar: n.titleAr, en: n.titleEn })}</span>
+                      <span className="block text-sm font-semibold">{noEmoji(pick({ ar: n.titleAr, en: n.titleEn }))}</span>
                       {(n.bodyAr || n.bodyEn) && <span className="block truncate text-xs text-muted">{pick({ ar: n.bodyAr, en: n.bodyEn })}</span>}
                       <span className="block text-xs text-faint">{ago(n.createdAt)}</span>
                     </span>
@@ -167,7 +169,7 @@ export function NotificationBell() {
                     navigate("/install-guide");
                   }}
                 >
-                  📲 {tr("كيف ثبّت التطبيق وشغّل الإشعارات", "How to install the app and turn on notifications")}
+                  <G n="install" /> {tr("كيف ثبّت التطبيق وشغّل الإشعارات", "How to install the app and turn on notifications")}
                 </button>
               </div>
             )}

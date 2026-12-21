@@ -6,6 +6,7 @@ import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import { money, num, type Currency } from "../../lib/format";
 import type { CashBox, Catalog, ClientSummary, PaymentMethod } from "../../lib/types";
+import { G, type GlyphName } from "../../components/Glyph";
 
 /* Small shared pieces for the wholesale screens. */
 
@@ -304,10 +305,10 @@ interface OrderDetail {
 
 type Fate = "restock" | "waste" | "give";
 
-const FATES: { k: Fate; icon: string; ar: string; en: string; tone: string }[] = [
-  { k: "restock", icon: "↩️", ar: "رجع للبيع", en: "Back for sale", tone: "border-good bg-good/10 text-good" },
-  { k: "waste", icon: "🗑️", ar: "للزبالة", en: "To trash", tone: "border-bad bg-bad/10 text-bad" },
-  { k: "give", icon: "🤝", ar: "لزبون تاني", en: "To another client", tone: "border-brand bg-brand/10 text-brand" },
+const FATES: { k: Fate; icon: GlyphName; ar: string; en: string; tone: string }[] = [
+  { k: "restock", icon: "undo", ar: "رجع للبيع", en: "Back for sale", tone: "border-good bg-good/10 text-good" },
+  { k: "waste", icon: "trash", ar: "للزبالة", en: "To trash", tone: "border-bad bg-bad/10 text-bad" },
+  { k: "give", icon: "handshake", ar: "لزبون تاني", en: "To another client", tone: "border-brand bg-brand/10 text-brand" },
 ];
 
 interface ReturnResult {
@@ -401,7 +402,7 @@ export function ReturnDialog({ clientId, orderId, onClose, onDone }: { clientId?
             {FATES.map((f, i) =>
               count(f.k) > 0 ? (
                 <div key={f.k} className={`journey-card rounded-2xl border-2 p-4 ${f.tone}`} style={{ animationDelay: `${150 + i * 120}ms` }}>
-                  <div className="text-3xl">{f.icon}</div>
+                  <div className="text-3xl"><G n={f.icon} /></div>
                   <div className="mt-1 font-bold">{tr(f.ar, f.en)}</div>
                   <div className="text-2xl font-bold num">{count(f.k)}</div>
                   <ul className="mt-1 text-sm text-ink/80">
@@ -507,7 +508,7 @@ export function ReturnDialog({ clientId, orderId, onClose, onDone }: { clientId?
                       onClick={() => setFate({ ...fate, [p.id]: x.k })}
                       className={`rounded-lg border-2 px-2 py-2 text-sm font-semibold transition ${f === x.k ? x.tone : "border-line text-muted hover:border-ink/40"}`}
                     >
-                      <span className="me-1">{x.icon}</span>
+                      <G n={x.icon} className="me-1" />
                       {tr(x.ar, x.en)}
                     </button>
                   ))}
@@ -520,7 +521,7 @@ export function ReturnDialog({ clientId, orderId, onClose, onDone }: { clientId?
 
       {giving && (
         <div className="mt-3 grid gap-3 rounded-xl border-2 border-brand/50 bg-brand/5 p-3 sm:grid-cols-2">
-          <Field label={tr("🤝 مين بياخدها؟", "🤝 Who gets it?")} htmlFor="rt-g">
+          <Field label={tr("مين بياخدها؟", "Who gets it?")} htmlFor="rt-g">
             <Select id="rt-g" value={giveTo} onChange={(e) => setGiveTo(e.target.value)}>
               <option value="">—</option>
               {clients

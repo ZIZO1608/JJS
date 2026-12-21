@@ -1,6 +1,7 @@
 import qrcode from "qrcode-generator";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Field, PageHeader, Select, TextInput } from "../../components/ui";
+import { G, type GlyphName } from "../../components/Glyph";
 import { get } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { money, type Currency } from "../../lib/format";
@@ -11,19 +12,19 @@ import { useData } from "../../lib/useData";
 
 type Kind = "order" | "whatsapp" | "link" | "phone" | "menu" | "portal" | "signup" | "install" | "location" | "wifi" | "text" | "pay";
 
-const KINDS: { key: Kind; icon: string; ar: string; en: string }[] = [
-  { key: "order", icon: "🧾", ar: "فاتورة طلب", en: "Order invoice" },
-  { key: "whatsapp", icon: "💬", ar: "واتساب", en: "WhatsApp" },
-  { key: "pay", icon: "💳", ar: "شام كاش / دفع", en: "Sham Cash / pay" },
-  { key: "menu", icon: "📋", ar: "المنيو", en: "Menu" },
-  { key: "portal", icon: "🛒", ar: "بورتال الزبائن", en: "Client portal" },
-  { key: "signup", icon: "✨", ar: "طلب حساب جديد", en: "Request an account" },
-  { key: "install", icon: "📲", ar: "طريقة التثبيت", en: "Install guide" },
-  { key: "link", icon: "🔗", ar: "رابط", en: "Link" },
-  { key: "phone", icon: "📞", ar: "رقم تلفون", en: "Phone call" },
-  { key: "location", icon: "📍", ar: "موقع", en: "Location" },
-  { key: "wifi", icon: "📶", ar: "واي فاي", en: "Wi-Fi" },
-  { key: "text", icon: "✏️", ar: "نص", en: "Text" },
+const KINDS: { key: Kind; icon: GlyphName; ar: string; en: string }[] = [
+  { key: "order", icon: "receipt", ar: "فاتورة طلب", en: "Order invoice" },
+  { key: "whatsapp", icon: "chat", ar: "واتساب", en: "WhatsApp" },
+  { key: "pay", icon: "card", ar: "شام كاش / دفع", en: "Sham Cash / pay" },
+  { key: "menu", icon: "list", ar: "المنيو", en: "Menu" },
+  { key: "portal", icon: "cart", ar: "بورتال الزبائن", en: "Client portal" },
+  { key: "signup", icon: "sparkle", ar: "طلب حساب جديد", en: "Request an account" },
+  { key: "install", icon: "install", ar: "طريقة التثبيت", en: "Install guide" },
+  { key: "link", icon: "link", ar: "رابط", en: "Link" },
+  { key: "phone", icon: "phone", ar: "رقم تلفون", en: "Phone call" },
+  { key: "location", icon: "pin", ar: "موقع", en: "Location" },
+  { key: "wifi", icon: "wifi", ar: "واي فاي", en: "Wi-Fi" },
+  { key: "text", icon: "pencil", ar: "نص", en: "Text" },
 ];
 
 interface FoundOrder {
@@ -216,7 +217,7 @@ export function QrRoomPage() {
   };
   const copy = async () => {
     await navigator.clipboard.writeText(text);
-    toast(tr("انتسخ الرابط ✓", "Link copied ✓"));
+    toast(tr("انتسخ الرابط", "Link copied"));
   };
   const printIt = () => {
     if (!canvas.current) return;
@@ -247,7 +248,7 @@ export function QrRoomPage() {
             }}
             className={`rounded-xl border-2 px-3 py-2 text-sm font-semibold ${kind === k.key ? "border-ink bg-ink text-white" : "border-line hover:border-muted"}`}
           >
-            <span aria-hidden>{k.icon}</span> {tr(k.ar, k.en)}
+            <G n={k.icon} /> {tr(k.ar, k.en)}
           </button>
         ))}
       </div>
@@ -311,7 +312,7 @@ export function QrRoomPage() {
                     {payMethods.map((m) => (
                       <option key={m.id} value={m.id}>
                         {pick(m)}
-                        {m.qrImage ? " ✓" : ""}
+                        {m.qrImage ? " · QR" : ""}
                       </option>
                     ))}
                   </Select>
@@ -321,7 +322,7 @@ export function QrRoomPage() {
                 <div className="grid justify-items-center gap-3">
                   <img src={payMethod.qrImage} alt={pick(payMethod)} className="max-h-80 rounded-xl border border-line" />
                   <a className="btn btn-primary" href={payMethod.qrImage} download={`qr-${pick(payMethod)}.png`}>
-                    ⬇ {tr("نزّل الصورة", "Download picture")}
+                    <G n="download" /> {tr("نزّل الصورة", "Download picture")}
                   </a>
                 </div>
               ) : (
@@ -370,17 +371,17 @@ export function QrRoomPage() {
                 <canvas ref={canvas} className="h-auto w-full max-w-[360px] rounded-xl border border-line" aria-label={cap || "QR"} />
                 <div className="flex flex-wrap justify-center gap-2">
                   <button className="btn btn-primary" onClick={download}>
-                    ⬇ PNG
+                    <G n="download" /> PNG
                   </button>
                   <button className="btn" onClick={() => void share()}>
-                    📤 {tr("ابعت", "Share")}
+                    <G n="share" /> {tr("ابعت", "Share")}
                   </button>
                   <button className="btn" onClick={printIt}>
-                    🖨 {tr("اطبع", "Print")}
+                    <G n="printer" /> {tr("اطبع", "Print")}
                   </button>
                   {/^https?:/.test(text) && (
                     <button className="btn" onClick={() => void copy()}>
-                      🔗 {tr("انسخ الرابط", "Copy link")}
+                      <G n="link" /> {tr("انسخ الرابط", "Copy link")}
                     </button>
                   )}
                 </div>

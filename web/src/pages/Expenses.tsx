@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { DataTable, type Column } from "../components/DataTable";
+import { G } from "../components/Glyph";
 import { LookupSelect } from "../components/LookupSelect";
 import { Stat } from "../components/Tabs";
 import { ConfirmDialog, Empty, Field, Modal, PageHeader, Select, Spinner, TextInput } from "../components/ui";
@@ -252,7 +253,7 @@ function ExpenseForm({ onSaved, big }: { onSaved: () => void; big?: boolean }) {
                 }
               }}
             />
-            {f.photo && <span className="chip">✓</span>}
+            {f.photo && <span className="chip text-good"><G n="check" /></span>}
           </div>
         </Field>
         <div className={big ? "sm:col-span-2" : "sm:col-span-2"}>

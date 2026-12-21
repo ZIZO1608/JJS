@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Field, Select, Spinner, TextInput } from "../../components/ui";
+import { G } from "../../components/Glyph";
 import { put } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
 import { useAuth } from "../../lib/auth";
@@ -109,7 +110,15 @@ function ThisComputer() {
         <span className="text-sm text-muted">{tr("الرول اللي بالطابعة هلق:", "Roll in the printer now:")}</span>
         {(["label", "receipt"] as const).map((r) => (
           <button key={r} className={`btn px-3 py-1 text-sm ${roll?.roll === r ? "btn-primary" : ""}`} onClick={() => void pickRoll(r)}>
-            {r === "label" ? tr("🏷️ ملصقات", "🏷️ Labels") : tr("🧾 فواتير 80 ملم", "🧾 Receipts 80 mm")}
+            {r === "label" ? (
+              <>
+                <G n="tag" /> {tr("ملصقات", "Labels")}
+              </>
+            ) : (
+              <>
+                <G n="receipt" /> {tr("فواتير 80 ملم", "Receipts 80 mm")}
+              </>
+            )}
           </button>
         ))}
         {roll?.changedBy && <span className="text-xs text-faint">{tr(`آخر تبديل: ${roll.changedBy}`, `Last swapped by ${roll.changedBy}`)}</span>}
@@ -299,7 +308,9 @@ export function PrintingTab() {
             {stepper("pad", "pm-pad", tr("هامش جوّا الملصق (ملم)", "Margin inside the label (mm)"), tr("فراغ حوالين الكتابة", "Space around the print"), 0, 8)}
             {stepper("rm", "pm-rm", tr("هامش الفاتورة من الجنبين (ملم)", "Invoice side margin (mm)"), tr("إذا الكتابة مقصوصة من الجنب، زيدها", "Raise it if text is cut at the sides"), 0, 25)}
             <div className="grid gap-2 rounded-xl border border-line p-3 sm:col-span-2">
-              <div className="font-semibold">{tr("🎯 توسيط الفاتورة تلقائياً", "🎯 Auto-centre the invoice")}</div>
+              <div className="font-semibold">
+                <G n="target" className="text-brand" /> {tr("توسيط الفاتورة تلقائياً", "Auto-centre the invoice")}
+              </div>
               <p className="text-sm text-muted">
                 {tr(
                   "اطبع «جرّب فاتورة». فوق في مسطرة أرقام. اكتب أول رقم مطبوع كامل من اليسار وآخر رقم من اليمين، واضغط «وسّطها»، وبعدين جرّب كمان مرة واحفظ.",

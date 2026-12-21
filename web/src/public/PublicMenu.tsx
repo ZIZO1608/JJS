@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { money, setMoneyDisplay, type Currency, type MoneyDisplay } from "../lib/format";
 import { useI18n, type Lang } from "../lib/i18n";
+import { G } from "../components/Glyph";
 
 /** What /api/public/menu sends: only the products the admin switched on, never costs. */
 interface MenuProduct {
@@ -520,7 +521,7 @@ export function PublicMenu() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {tr("افتح على الخريطة ↗", "Open in Maps ↗")}
+                  {tr("افتح على الخريطة", "Open in Maps")} <G n="external" />
                 </a>
               )}
             </div>

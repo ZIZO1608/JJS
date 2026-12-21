@@ -14,6 +14,7 @@ import type { Catalog, CatalogProduct, ClientSummary, Employee, OptionGroup, Pay
 import { DiscountInput, discountLabel, type DiscountMode } from "../../components/DiscountInput";
 import { discountWords, type AppliedTax } from "./shared";
 import { DiscountTag, LineDiscountDialog, type LineDiscount } from "./LineDiscount";
+import { G } from "../../components/Glyph";
 
 type WhoKind = "walkin" | "client" | "trial" | "staff" | "internal";
 interface CartLine {
@@ -495,7 +496,9 @@ export function NewOrderPage() {
   if (step === 4 && done) {
     return (
       <div className="mx-auto max-w-md py-8 text-center">
-        <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-ink text-3xl text-bg">✓</div>
+        <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-ink text-3xl text-bg">
+          <G n="check" />
+        </div>
         <h1 className="text-2xl font-bold">
           {tr("تم تسجيل الطلب", "Order saved")} <span className="num">#{done.number}</span>
         </h1>
@@ -619,9 +622,9 @@ export function NewOrderPage() {
                     title={tr("خصم على هالصنف", "Discount this item")}
                     aria-label={tr("خصم على هالصنف", "Discount this item")}
                     onClick={() => setDiscountFor(l.key)}
-                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border text-base transition-all active:scale-90 ${l.discount ? "border-good bg-good/15" : "border-line opacity-60 hover:border-brand hover:opacity-100"}`}
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border text-base transition-all active:scale-90 ${l.discount ? "border-good bg-good/15 text-good" : "border-line opacity-60 hover:border-brand hover:opacity-100"}`}
                   >
-                    🏷️
+                    <G n="tag" />
                   </button>
                 )}
                 {editable ? (
@@ -652,7 +655,7 @@ export function NewOrderPage() {
           <dd className="num ltr text-end">{money(quote.subtotal, cur, lang)}</dd>
           {quote.lineDiscount > 0 && (
             <>
-              <dt className="text-muted">🏷️ {tr("خصم على الأصناف", "Item discounts")}</dt>
+              <dt className="text-muted"><G n="tag" /> {tr("خصم على الأصناف", "Item discounts")}</dt>
               <dd className="num ltr text-end text-good">−{money(quote.lineDiscount, cur, lang)}</dd>
             </>
           )}
@@ -680,7 +683,7 @@ export function NewOrderPage() {
           <dd className="num ltr text-end text-lg font-bold">{money(quote.total, cur, lang)}</dd>
           {quote.discount > 0 && quote.subtotal > 0 && !noPay && (
             <div className="col-span-2 mt-2 flex items-center justify-between gap-2 rounded-xl bg-good/10 px-3 py-2 text-good">
-              <span className="font-bold">🎉 {tr("وفّر الزبون", "The client saves")}</span>
+              <span className="font-bold"><G n="party" /> {tr("وفّر الزبون", "The client saves")}</span>
               <span className="num ltr font-bold">
                 {money(quote.discount, cur, lang)} <span className="text-xs opacity-80">({Math.round((quote.discount / quote.subtotal) * 100)}%)</span>
               </span>
@@ -755,21 +758,21 @@ export function NewOrderPage() {
           {/* phone: an odd last choice takes the whole row instead of sitting alone */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             <Choice big active={who === "walkin"} onClick={() => (setWho("walkin"), setClientId(null), setStep(2))}>
-              {tr("زبون عابر", "Walk-in")}
+              <G n="walk" className="text-[1.15em] opacity-70" /> {tr("زبون عابر", "Walk-in")}
             </Choice>
             {canClients && (
               <Choice big active={who === "client"} onClick={() => setWho("client")}>
-                {tr("زبون مسجّل", "Account client")}
+                <G n="user" className="text-[1.15em] opacity-70" /> {tr("زبون مسجّل", "Account client")}
               </Choice>
             )}
             {can("clients", "view") && (
               <Choice big active={who === "trial"} onClick={() => setWho("trial")}>
-                {tr("تجربة مجانية", "Free trial")}
+                <G n="gift" className="text-[1.15em] opacity-70" /> {tr("تجربة مجانية", "Free trial")}
               </Choice>
             )}
             {canStaff && (
               <Choice big active={who === "staff"} onClick={() => (setWho("staff"), setClientId(null))}>
-                {tr("شراء موظف", "Staff purchase")}
+                <G n="bag" className="text-[1.15em] opacity-70" /> {tr("شراء موظف", "Staff purchase")}
               </Choice>
             )}
           </div>
@@ -1052,11 +1055,11 @@ export function NewOrderPage() {
                 )}
                 {can("orders", "edit") && (
                   <Field
-                    label={`💸 ${tr("خصم على كامل الطلب", "Discount on the whole order")}`}
+                    label={tr("خصم على كامل الطلب", "Discount on the whole order")}
                     htmlFor="mdisc"
                     hint={tr(
-                      "بينحسب بعد خصومات الأصناف 🏷️. يُستعمل أفضل خصم واحد للطلب (زبون مميّز، اشتراك، يدوي) إلا إذا سُمح بالجمع بالإعدادات",
-                      "Counted after item discounts 🏷️. The best single order discount (tier, subscription, manual) applies unless stacking is allowed in settings",
+                      "بينحسب بعد خصومات الأصناف. يُستعمل أفضل خصم واحد للطلب (زبون مميّز، اشتراك، يدوي) إلا إذا سُمح بالجمع بالإعدادات",
+                      "Counted after item discounts. The best single order discount (tier, subscription, manual) applies unless stacking is allowed in settings",
                     )}
                   >
                     <div className="grid max-w-sm gap-2">
@@ -1079,7 +1082,7 @@ export function NewOrderPage() {
                         })}
                         {manualPct !== "" && (
                           <button type="button" className="rounded-full px-3 py-1 text-sm text-muted hover:text-bad" onClick={() => setManualPct("")}>
-                            ✕ {tr("بلا", "None")}
+                            <G n="x" /> {tr("بلا", "None")}
                           </button>
                         )}
                       </div>

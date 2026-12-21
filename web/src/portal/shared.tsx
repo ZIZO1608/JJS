@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import type { Currency } from "../lib/format";
 import { money } from "../lib/format";
 import { useI18n } from "../lib/i18n";
+import { G, type GlyphName } from "../components/Glyph";
 
 /** Pages listen for this to reload when something new happened (an order was answered…). */
 export const REFRESH_EVENT = "portal:refresh";
@@ -66,14 +67,14 @@ export const stageOf = (r: PortalRequest): Stage => {
   return "accepted";
 };
 
-const STAGE: Record<Stage, { ar: string; en: string; cls: string; icon: string }> = {
-  pricing: { ar: "عم نجهّز الأسعار", en: "Getting prices", cls: "bg-warn/15 text-warn", icon: "⏳" },
-  quoted: { ar: "الأسعار جاهزة", en: "Prices ready", cls: "bg-brand text-white", icon: "💰" },
-  waiting: { ar: "بانتظار الموافقة", en: "Waiting", cls: "bg-warn/15 text-warn", icon: "⏳" },
-  accepted: { ar: "تم القبول", en: "Accepted", cls: "bg-good/15 text-good", icon: "✓" },
-  delivered: { ar: "تم التسليم", en: "Delivered", cls: "bg-good/15 text-good", icon: "🎉" },
-  declined: { ar: "مرفوض", en: "Declined", cls: "bg-bad/15 text-bad", icon: "✕" },
-  cancelled: { ar: "ملغى", en: "Cancelled", cls: "bg-sunken text-muted", icon: "–" },
+const STAGE: Record<Stage, { ar: string; en: string; cls: string; icon: GlyphName }> = {
+  pricing: { ar: "عم نجهّز الأسعار", en: "Getting prices", cls: "bg-warn/15 text-warn", icon: "clock" },
+  quoted: { ar: "الأسعار جاهزة", en: "Prices ready", cls: "bg-brand text-white", icon: "coins" },
+  waiting: { ar: "بانتظار الموافقة", en: "Waiting", cls: "bg-warn/15 text-warn", icon: "clock" },
+  accepted: { ar: "تم القبول", en: "Accepted", cls: "bg-good/15 text-good", icon: "check" },
+  delivered: { ar: "تم التسليم", en: "Delivered", cls: "bg-good/15 text-good", icon: "party" },
+  declined: { ar: "مرفوض", en: "Declined", cls: "bg-bad/15 text-bad", icon: "x" },
+  cancelled: { ar: "ملغى", en: "Cancelled", cls: "bg-sunken text-muted", icon: "ban" },
 };
 
 export function StageChip({ stage }: { stage: Stage }) {
@@ -81,7 +82,7 @@ export function StageChip({ stage }: { stage: Stage }) {
   const s = STAGE[stage];
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${s.cls}`}>
-      <span aria-hidden>{s.icon}</span>
+      <G n={s.icon} />
       {pick(s)}
     </span>
   );
@@ -117,7 +118,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
         <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3">
           <h2 className="text-lg font-bold">{title}</h2>
           <button className="grid h-9 w-9 place-items-center rounded-full bg-sunken text-muted" onClick={onClose} aria-label="Close">
-            ✕
+            <G n="x" />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>

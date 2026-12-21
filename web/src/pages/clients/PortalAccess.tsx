@@ -6,6 +6,7 @@ import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import { waLink } from "../distribution/common";
+import { G, GlyphBadge } from "../../components/Glyph";
 
 export interface PortalCredentials {
   username: string;
@@ -56,7 +57,7 @@ export function CredentialsDialog({ credentials, clientName, phone, onClose, mus
   );
   return (
     <Modal
-      title={tr("دخول الزبون جاهز ✓", "Client login ready ✓")}
+      title={tr("دخول الزبون جاهز", "Client login ready")}
       onClose={onClose}
       footer={
         <>
@@ -183,7 +184,7 @@ export function PortalTab({ clientId, clientName, phone }: { clientId: string; c
               <span className="block text-sm text-muted">
                 {(pricesShown ?? a.showPrices)
                   ? tr("الزبون بيشوف أسعاره وبيطلب مباشرة.", "The client sees their prices and orders directly.")
-                  : tr("💰 الزبون ما بيشوف أسعار. بيبعت طلبه، إنت بتحط الأسعار من «طلبات الزبائن»، وهو بيوافق.", "💰 The client sees no prices. They send their list, you set the prices in Client requests, and they approve.")}
+                  : <><G n="coins" /> {tr("الزبون ما بيشوف أسعار. بيبعت طلبه، إنت بتحط الأسعار من «طلبات الزبائن»، وهو بيوافق.", "The client sees no prices. They send their list, you set the prices in Client requests, and they approve.")}</>}
               </span>
             </span>
           </label>
@@ -201,9 +202,7 @@ export function PortalTab({ clientId, clientName, phone }: { clientId: string; c
         </>
       ) : (
         <div className="text-center">
-          <div className="text-3xl" aria-hidden>
-            📱
-          </div>
+          <GlyphBadge n="mobile" className="mx-auto h-14 w-14 !text-2xl" />
           <p className="mt-2 font-semibold">{tr("هذا الزبون ليس لديه دخول بعد", "This client has no login yet")}</p>
           <p className="text-sm text-muted">{tr("مع الدخول يطلب من هاتفه وتصلك الطلبات للموافقة.", "With a login they order from their phone and you approve each order.")}</p>
           {manage && (

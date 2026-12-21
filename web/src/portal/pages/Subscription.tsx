@@ -4,6 +4,7 @@ import { Spinner } from "../../components/ui";
 import { post } from "../../lib/api";
 import type { Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { G, GlyphBadge } from "../../components/Glyph";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import { Sheet, useMoney, useRefreshOn } from "../shared";
@@ -104,8 +105,8 @@ export function SubscriptionPage() {
         </section>
       ) : pending ? (
         <div className="card rounded-3xl p-5 text-center">
-          <div className="text-4xl" aria-hidden>
-            ⏳
+          <div className="mx-auto w-fit">
+            <GlyphBadge n="clock" tone="warn" className="!h-14 !w-14 !text-2xl" />
           </div>
           <div className="mt-2 text-lg font-bold">{tr("طلبك قيد المراجعة", "Your request is under review")}</div>
           <div className="text-muted">{planName(pending.planId)}</div>
@@ -141,9 +142,9 @@ export function SubscriptionPage() {
                     <span className="text-xl font-bold num ltr">{m(p.monthlyFee, p.currency)}</span>
                   </div>
                   <ul className="mt-2 grid gap-1 text-sm text-muted">
-                    {p.includedItems > 0 && <li>✓ {tr(`${p.includedItems} قطعة مجانية كل شهر`, `${p.includedItems} free items every month`)}</li>}
-                    {discountLabel(p.discountPct, p.discountAmount, p.currency, lang) && <li>✓ {tr(`خصم ${discountLabel(p.discountPct, p.discountAmount, p.currency, lang)} على كل طلب`, `${discountLabel(p.discountPct, p.discountAmount, p.currency, lang)} off every order`)}</li>}
-                    <li>✓ {tr("يتجدد شهرياً", "Renews monthly")}</li>
+                    {p.includedItems > 0 && <li><G n="check" className="text-good" /> {tr(`${p.includedItems} قطعة مجانية كل شهر`, `${p.includedItems} free items every month`)}</li>}
+                    {discountLabel(p.discountPct, p.discountAmount, p.currency, lang) && <li><G n="check" className="text-good" /> {tr(`خصم ${discountLabel(p.discountPct, p.discountAmount, p.currency, lang)} على كل طلب`, `${discountLabel(p.discountPct, p.discountAmount, p.currency, lang)} off every order`)}</li>}
+                    <li><G n="check" className="text-good" /> {tr("يتجدد شهرياً", "Renews monthly")}</li>
                   </ul>
                 </button>
               ))}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { G } from "../components/Glyph";
 import { get } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
@@ -53,7 +54,7 @@ export function EditBanner({ draft }: { draft: EditDraft }) {
   const { tr } = useI18n();
   return (
     <p className="mb-3 rounded-2xl border border-brand/40 bg-brand/10 p-3 text-sm">
-      ✎{" "}
+      <G n="pencil" className="text-brand" />{" "}
       {draft.mode === "order"
         ? tr("غيّر يلي بدك ياه وابعت. المحل لازم يوافق على التعديل، ولحتى يوافق بتضل فاتورتك متل ما هي.", "Change what you need and send it. The shop approves the change first; until then your invoice stays as it is.")
         : tr("غيّر يلي بدك ياه وابعت. الطلب بيرجع للمحل ليوافق عليه من جديد.", "Change what you need and send it. The order goes back to the shop to approve again.")}

@@ -13,6 +13,7 @@ import { useData } from "../../lib/useData";
 import { discountLabel } from "../../components/DiscountInput";
 import type { PortalCredentials } from "./PortalAccess";
 import { usdEntry } from "../kit";
+import { G } from "../../components/Glyph";
 
 export interface Tier extends Named {
   discountPct: number;
@@ -374,7 +375,7 @@ function LocationField({
     <div className="grid gap-2 rounded-xl border border-line p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="label !mb-0">{tr("الموقع (اختياري)", "Location (optional)")}</span>
-        {at ? <span className="chip !bg-good/10 !text-good">✓ {tr("محدد على الخريطة", "Pinned on the map")}</span> : <span className="text-xs text-faint">{tr("ما في دبوس بعد", "No pin yet")}</span>}
+        {at ? <span className="chip !bg-good/10 !text-good"><G n="check" /> {tr("محدد على الخريطة", "Pinned on the map")}</span> : <span className="text-xs text-faint">{tr("ما في دبوس بعد", "No pin yet")}</span>}
       </div>
       <TextInput
         aria-label={tr("العنوان بالتفصيل", "Address in words")}
@@ -398,7 +399,7 @@ function LocationField({
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={() => setShowMap((v) => !v)}>
-          📍 {showMap ? tr("سكّر الخريطة", "Hide map") : tr("حدد على الخريطة", "Pick on the map")}
+          <G n="pin" /> {showMap ? tr("سكّر الخريطة", "Hide map") : tr("حدد على الخريطة", "Pick on the map")}
         </button>
         {at && (
           <>

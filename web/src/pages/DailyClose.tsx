@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { G } from "../components/Glyph";
 import { Stat } from "../components/Tabs";
 import { Empty, PageHeader, Spinner, TextInput } from "../components/ui";
 import { post } from "../lib/api";
@@ -143,7 +144,7 @@ function Trend({ now, before }: { now: number; before: number }) {
   if (change === 0) return <span className="text-xs font-semibold text-muted">{tr("متل مبارح", "Same as the day before")}</span>;
   return (
     <span className={`text-xs font-bold ${change > 0 ? "text-good" : "text-bad"}`}>
-      {change > 0 ? "▲" : "▼"} <span className="num ltr">{Math.abs(change)}%</span> {tr("عن مبارح", "vs the day before")}
+      <G n="arrow-up" className={change > 0 ? "" : "rotate-180"} /> <span className="num ltr">{Math.abs(change)}%</span> {tr("عن مبارح", "vs the day before")}
     </span>
   );
 }
@@ -174,11 +175,11 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
     <section className="grid gap-3" aria-label={tr("ملخص اليوم", "Summary of the day")}>
       <div className="rounded-2xl bg-gradient-to-br from-brand/20 via-brand/10 to-brand/5 p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-bold">{closed ? `🔒 ${tr("حكاية اليوم", "How the day went")}` : `✨ ${tr("كيف ماشي اليوم؟", "How is the day going?")}`}</h2>
+          <h2 className="text-xl font-bold"><G n={closed ? "lock" : "sparkle"} className="text-brand" /> {closed ? tr("حكاية اليوم", "How the day went") : tr("كيف ماشي اليوم؟", "How is the day going?")}</h2>
           <span className="text-sm text-muted">{fmtDate(`${date}T12:00:00`)}</span>
           {h.rate ? (
             <span className="chip ms-auto">
-              💱 <span className="num ltr">{h.rate.toLocaleString("en-US")}</span> {tr("ل.س للدولار", "SYP per $")}
+              <G n="exchange" /> <span className="num ltr">{h.rate.toLocaleString("en-US")}</span> {tr("ل.س للدولار", "SYP per $")}
             </span>
           ) : null}
         </div>
@@ -190,14 +191,14 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
           ) : (
             <HeroNumber label={tr("القطع", "Items")} value={qty(r.items)} sub={<span className="text-xs text-muted">{tr(`${r.orders} طلب`, `${r.orders} ${r.orders === 1 ? "order" : "orders"}`)}</span>} />
           )}
-          <HeroNumber label={tr("ما اندفع لسا", "Not paid yet")} value={usd(h.unpaidUsd)} tone={h.unpaidCount ? "bad" : "good"} sub={<span className="text-xs text-muted">{h.unpaidCount ? tr(`${h.unpaidCount} طلب بالغيمة`, `${h.unpaidCount} ${h.unpaidCount === 1 ? "order" : "orders"} in the cloud`) : tr("كلو مدفوع ✓", "All paid ✓")}</span>} />
+          <HeroNumber label={tr("ما اندفع لسا", "Not paid yet")} value={usd(h.unpaidUsd)} tone={h.unpaidCount ? "bad" : "good"} sub={<span className="text-xs text-muted">{h.unpaidCount ? tr(`${h.unpaidCount} طلب بالغيمة`, `${h.unpaidCount} ${h.unpaidCount === 1 ? "order" : "orders"} in the cloud`) : <><G n="check" className="text-good" /> {tr("كلو مدفوع", "All paid")}</>}</span>} />
           <HeroNumber label={r.netUsd !== undefined ? tr("الصافي", "Net") : tr("مصاريف وهدر", "Expenses & waste")} value={usd(r.netUsd ?? r.expensesUsd + r.wasteUsd)} tone={r.netUsd !== undefined ? (r.netUsd < 0 ? "bad" : "good") : undefined} sub={<span className="text-xs text-muted">{tr(`خصومات ${usd(r.discountUsd)}`, `Discounts ${usd(r.discountUsd)}`)}</span>} />
         </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         <div className="card">
-          <h3 className="mb-2 font-semibold">🏆 {tr("الأكتر مبيعاً", "Best sellers")}</h3>
+          <h3 className="mb-2 font-semibold"><G n="trophy" className="text-brand" /> {tr("الأكتر مبيعاً", "Best sellers")}</h3>
           {top.length === 0 ? (
             <p className="text-sm text-muted">{tr("لسا ما انباع شي.", "Nothing sold yet.")}</p>
           ) : (
@@ -219,7 +220,7 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
           )}
           <div className="mt-3 border-t border-line pt-3">
             <div className="flex justify-between text-sm">
-              <span className="font-semibold">🛵 {tr("التسليم", "Deliveries")}</span>
+              <span className="font-semibold"><G n="scooter" className="text-brand" /> {tr("التسليم", "Deliveries")}</span>
               <span className="num">
                 {h.deliveries.done}/{h.deliveries.total}
               </span>
@@ -231,7 +232,7 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
         </div>
 
         <div className="card">
-          <h3 className="mb-2 font-semibold">{attention ? `👀 ${tr("شغلات بدها انتباه", "Needs attention")}` : `🎉 ${tr("كلو تمام", "All good")}`}</h3>
+          <h3 className="mb-2 font-semibold">{attention ? <G n="eye" className="text-warn" /> : <G n="party" className="text-good" />} {attention ? tr("شغلات بدها انتباه", "Needs attention") : tr("كلو تمام", "All good")}</h3>
           {attention === 0 ? (
             <p className="text-sm text-muted">{tr("كل شي تسلّم وكل شي مدفوع وما في بلاغات.", "Everything is delivered and paid, with no open reports.")}</p>
           ) : (
@@ -239,7 +240,7 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
               {h.notDelivered.length > 0 && (
                 <li>
                   <Link to="/deliveries" className="font-semibold text-warn hover:underline">
-                    🛵 {tr(`${h.notDelivered.length} طلب لسا ما تسلّم`, `${h.notDelivered.length} ${h.notDelivered.length === 1 ? "order" : "orders"} not delivered yet`)}
+                    <G n="scooter" /> {tr(`${h.notDelivered.length} طلب لسا ما تسلّم`, `${h.notDelivered.length} ${h.notDelivered.length === 1 ? "order" : "orders"} not delivered yet`)}
                   </Link>
                   <div className="flex flex-wrap gap-x-2 text-xs text-muted">
                     {h.notDelivered.slice(0, 5).map((o, i) => (
@@ -256,7 +257,7 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
               )}
               {h.unpaid.length > 0 && (
                 <li>
-                  <div className="font-semibold text-bad">💰 {tr("ما دفعوا", "Did not pay")}</div>
+                  <div className="font-semibold text-bad"><G n="coins" /> {tr("ما دفعوا", "Did not pay")}</div>
                   <ul className="mt-1 grid gap-1">
                     {h.unpaid.slice(0, 6).map((o) => (
                       <li key={o.orderId} className="flex justify-between gap-2">
@@ -277,14 +278,14 @@ function DayStory({ r, h, date, closed, showCollected }: { r: PeriodReport; h: H
               {h.openReports > 0 && (
                 <li>
                   <Link to="/requests?tab=reports" className="font-semibold text-bad hover:underline">
-                    ⚠️ {tr(`${h.openReports} بلاغ من الزبائن بدو رد`, `${h.openReports} client reports to answer`)}
+                    <G n="alert" /> {tr(`${h.openReports} بلاغ من الزبائن بدو رد`, `${h.openReports} client reports to answer`)}
                   </Link>
                 </li>
               )}
               {h.waitingRequests > 0 && (
                 <li>
                   <Link to="/requests" className="font-semibold text-warn hover:underline">
-                    📱 {tr(`${h.waitingRequests} طلب من الزبائن بانتظار الرد`, `${h.waitingRequests} client requests waiting`)}
+                    <G n="mobile" /> {tr(`${h.waitingRequests} طلب من الزبائن بانتظار الرد`, `${h.waitingRequests} client requests waiting`)}
                   </Link>
                 </li>
               )}
@@ -327,9 +328,9 @@ function CloseSteps({ steps }: { steps: { label: string; done: boolean }[] }) {
       </div>
       <ol className="flex flex-wrap gap-2">
         {steps.map((s, i) => (
-          <li key={i} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${s.done ? "bg-good/15 text-good" : "bg-sunken text-muted"}`}>
+          <li key={i} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${s.done ? "bg-good/10 text-good" : "bg-sunken text-muted"}`}>
             <span className="num" aria-hidden>
-              {s.done ? "✓" : i + 1}
+              {s.done ? <G n="check" /> : i + 1}
             </span>
             {s.label}
           </li>
@@ -549,7 +550,7 @@ export function DailyClosePage() {
           <section className="card">
             <h2 className={`mb-2 font-bold ${big ? "text-xl" : "text-lg"}`}>1 · {tr("كاش المندوبين", "Delivery cash")}</h2>
             {repCash.length === 0 ? (
-              <p className="text-muted">{tr("ما في نقد عند موظفي التوصيل. ✓", "No delivery person is holding cash. ✓")}</p>
+              <p className="text-muted"><G n="check" className="text-good" /> {tr("ما في نقد عند موظفي التوصيل.", "No delivery person is holding cash.")}</p>
             ) : (
               <div className="grid gap-2">
                 {repCash.map((r) => {
@@ -562,7 +563,7 @@ export function DailyClosePage() {
                         {r.sub && <div className="text-sm text-muted">{r.sub}</div>}
                       </div>
                       <span className="ms-auto num ltr text-lg font-bold">{money(r.cash, r.currency, lang)}</span>
-                      <span className={`text-sm font-semibold ${on ? "text-good" : "text-faint"}`}>{on ? tr("استلمتها ✓", "Received ✓") : tr("لسا", "Not yet")}</span>
+                      <span className={`text-sm font-semibold ${on ? "text-good" : "text-faint"}`}>{on ? <><G n="check" /> {tr("استلمتها", "Received")}</> : tr("لسا", "Not yet")}</span>
                     </label>
                   );
                 })}
@@ -630,8 +631,8 @@ export function DailyClosePage() {
               <Stat label={tr("الخصومات", "Discounts")} value={usd(d.report.discountUsd)} />
             </div>
             <ul className="mb-3 grid gap-1 text-sm">
-              <li className={handover.length ? "text-good" : "text-muted"}>{handover.length ? `✓ ${tr(`استلام كاش من ${handover.length} مندوب`, `Receive cash from ${handover.length} delivery person(s)`)}` : `· ${tr("ما في كاش مندوبين", "No delivery cash")}`}</li>
-              <li className={counted !== "" && !Number.isNaN(c) ? "text-good" : "text-warn"}>{counted !== "" && !Number.isNaN(c) ? `✓ ${tr("الصندوق معدود", "Cash counted")}` : `• ${tr("لسا ما عدّيت الصندوق", "Cash not counted yet")}`}</li>
+              <li className={handover.length ? "text-good" : "text-muted"}>{handover.length ? <><G n="check" /> {tr(`استلام كاش من ${handover.length} مندوب`, `Receive cash from ${handover.length} delivery person(s)`)}</> : `· ${tr("ما في كاش مندوبين", "No delivery cash")}`}</li>
+              <li className={counted !== "" && !Number.isNaN(c) ? "text-good" : "text-warn"}>{counted !== "" && !Number.isNaN(c) ? <><G n="check" /> {tr("الصندوق معدود", "Cash counted")}</> : `• ${tr("لسا ما عدّيت الصندوق", "Cash not counted yet")}`}</li>
             </ul>
             <p className="mb-3 text-xs text-muted">
               {tr(
@@ -645,7 +646,7 @@ export function DailyClosePage() {
                 disabled={busy || counted === "" || Number.isNaN(c) || c < 0}
                 onClick={() => setConfirm("close")}
               >
-                🔒 {tr("اقفل اليوم", "Close the day")}
+                <G n="lock" /> {tr("اقفل اليوم", "Close the day")}
               </button>
             ) : (
               <p className="text-muted">{tr("دورك لا يسمح بإقفال اليوم.", "Your role cannot close the day.")}</p>
@@ -671,7 +672,7 @@ export function DailyClosePage() {
               <tbody>
                 {history.data.rows.map((h) => (
                   <tr key={h.id} className="cursor-pointer hover:bg-sunken" onClick={() => setDate(h.date)}>
-                    <td className="td num">{fmtDate(`${h.date}T12:00:00`)}</td>
+                    <td className="td num whitespace-nowrap">{fmtDate(`${h.date}T12:00:00`)}</td>
                     <td className="td">{h.status === "closed" ? tr("مقفل", "Closed") : <span className="text-warn">{tr("مفتوح", "Open")}</span>}</td>
                     <td className="td text-end">
                       <span className="num ltr">{h.totals ? usd(h.totals.salesUsd) : "—"}</span>

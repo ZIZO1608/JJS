@@ -1,21 +1,25 @@
+import { noEmoji } from "../../lib/format";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Spinner } from "../../components/ui";
 import { post } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { GlyphBadge, type GlyphName } from "../../components/Glyph";
+import { Illus } from "../../components/Illus";
 import { useData } from "../../lib/useData";
 import { useAgo, useRefreshOn, type PortalNotification } from "../shared";
 
-const ICON: Record<string, string> = {
-  order_quoted: "💰",
-  order_accepted: "✅",
-  order_declined: "❌",
-  order_edit_accepted: "✅",
-  order_edit_declined: "✎",
-  order_delivered: "🎉",
-  order_cancelled: "⚠️",
-  sub_accepted: "⭐",
-  sub_declined: "❌",
+type Tone = "brand" | "good" | "warn" | "bad" | "mute";
+const ICON: Record<string, { n: GlyphName; tone: Tone }> = {
+  order_quoted: { n: "coins", tone: "brand" },
+  order_accepted: { n: "check", tone: "good" },
+  order_declined: { n: "x", tone: "bad" },
+  order_edit_accepted: { n: "check", tone: "good" },
+  order_edit_declined: { n: "pencil", tone: "bad" },
+  order_delivered: { n: "party", tone: "good" },
+  order_cancelled: { n: "alert", tone: "bad" },
+  sub_accepted: { n: "star", tone: "good" },
+  sub_declined: { n: "x", tone: "bad" },
 };
 
 export function NotificationsPage() {
@@ -39,9 +43,7 @@ export function NotificationsPage() {
       <h1 className="mb-3 text-2xl font-bold">{tr("الإشعارات", "Notifications")}</h1>
       {data.rows.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line px-4 py-10 text-center text-faint">
-          <div className="text-3xl" aria-hidden>
-            🔔
-          </div>
+          <Illus name="bell" className="mb-2 h-20 w-24" />
           {tr("لا إشعارات بعد", "No notifications yet")}
         </div>
       ) : (
@@ -49,11 +51,9 @@ export function NotificationsPage() {
           {data.rows.map((n) => (
             <li key={n.id}>
               <button onClick={() => n.link && navigate(n.link)} className={`card flex w-full items-start gap-3 rounded-2xl p-3.5 text-start ${n.readAt ? "" : "border-brand/40 bg-brand/5"} ${n.kind === "order_quoted" && !n.readAt ? "portal-glow !border-brand" : ""}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sunken text-lg" aria-hidden>
-                  {ICON[n.kind] ?? "🔔"}
-                </span>
+                <GlyphBadge n={ICON[n.kind]?.n ?? "bell"} tone={ICON[n.kind]?.tone ?? "mute"} />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{pick({ ar: n.titleAr, en: n.titleEn })}</span>
+                  <span className="block font-semibold">{noEmoji(pick({ ar: n.titleAr, en: n.titleEn }))}</span>
                   {(n.bodyAr || n.bodyEn) && <span className="block text-sm text-muted">{pick({ ar: n.bodyAr, en: n.bodyEn })}</span>}
                   <span className="block text-xs text-faint">{ago(n.createdAt)}</span>
                 </span>

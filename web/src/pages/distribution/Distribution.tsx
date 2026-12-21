@@ -13,6 +13,7 @@ import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import type { Lookup } from "../../lib/types";
 import { ConsignmentDialog, ReturnDialog, STATUS_LABEL, SettleDialog, useLists, waLink, type Consignment } from "./common";
+import { G } from "../../components/Glyph";
 
 interface Stop {
   clientId: string;
@@ -51,7 +52,7 @@ function RouteMap({ stops, km, pinned }: { stops: Stop[]; km: number; pinned: nu
     <section className="card mb-4 overflow-hidden p-0">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <div className="min-w-0">
-          <h2 className="font-semibold">🗺️ {tr("خط التوزيع على الخريطة", "Route on the map")}</h2>
+          <h2 className="font-semibold"><G n="map" className="text-brand" /> {tr("خط التوزيع على الخريطة", "Route on the map")}</h2>
           <p className="text-sm text-muted">
             {pinned > 0
               ? tr(`${pinned} محل على الخريطة${km > 0 ? ` · حوالي ${km.toFixed(1)} كم` : ""}`, `${pinned} shops on the map${km > 0 ? ` · about ${km.toFixed(1)} km` : ""}`)
@@ -160,7 +161,7 @@ function RouteTab() {
                     <div className="min-w-0">
                       <div className="text-lg font-bold">
                         <span className="me-2 text-faint num">{i + 1}.</span>
-                        <Link to={`/clients/${s.clientId}`} className="hover:underline">
+                        <Link to={`/clients/${s.clientId}`} className="hit hover:underline">
                           {s.name}
                         </Link>
                       </div>

@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { DataTable } from "../../components/DataTable";
 import { Tabs } from "../../components/Tabs";
 import { Empty, Field, PageHeader, Select, Spinner, StatusDot, TextInput } from "../../components/ui";
+import { G } from "../../components/Glyph";
 import { post, put } from "../../lib/api";
 import { useToast } from "../../lib/toast";
 import { useAppSettings } from "../../lib/appSettings";
@@ -333,7 +334,7 @@ function ProductsTab() {
               ))}
             </Select>
             <a className="btn btn-ghost" href="/menu" target="_blank" rel="noreferrer">
-              {tr("افتح المنيو العام ↗", "Open public menu ↗")}
+              {tr("افتح المنيو العام", "Open public menu")} <G n="external" />
             </a>
             {can("menu", "create") &&
               (cats.data.rows.length ? (
@@ -410,7 +411,9 @@ function ProductsTab() {
             header: tr("المنيو العام", "Public menu"),
             render: (p) => {
               const why = notShownWhy(p);
-              const note = why && <div className="mt-1 max-w-[12rem] text-xs leading-snug text-warn">⚠ {why}</div>;
+              const note = why && <div className="mt-1 max-w-[12rem] text-xs leading-snug text-warn">
+                  <G n="alert" /> {why}
+                </div>;
               return canEdit ? (
                 <div>
                   <button
@@ -423,7 +426,13 @@ function ProductsTab() {
                       void flipPublic(p);
                     }}
                   >
-                    {p.showOnMenu ? tr("✓ ظاهر", "✓ On menu") : tr("مخفي", "Off menu")}
+                    {p.showOnMenu ? (
+                      <>
+                        <G n="check" /> {tr("ظاهر", "On menu")}
+                      </>
+                    ) : (
+                      tr("مخفي", "Off menu")
+                    )}
                   </button>
                   {note}
                 </div>
@@ -446,7 +455,7 @@ function ProductsTab() {
                 onDelete={() => setToDelete(p)}
                 extra={
                   <button className="btn btn-ghost px-2 py-1 text-sm" title={tr("ملصقات سعر بباركود", "Price labels with barcode")} onClick={(e) => (e.stopPropagation(), setLabelsFor(p))}>
-                    🏷️ {tr("ملصق", "Label")}
+                    <G n="tag" /> {tr("ملصق", "Label")}
                   </button>
                 }
               />

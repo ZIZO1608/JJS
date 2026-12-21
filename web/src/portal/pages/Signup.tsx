@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Field, TextInput } from "../../components/ui";
 import { ApiError, post } from "../../lib/api";
+import { G, type GlyphName } from "../../components/Glyph";
+import { Illus } from "../../components/Illus";
 import { useI18n } from "../../lib/i18n";
 import { usePortalAuth } from "../auth";
 
@@ -57,7 +59,7 @@ function Steps({ at }: { at: 1 | 2 | 3 }) {
         const now = n === at;
         return (
           <li key={s} className="grid justify-items-center gap-1">
-            <span className={`grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${done ? "bg-good text-white" : now ? "bg-brand text-white" : "bg-sunken text-faint"}`}>{done ? "✓" : n}</span>
+            <span className={`grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${done ? "bg-good text-white" : now ? "bg-brand text-white" : "bg-sunken text-faint"}`}>{done ? <G n="check" /> : n}</span>
             <span className={now ? "font-semibold text-ink" : "text-muted"}>{s}</span>
           </li>
         );
@@ -133,15 +135,15 @@ export function SignupCard({ onBack }: { onBack: () => void }) {
     return (
       <div className="relative z-10 mx-auto -mt-10 w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-6 text-center shadow-xl">
         <Steps at={2} />
-        <div className="mx-auto grid h-16 w-16 animate-[portal-pop_.5s_ease-out] place-items-center rounded-full bg-good/15 text-4xl" aria-hidden>
-          🎉
+        <div className="animate-[portal-pop_.5s_ease-out]">
+          <Illus name="welcome" className="h-24 w-28" />
         </div>
         <h2 className="mt-3 text-xl font-bold">{tr("وصلنا طلبك!", "We got your request!")}</h2>
         <p className="mt-2 text-muted">{tr("آخر خطوة: ابعتلنا رسالة عواتساب لنتعرّف عليك ونجهّزلك الحساب بسرعة. الرسالة مكتوبة جاهزة، بس اضغط إرسال.", "One last step: send us a WhatsApp message so we can get your account ready fast. It's already written, just press send.")}</p>
         <div className="mt-5">
           <WhatsAppButton number={sent.whatsapp} text={sent.text} label={tr("ابعت عواتساب", "Send on WhatsApp")} />
         </div>
-        <p className="mt-4 rounded-2xl bg-sunken px-4 py-3 text-sm text-muted">{tr("🔐 رح يوصلك اسم المستخدم وكلمة المرور عواتساب، وبعدها بتفوت من هون.", "🔐 You'll get your username and password on WhatsApp, then you sign in here.")}</p>
+        <p className="mt-4 rounded-2xl bg-sunken px-4 py-3 text-sm text-muted"><G n="lock" className="text-brand" /> {tr("رح يوصلك اسم المستخدم وكلمة المرور عواتساب، وبعدها بتفوت من هون.", "You'll get your username and password on WhatsApp, then you sign in here.")}</p>
         <button type="button" className="btn btn-ghost mx-auto mt-3" onClick={onBack}>
           {tr("رجوع لتسجيل الدخول", "Back to sign in")}
         </button>
@@ -149,15 +151,15 @@ export function SignupCard({ onBack }: { onBack: () => void }) {
     );
   }
 
-  const typeBtn = (k: Kind, emoji: string, label: string) => (
+  const typeBtn = (k: Kind, icon: GlyphName, label: string) => (
     <button
       type="button"
       onClick={() => set("type", k)}
       aria-pressed={f.type === k}
       className={`flex items-center justify-center gap-2 rounded-2xl border-2 px-3 py-3 font-semibold transition ${f.type === k ? "border-brand bg-brand/10 text-ink" : "border-line text-muted"}`}
     >
-      <span className="text-xl" aria-hidden>
-        {emoji}
+      <span className={`text-xl ${f.type === k ? "text-brand" : ""}`} aria-hidden>
+        <G n={icon} />
       </span>
       {label}
     </button>
@@ -166,12 +168,12 @@ export function SignupCard({ onBack }: { onBack: () => void }) {
   return (
     <form onSubmit={submit} noValidate className="relative z-10 mx-auto -mt-10 w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-6 shadow-xl">
       <Steps at={1} />
-      <h2 className="text-lg font-bold">{tr("✨ اطلب حساب جديد", "✨ Request an account")}</h2>
+      <h2 className="text-lg font-bold"><G n="sparkle" className="text-brand" /> {tr("اطلب حساب جديد", "Request an account")}</h2>
       <p className="mb-4 mt-1 text-sm text-muted">{tr("عبّي هالمعلومات، وبعدين احكينا عواتساب ومنعملك اسم مستخدم وكلمة مرور.", "Fill this in, then message us on WhatsApp and we'll make your username and password.")}</p>
       <div className="grid gap-3">
         <div className="grid grid-cols-2 gap-2" role="group" aria-label={tr("نوع الحساب", "Account type")}>
-          {typeBtn("business", "🏪", tr("محل / شركة", "Shop / company"))}
-          {typeBtn("individual", "👤", tr("شخص", "Person"))}
+          {typeBtn("business", "store", tr("محل / شركة", "Shop / company"))}
+          {typeBtn("individual", "user", tr("شخص", "Person"))}
         </div>
         <Field label={tr("اسمك", "Your name")} htmlFor="su-name" error={errors.name}>
           <TextInput id="su-name" autoComplete="name" className="!text-base" value={f.name} onChange={(e) => set("name", e.target.value)} />
@@ -188,7 +190,7 @@ export function SignupCard({ onBack }: { onBack: () => void }) {
           <TextInput id="su-area" autoComplete="street-address" className="!text-base" value={f.area} onChange={(e) => set("area", e.target.value)} />
         </Field>
         <button type="button" onClick={pin ? () => setPin(null) : locate} disabled={locating} className={`flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-3 py-2.5 text-sm font-semibold ${pin ? "border-good text-good" : "border-line text-muted"}`}>
-          {locating ? tr("عم نجيب موقعك…", "Getting your location…") : pin ? tr("✓ تم إرفاق موقعك (اضغط للإزالة)", "✓ Location added (tap to remove)") : tr("📍 شارك موقعي (اختياري)", "📍 Share my location (optional)")}
+          {locating ? tr("عم نجيب موقعك…", "Getting your location…") : pin ? <><G n="check" /> {tr("تم إرفاق موقعك (اضغط للإزالة)", "Location added (tap to remove)")}</> : <><G n="pin" /> {tr("شارك موقعي (اختياري)", "Share my location (optional)")}</>}
         </button>
         <Field label={tr("ملاحظة (اختياري)", "Note (optional)")} htmlFor="su-note">
           <TextInput id="su-note" className="!text-base" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder={tr("مثلاً: بدنا 20 ساندويشة كل يوم", "e.g. we'd want 20 sandwiches a day")} />

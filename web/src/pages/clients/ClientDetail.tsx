@@ -16,6 +16,7 @@ import { AdjustDialog, BalanceText, ClientDialog, PaymentDialog } from "./Client
 import { LateBadge } from "./Clients";
 import { CredentialsDialog, PortalTab, type PortalCredentials } from "./PortalAccess";
 import { ConsignmentDialog, ReturnDialog, STATUS_LABEL, SettleDialog, waLink, type Consignment } from "../distribution/common";
+import { G } from "../../components/Glyph";
 
 type MoveType = "charge" | "payment" | "topup" | "refund" | "adjust" | "subscription" | "return" | "opening";
 interface ClientMove {
@@ -189,7 +190,7 @@ function Overview({ d }: { d: Detail }) {
         <Stat
           label={tr("تجارب مجانية", "Free trials")}
           value={String(a.trials)}
-          sub={a.trials ? (a.converted ? tr("صار زبون دائم ✓", "Became a paying client ✓") : tr("لسا ما اشترى", "Not converted yet")) : undefined}
+          sub={a.trials ? (a.converted ? tr("صار زبون دائم", "Became a paying client") : tr("لسا ما اشترى", "Not converted yet")) : undefined}
           tone={a.trials && a.converted ? "good" : undefined}
         />
       </div>
@@ -294,7 +295,7 @@ function Statement({ clientId }: { clientId: string }) {
           {tr("اطبع كشف الحساب", "Print statement")}
         </button>
         <button className="btn btn-primary" onClick={() => openPrint(`/print/client-report/${clientId}?from=${range.from}&to=${range.to}`)}>
-          📄 {tr("تقرير كامل (PDF)", "Full report (PDF)")}
+          <G n="file" /> {tr("تقرير كامل (PDF)", "Full report (PDF)")}
         </button>
       </div>
       {!data ? (
@@ -711,7 +712,7 @@ function RecurringDialog({ clientId, rec, catalog, onClose, onSaved }: { clientI
                   aria-label={tr("حذف", "Remove")}
                   disabled={lines.length === 1}
                 >
-                  ✕
+                  <G n="x" />
                 </button>
               </div>
             ))}
@@ -916,11 +917,11 @@ export function ClientDetailPage() {
             )}
             {can("orders", "edit") && (
               <button className="btn" onClick={() => setDialog("return")}>
-                ↩ {tr("رجعت بضاعة", "Goods came back")}
+                <G n="undo" /> {tr("رجعت بضاعة", "Goods came back")}
               </button>
             )}
             <button className="btn" onClick={() => openPrint(`/print/client-report/${c.id}?from=${monthStartOf(today())}&to=${today()}`)}>
-              📄 {tr("تقرير الزبون", "Client report")}
+              <G n="file" /> {tr("تقرير الزبون", "Client report")}
             </button>
             {can("orders", "create") && c.consignment && (
               <button className="btn" onClick={() => setDialog("consign")}>
@@ -929,18 +930,18 @@ export function ClientDetailPage() {
             )}
             {c.lat != null && c.lng != null && (
               <a className="btn" href={`https://www.google.com/maps?q=${c.lat},${c.lng}`} target="_blank" rel="noreferrer">
-                📍 {tr("الموقع", "Location")}
+                <G n="pin" /> {tr("الموقع", "Location")}
               </a>
             )}
             {c.phone && (
               <a className="btn border-[#25d366]/50 text-[#128c4b]" href={waLink(c.phone, waText)} target="_blank" rel="noreferrer">
-                💬 {tr("واتساب", "WhatsApp")}
+                <G n="chat" /> {tr("واتساب", "WhatsApp")}
               </a>
             )}
             {!simple && can("clients", "edit") && (
               <>
                 <button className="btn btn-ghost" onClick={() => openPrint(`/print/invoice-design/${c.id}`)} title={tr("عنوان ونصوص ولون وأقسام فواتير هالزبون", "Title, texts, colour and parts of this client's invoices")}>
-                  🧾 {tr("تصميم الفاتورة", "Invoice design")}
+                  <G n="receipt" /> {tr("تصميم الفاتورة", "Invoice design")}
                   {c.invoiceTemplate && <span className="ms-1 text-xs text-good">●</span>}
                 </button>
                 <button className="btn btn-ghost" onClick={() => setDialog("edit")}>

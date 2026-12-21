@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import { Modal } from "./ui";
+import { G } from "./Glyph";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -47,7 +48,7 @@ export function useInstall() {
     const { outcome } = await e.userChoice;
     deferred = null;
     notify();
-    if (outcome === "accepted") toast(tr("تم التثبيت ✓ ستجد أيقونة JJ's على شاشتك", "Installed ✓ the JJ's icon is on your screen"));
+    if (outcome === "accepted") toast(tr("تم التثبيت — ستجد أيقونة JJ's على شاشتك", "Installed — the JJ's icon is on your screen"));
   };
   return { installed: isInstalled(), install, help, closeHelp: () => setHelp(false) };
 }
@@ -58,10 +59,10 @@ export function InstallHelp({ onClose }: { onClose: () => void }) {
   const ios = isIos();
   const android = isAndroid();
   const steps = ios
-    ? [tr("افتح الموقع من متصفح Safari", "Open this site in Safari"), tr("اضغط زر المشاركة ⬆️ في الأسفل", "Tap the Share button ⬆️ at the bottom"), tr("اختر «إضافة إلى الشاشة الرئيسية» ➕", "Choose “Add to Home Screen” ➕"), tr("اضغط «إضافة» — وستظهر أيقونة JJ's", "Tap “Add” — the JJ's icon appears")]
+    ? [tr("افتح الموقع من متصفح Safari", "Open this site in Safari"), <>{tr("اضغط زر المشاركة", "Tap the Share button")} <G n="share" /> {tr("في الأسفل", "at the bottom")}</>, <>{tr("اختر «إضافة إلى الشاشة الرئيسية»", "Choose “Add to Home Screen”")} <G n="plus" /></>, tr("اضغط «إضافة» — وستظهر أيقونة JJ's", "Tap “Add” — the JJ's icon appears")]
     : android
       ? [tr("افتح الموقع من متصفح Chrome", "Open this site in Chrome"), tr("اضغط القائمة ⋮ أعلى الشاشة", "Tap the ⋮ menu at the top"), tr("اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»", "Choose “Install app” or “Add to Home screen”"), tr("اضغط «تثبيت» — وستظهر أيقونة JJ's", "Tap “Install” — the JJ's icon appears")]
-      : [tr("افتح الموقع من Chrome أو Edge", "Open this site in Chrome or Edge"), tr("اضغط أيقونة التثبيت 🖥️⬇ في شريط العنوان، أو القائمة ⋮", "Click the install icon 🖥️⬇ in the address bar, or the ⋮ menu"), tr("اختر «تثبيت JJ's»", "Choose “Install JJ's”"), tr("سيفتح كبرنامج مستقل مع أيقونة على سطح المكتب", "It opens as its own app with a desktop icon")];
+      : [tr("افتح الموقع من Chrome أو Edge", "Open this site in Chrome or Edge"), <>{tr("اضغط أيقونة التثبيت", "Click the install icon")} <G n="download" /> {tr("في شريط العنوان، أو القائمة ⋮", "in the address bar, or the ⋮ menu")}</>, tr("اختر «تثبيت JJ's»", "Choose “Install JJ's”"), tr("سيفتح كبرنامج مستقل مع أيقونة على سطح المكتب", "It opens as its own app with a desktop icon")];
   return (
     <Modal
       title={tr("ثبّت التطبيق على جهازك", "Install the app on your device")}

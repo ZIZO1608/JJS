@@ -11,6 +11,7 @@ import { useData } from "../../lib/useData";
 import { discountLabel } from "../../components/DiscountInput";
 import { BalanceText, ClientDialog, PaymentDialog, type Tier } from "./ClientDialogs";
 import { SignupRequests } from "./SignupRequests";
+import { G } from "../../components/Glyph";
 
 type Filter = "all" | "owes" | "late" | "subs" | "business" | "individual";
 
@@ -173,7 +174,7 @@ export function ClientsPage() {
         c.creditLimitUsd > 0 ? (
           <span className="num ltr">
             {money(c.creditLimitUsd)}
-            {c.creditBlock ? " ⛔" : ""}
+            {c.creditBlock && <G n="ban" className="ms-1 text-bad" />}
           </span>
         ) : (
           <span className="text-faint">{tr("بلا حد", "none")}</span>

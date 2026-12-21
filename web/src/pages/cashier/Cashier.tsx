@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link } from "react-router-dom";
 import { DiscountInput, type DiscountMode } from "../../components/DiscountInput";
 import { useInbox } from "../../components/Inbox";
+import { G } from "../../components/Glyph";
+import { Illus } from "../../components/Illus";
 import { Empty, Modal, Spinner, TextInput } from "../../components/ui";
 import { ApiError, del, post, put } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
@@ -247,7 +249,7 @@ function ClientPicker({ clients, current, onPick, onClose, onNew }: { clients: C
         onClick={() => onPick(null)}
         className={`mb-2 w-full rounded-xl border p-3 text-start font-semibold hover:border-ink ${current === null ? "border-ink bg-sunken" : "border-line"}`}
       >
-        🚶 {tr("زبون عابر (بدون حساب)", "Walk-in (no account)")}
+        <G n="walk" /> {tr("زبون عابر (بدون حساب)", "Walk-in (no account)")}
       </button>
       {!clients ? (
         <Spinner />
@@ -428,7 +430,7 @@ export function CashierPage() {
     intoBasket(() => {
       const credit = methods.find((m) => m.kind === "credit");
       const cash = methods.find((m) => m.systemKey === "cash") ?? methods.find((m) => m.kind === "box");
-      const payNote = r.paymentChoice === "on_delivery" ? "💵 الدفع عند الاستلام / Pay on delivery" : "";
+      const payNote = r.paymentChoice === "on_delivery" ? "الدفع عند الاستلام / Pay on delivery" : "";
       setB({
         ...EMPTY,
         clientId: r.clientId,
@@ -478,7 +480,7 @@ export function CashierPage() {
   /* ----- sell ----- */
   const afterSale = (r: { id: string; number: number; total: number; currency: Currency }) => {
     setLast(r);
-    toast(tr(`✓ انباعت الفاتورة #${r.number}`, `✓ Sold — invoice #${r.number}`));
+    toast(tr(`انباعت الفاتورة #${r.number}`, `Sold — invoice #${r.number}`));
     if (autoPrint) printOrder(r.id);
     reloadLists();
   };
@@ -533,7 +535,7 @@ export function CashierPage() {
     try {
       const body = { basket: stored(b), order: payload, label, total: quote?.total ?? 0, currency: quote?.currency ?? cur };
       const r = source.kind === "held" ? await put<{ number: number }>(`/cashier/held/${source.id}`, body) : await post<{ number: number }>("/cashier/held", body);
-      toast(tr(`⏸ انحفظ بالانتظار #${r.number}`, `⏸ Saved as waiting #${r.number}`));
+      toast(tr(`انحفظ بالانتظار #${r.number}`, `Saved as waiting #${r.number}`));
       setHoldAsk(null);
       clear();
       void heldQ.reload();
@@ -566,7 +568,7 @@ export function CashierPage() {
       const out = await post<{ orderId: string; number: number }>(`/requests/orders/${r.id}/accept`);
       if (source.kind === "request" && source.id === r.id) clear();
       setLast({ id: out.orderId, number: out.number, total: r.quotedTotal, currency: r.currency });
-      toast(tr(`✓ انقبل الطلب — فاتورة #${out.number}`, `✓ Accepted — invoice #${out.number}`));
+      toast(tr(`انقبل الطلب — فاتورة #${out.number}`, `Accepted — invoice #${out.number}`));
       if (autoPrint) printOrder(out.orderId);
       reloadLists();
     } catch (e) {
@@ -639,7 +641,7 @@ export function CashierPage() {
           }}
         >
           <span className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-lg text-faint" aria-hidden>
-            🔍
+            <G n="search" />
           </span>
           <input
             ref={searchRef}
@@ -697,7 +699,7 @@ export function CashierPage() {
       </div>
 
       {/* orders */}
-      <div className={`flex shrink-0 flex-col rounded-2xl border border-line bg-surface ${ordersOpen ? "h-[36%] min-h-[200px]" : ""}`}>
+      <div className={`flex shrink-0 flex-col rounded-2xl border border-line bg-surface ${ordersOpen ? "max-h-[60vh] lg:h-[36%] lg:max-h-none lg:min-h-[200px]" : ""}`}>
         <div className="flex items-center gap-1 border-b border-line p-1.5">
           {(
             [
@@ -716,15 +718,15 @@ export function CashierPage() {
               <span className={`num grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold ${k === "waiting" && n > 0 ? "bg-bad text-white" : "bg-sunken text-muted"}`}>{n}</span>
             </button>
           ))}
-          <button type="button" className="ms-auto rounded-lg px-2 py-1 text-sm text-muted hover:text-ink" onClick={() => setOrdersOpen((v) => !v)} aria-expanded={ordersOpen}>
-            {ordersOpen ? tr("▾ صغّر", "▾ Hide") : tr("▴ كبّر", "▴ Show")}
+          <button type="button" className="ms-auto rounded-lg px-2 py-1 text-sm text-muted hover:text-ink max-lg:min-h-[40px]" onClick={() => setOrdersOpen((v) => !v)} aria-expanded={ordersOpen}>
+            <G n="arrow-up" className={`text-xs ${ordersOpen ? "rotate-180" : ""}`} /> {ordersOpen ? tr("صغّر", "Hide") : tr("كبّر", "Show")}
           </button>
         </div>
         {ordersOpen && (
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {tab === "waiting" ? (
               waitingCount === 0 ? (
-                <Empty text={tr("ما في طلبات بالانتظار 🎉", "Nothing waiting 🎉")} />
+                <Empty text={tr("ما في طلبات بالانتظار", "Nothing waiting")} art="done" />
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
                   {requests.map((r) => {
@@ -735,7 +737,7 @@ export function CashierPage() {
                       <article key={r.id} className={`flex flex-col gap-1.5 rounded-xl border p-2.5 text-sm ${loaded ? "border-brand ring-1 ring-brand" : "border-line"}`}>
                         <button type="button" disabled={!loadable} onClick={() => loadRequest(r)} className="text-start disabled:cursor-default" title={loadable ? tr("افتحه بالسلة", "Open in the basket") : undefined}>
                           <div className="flex items-center gap-1.5">
-                            <span className="chip !bg-brand/15 !text-[11px] !font-bold !text-brand">🌐 {tr("بورتال", "Portal")}</span>
+                            <span className="chip !bg-brand/15 !text-[11px] !font-bold !text-brand"><G n="globe" /> {tr("بورتال", "Portal")}</span>
                             <span className="truncate font-semibold">{r.clientName}</span>
                             <span className="num ms-auto shrink-0 text-xs text-faint">{clock(r.createdAt)}</span>
                           </div>
@@ -744,8 +746,8 @@ export function CashierPage() {
                             <span>
                               <span className="num">{r.itemsCount}</span> {tr("قطعة", "pcs")}
                             </span>
-                            {r.fulfilment === "delivery" && <span>🛵 {tr("توصيل", "Delivery")}</span>}
-                            {r.editOf && <span className="font-semibold text-warn">✎ {tr(`تعديل #${r.editOf.number}`, `Change of #${r.editOf.number}`)}</span>}
+                            {r.fulfilment === "delivery" && <span><G n="scooter" /> {tr("توصيل", "Delivery")}</span>}
+                            {r.editOf && <span className="font-semibold text-warn"><G n="pencil" /> {tr(`تعديل #${r.editOf.number}`, `Change of #${r.editOf.number}`)}</span>}
                             {!r.needsPrice && <span className="num ltr ms-auto font-bold text-ink">{money(r.quotedTotal, r.currency, lang)}</span>}
                           </div>
                           <div className="mt-1 truncate text-xs text-faint">{r.lines.map((l) => `${l.qty}× ${pick(l)}`).join(" · ")}</div>
@@ -753,18 +755,23 @@ export function CashierPage() {
                         <div className="flex gap-1.5">
                           {r.needsPrice && r.status === "pending" ? (
                             <Link to={`/requests?id=${r.id}`} className="btn flex-1 !py-1.5 text-xs">
-                              💰 {tr("بدو أسعار — حطها", "Needs prices — set them")}
+                              <G n="coins" /> {tr("بدو أسعار — حطها", "Needs prices — set them")}
                             </Link>
                           ) : (
                             <>
                               {loadable && (
                                 <button type="button" className="btn flex-1 !py-1.5 text-xs" onClick={() => loadRequest(r)}>
-                                  ↪ {tr("افتح بالسلة", "Open in basket")}
+                                  <G n="redo" /> {tr("افتح بالسلة", "Open in basket")}
                                 </button>
                               )}
                               {quick && (
                                 <button type="button" className="btn btn-primary flex-1 !border-good !bg-good !py-1.5 text-xs !text-white" disabled={!!busy} onClick={() => void quickAcceptRequest(r)}>
-                                  {busy === `r:${r.id}` ? "…" : `✓ ${r.editOf ? tr("قبول التعديل", "Accept change") : tr("قبول", "Accept")}${autoPrint ? " + 🖨" : ""}`}
+                                  {busy === `r:${r.id}` ? "…" : (
+                                    <>
+                                      <G n="check" /> {r.editOf ? tr("قبول التعديل", "Accept change") : tr("قبول", "Accept")}
+                                      {autoPrint && <> + <G n="printer" /></>}
+                                    </>
+                                  )}
                                 </button>
                               )}
                             </>
@@ -779,7 +786,7 @@ export function CashierPage() {
                       <article key={h.id} className={`flex flex-col gap-1.5 rounded-xl border p-2.5 text-sm ${loaded ? "border-brand ring-1 ring-brand" : "border-line"}`}>
                         <button type="button" onClick={() => loadHeld(h)} className="text-start" title={tr("افتحه بالسلة", "Open in the basket")}>
                           <div className="flex items-center gap-1.5">
-                            <span className="chip !text-[11px] !font-bold">⏸ #{h.number}</span>
+                            <span className="chip !text-[11px] !font-bold"><G n="pause" /> #{h.number}</span>
                             <span className="truncate font-semibold">{h.label || h.clientName || tr("زبون عابر", "Walk-in")}</span>
                             <span className="num ms-auto shrink-0 text-xs text-faint">{clock(h.createdAt)}</span>
                           </div>
@@ -788,7 +795,7 @@ export function CashierPage() {
                             <span>
                               <span className="num">{h.itemsCount}</span> {tr("قطعة", "pcs")}
                             </span>
-                            {h.basket.fulfilment === "delivery" && <span>🛵 {tr("توصيل", "Delivery")}</span>}
+                            {h.basket.fulfilment === "delivery" && <span><G n="scooter" /> {tr("توصيل", "Delivery")}</span>}
                             {h.userName && <span>· {h.userName}</span>}
                             <span className="num ltr ms-auto font-bold text-ink">{money(h.total, h.currency, lang)}</span>
                           </div>
@@ -796,13 +803,18 @@ export function CashierPage() {
                         </button>
                         <div className="flex gap-1.5">
                           <button type="button" className="btn flex-1 !py-1.5 text-xs" onClick={() => loadHeld(h)}>
-                            ↪ {tr("افتح بالسلة", "Open in basket")}
+                            <G n="redo" /> {tr("افتح بالسلة", "Open in basket")}
                           </button>
                           <button type="button" className="btn btn-primary flex-1 !py-1.5 text-xs" disabled={!!busy} onClick={() => void quickSellHeld(h)}>
-                            {busy === `h:${h.id}` ? "…" : `${tr("بيع", "Sell")}${autoPrint ? " + 🖨" : ""}`}
+                            {busy === `h:${h.id}` ? "…" : (
+                              <>
+                                {tr("بيع", "Sell")}
+                                {autoPrint && <> + <G n="printer" /></>}
+                              </>
+                            )}
                           </button>
                           <button type="button" className="btn !px-2.5 !py-1.5 text-xs text-bad" title={tr("احذف", "Remove")} aria-label={tr("احذف", "Remove")} onClick={() => setRemoveAsk(h)}>
-                            ✕
+                            <G n="x" />
                           </button>
                         </div>
                       </article>
@@ -840,8 +852,8 @@ export function CashierPage() {
                     <li key={o.id} className={`flex items-center gap-2 py-2 text-sm ${o.status === "cancelled" ? "opacity-50" : ""}`}>
                       <span className="num w-14 shrink-0 font-bold">#{o.number}</span>
                       <span className="min-w-0 flex-1 truncate">
-                        {o.source === "portal" && "🌐 "}
-                        {o.fulfilment === "delivery" && "🛵 "}
+                        {o.source === "portal" && <><G n="globe" className="text-faint" /> </>}
+                        {o.fulfilment === "delivery" && <><G n="scooter" className="text-faint" /> </>}
                         {o.clientName ?? tr("زبون عابر", "Walk-in")}
                         <span className="num ms-2 text-xs text-faint">{clock(o.createdAt)}</span>
                       </span>
@@ -851,8 +863,8 @@ export function CashierPage() {
                         <span className={`chip !text-[11px] !font-bold ${cls}`}>{lang === "ar" ? ar : en}</span>
                       )}
                       <span className="num ltr w-28 text-end font-semibold">{money(o.total, o.currency, lang)}</span>
-                      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={o.status === "cancelled"} onClick={() => printOrder(o.id)} title={tr("اطبع مرة تانية", "Print again")}>
-                        🖨
+                      <button type="button" className="btn !px-2.5 !py-1 text-xs" disabled={o.status === "cancelled"} onClick={() => printOrder(o.id)} title={tr("اطبع مرة تانية", "Print again")} aria-label={tr("اطبع مرة تانية", "Print again")}>
+                        <G n="printer" />
                       </button>
                     </li>
                   );
@@ -874,14 +886,14 @@ export function CashierPage() {
     <aside dir={dir} className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-surface shadow-sm" style={fillStyle}>
       {/* header */}
       <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
-        <h2 className="text-lg font-bold">🧺 {tr("السلة", "Basket")}</h2>
+        <h2 className="text-lg font-bold"><G n="basket" className="text-brand" /> {tr("السلة", "Basket")}</h2>
         {count > 0 && (
           <span className="num rounded-full bg-ink px-2 py-0.5 text-xs font-bold text-bg">
             {count} {tr("قطعة", "pcs")}
           </span>
         )}
         {b.lines.length > 0 && (
-          <button type="button" className="ms-auto rounded-lg px-2 py-1 text-sm text-muted hover:text-bad" onClick={clear}>
+          <button type="button" className="ms-auto rounded-lg px-2 py-1 text-sm text-muted hover:text-bad max-lg:min-h-[40px]" onClick={clear}>
             {tr("فضّي", "Clear")}
           </button>
         )}
@@ -890,7 +902,8 @@ export function CashierPage() {
       {source.kind !== "new" && (
         <div className="flex items-center gap-2 border-b border-line bg-brand/10 px-3 py-2 text-sm">
           <span className="font-semibold">
-            {source.kind === "held" ? tr(`⏸ طلب بالانتظار #${source.number}`, `⏸ Waiting order #${source.number}`) : tr(`🌐 طلب بورتال #${source.number} · ${source.clientName}`, `🌐 Portal request #${source.number} · ${source.clientName}`)}
+            <G n={source.kind === "held" ? "pause" : "globe"} />{" "}
+            {source.kind === "held" ? tr(`طلب بالانتظار #${source.number}`, `Waiting order #${source.number}`) : tr(`طلب بورتال #${source.number} · ${source.clientName}`, `Portal request #${source.number} · ${source.clientName}`)}
           </span>
           <button type="button" className="ms-auto text-xs text-muted underline hover:text-ink" onClick={clear}>
             {tr("سكّر", "Close")}
@@ -900,10 +913,10 @@ export function CashierPage() {
 
       {last && b.lines.length === 0 && (
         <div className="flex items-center gap-2 border-b border-line bg-good/10 px-3 py-2 text-sm">
-          <span className="font-semibold text-good">✓ {tr(`آخر فاتورة #${last.number}`, `Last invoice #${last.number}`)}</span>
+          <span className="font-semibold text-good"><G n="check" /> {tr(`آخر فاتورة #${last.number}`, `Last invoice #${last.number}`)}</span>
           <span className="num ltr">{money(last.total, last.currency, lang)}</span>
           <button type="button" className="btn ms-auto !px-2.5 !py-1 text-xs" onClick={() => printOrder(last.id)}>
-            🖨 {tr("اطبع مرة تانية", "Print again")}
+            <G n="printer" /> {tr("اطبع مرة تانية", "Print again")}
           </button>
         </div>
       )}
@@ -913,7 +926,7 @@ export function CashierPage() {
         {b.lines.length === 0 ? (
           <div className="grid h-full place-items-center py-8 text-center text-muted">
             <div>
-              <div className="mb-2 text-4xl">🛒</div>
+              <Illus name="basket" className="mb-2 h-20 w-24" />
               {tr("اضغط على المنتجات لتنضاف هون", "Tap products to add them here")}
             </div>
           </div>
@@ -942,7 +955,7 @@ export function CashierPage() {
                             {money(ql.unitPrice, cur, lang)} × {ql.qty}
                           </span>
                         )}
-                        {ql && ql.freeQty > 0 && <span className="text-good">🎁 ×{ql.freeQty}</span>}
+                        {ql && ql.freeQty > 0 && <span className="text-good"><G n="gift" /> ×{ql.freeQty}</span>}
                         {l.discount && canDiscount && <DiscountTag d={l.discount} currency={cur} />}
                       </div>
                     </div>
@@ -962,7 +975,7 @@ export function CashierPage() {
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <div className="flex items-center overflow-hidden rounded-xl border border-line" dir="ltr">
                       <button type="button" className="grid h-9 w-10 place-items-center text-lg font-bold hover:bg-sunken active:bg-sunken" aria-label={tr("أنقص", "Less")} onClick={() => setQty(l.key, l.qty - 1)}>
-                        {l.qty === 1 ? "🗑" : "−"}
+                        {l.qty === 1 ? <G n="trash" className="text-base" /> : "−"}
                       </button>
                       <input
                         className="num h-9 w-12 border-x border-line bg-transparent text-center font-bold outline-none"
@@ -987,7 +1000,7 @@ export function CashierPage() {
                         onClick={() => setDiscountFor(l.key)}
                         className={`grid h-9 w-9 place-items-center rounded-xl border text-base transition active:scale-90 ${l.discount ? "border-good bg-good/15" : "border-line opacity-60 hover:border-brand hover:opacity-100"}`}
                       >
-                        🏷️
+                        <G n="tag" />
                       </button>
                     )}
                     <button type="button" className="ms-auto text-xs text-faint hover:text-bad" onClick={() => setQty(l.key, 0)}>
@@ -1011,7 +1024,7 @@ export function CashierPage() {
             onClick={() => setPicking(true)}
             className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl border border-line px-3 py-2 text-start hover:border-ink disabled:hover:border-line"
           >
-            <span aria-hidden>{b.clientId ? "👤" : "🚶"}</span>
+            <G n={b.clientId ? "user" : "walk"} className="text-muted" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{b.clientId ? (client?.name ?? (fromRequest ? source.clientName : "…")) : tr("زبون عابر", "Walk-in")}</span>
               {quote?.client && quote.client.balanceUsd !== null && (
@@ -1031,7 +1044,7 @@ export function CashierPage() {
           </button>
           {b.clientId && !fromRequest && (
             <button type="button" className="btn !px-3" aria-label={tr("رجّعه زبون عابر", "Back to walk-in")} onClick={() => setB((x) => ({ ...x, clientId: null, paidNow: "" }))}>
-              ✕
+              <G n="x" />
             </button>
           )}
         </div>
@@ -1039,10 +1052,10 @@ export function CashierPage() {
         {/* pickup / delivery */}
         <div className="flex gap-1.5">
           <Seg active={b.fulfilment === "pickup"} onClick={() => setB((x) => ({ ...x, fulfilment: "pickup" }))}>
-            🏪 {tr("استلام", "Pickup")}
+            <G n="store" /> {tr("استلام", "Pickup")}
           </Seg>
           <Seg active={b.fulfilment === "delivery"} onClick={() => setB((x) => ({ ...x, fulfilment: "delivery" }))}>
-            🛵 {tr("توصيل", "Delivery")}
+            <G n="scooter" /> {tr("توصيل", "Delivery")}
           </Seg>
         </div>
 
@@ -1056,7 +1069,7 @@ export function CashierPage() {
               title={m.kind === "credit" && !b.clientId ? tr("عالحساب بس لزبون مسجّل", "On credit needs an account client") : undefined}
               onClick={() => setB((x) => ({ ...x, methodId: m.id, paidNow: m.kind === "credit" ? "" : x.paidNow }))}
             >
-              {m.kind === "credit" ? "📒 " : m.systemKey === "cash" ? "💵 " : "📱 "}
+              <G n={m.kind === "credit" ? "book" : m.systemKey === "cash" ? "cash" : "mobile"} />{" "}
               {pick(m)}
             </Seg>
           ))}
@@ -1085,7 +1098,7 @@ export function CashierPage() {
         {method?.systemKey === "cash" && !b.clientId && quote && quote.total > 0 && (
           <div className="flex items-center gap-2 text-sm">
             <label htmlFor="received" className="shrink-0 text-muted">
-              💵 {tr("استلمت", "Received")}
+              <G n="cash" /> {tr("استلمت", "Received")}
             </label>
             <TextInput
               id="received"
@@ -1121,19 +1134,19 @@ export function CashierPage() {
                   key={p}
                   type="button"
                   onClick={() => setB((x) => ({ ...x, discountMode: "pct", discountValue: on ? "" : String(p) }))}
-                  className={`num rounded-full border px-3 py-1 text-sm font-bold transition active:scale-95 ${on ? "border-brand bg-brand text-bg" : "border-line hover:border-brand hover:text-brand"}`}
+                  className={`num rounded-full border px-3 py-1 text-sm font-bold max-lg:min-h-[40px] transition active:scale-95 ${on ? "border-brand bg-brand text-bg" : "border-line hover:border-brand hover:text-brand"}`}
                 >
                   {p}%
                 </button>
               );
             })}
           {canDiscount && (
-            <button type="button" className={`rounded-full border px-3 py-1 text-sm ${showDiscount ? "border-ink" : "border-line text-muted hover:text-ink"}`} onClick={() => setShowDiscount((v) => !v)}>
-              💸 {tr("خصم", "Discount")}…
+            <button type="button" className={`rounded-full border px-3 py-1 text-sm max-lg:min-h-[40px] ${showDiscount ? "border-ink" : "border-line text-muted hover:text-ink"}`} onClick={() => setShowDiscount((v) => !v)}>
+              <G n="percent" /> {tr("خصم", "Discount")}…
             </button>
           )}
-          <button type="button" className={`rounded-full border px-3 py-1 text-sm ${showNote || b.note ? "border-ink" : "border-line text-muted hover:text-ink"}`} onClick={() => setShowNote((v) => !v)}>
-            📝 {tr("ملاحظة", "Note")}
+          <button type="button" className={`rounded-full border px-3 py-1 text-sm max-lg:min-h-[40px] ${showNote || b.note ? "border-ink" : "border-line text-muted hover:text-ink"}`} onClick={() => setShowNote((v) => !v)}>
+            <G n="note" /> {tr("ملاحظة", "Note")}
           </button>
         </div>
         {canDiscount && showDiscount && (
@@ -1167,7 +1180,7 @@ export function CashierPage() {
             )}
             {quote.lineDiscount > 0 && (
               <>
-                <dt className="text-muted">🏷️ {tr("خصم الأصناف", "Item discounts")}</dt>
+                <dt className="text-muted"><G n="tag" /> {tr("خصم الأصناف", "Item discounts")}</dt>
                 <dd className="num ltr text-end text-good">−{money(quote.lineDiscount, cur, lang)}</dd>
               </>
             )}
@@ -1187,7 +1200,7 @@ export function CashierPage() {
             ))}
             {quote.deliveryFee > 0 && (
               <>
-                <dt className="text-muted">🛵 {tr("أجرة التوصيل", "Delivery fee")}</dt>
+                <dt className="text-muted"><G n="scooter" /> {tr("أجرة التوصيل", "Delivery fee")}</dt>
                 <dd className="num ltr text-end">{money(quote.deliveryFee, cur, lang)}</dd>
               </>
             )}
@@ -1213,13 +1226,23 @@ export function CashierPage() {
             title={fromRequest ? tr("طلب البورتال بيضل بالانتظار لحاله", "A portal request already waits on its own") : undefined}
             onClick={() => setHoldAsk(source.kind === "held" ? (held.find((h) => h.id === source.id)?.label ?? "") : "")}
           >
-            ⏸ {tr("انتظار", "Hold")}
+            <G n="pause" /> {tr("انتظار", "Hold")}
             <span className="ms-1.5 text-xs font-normal opacity-60">F4</span>
           </button>
           <button type="button" className="btn btn-primary min-h-[60px] flex-1 text-lg font-extrabold" disabled={!canSell} onClick={() => void sell()}>
             <span className="flex flex-col items-center leading-tight">
               <span>
-                {busy === "sell" ? tr("عم يحفظ…", "Saving…") : autoPrint ? tr("بيع وطباعة 🖨", "Sell & Print 🖨") : tr("بيع ✓", "Sell ✓")}
+                {busy === "sell" ? (
+                  tr("عم يحفظ…", "Saving…")
+                ) : autoPrint ? (
+                  <>
+                    {tr("بيع وطباعة", "Sell & Print")} <G n="printer" />
+                  </>
+                ) : (
+                  <>
+                    {tr("بيع", "Sell")} <G n="check" />
+                  </>
+                )}
                 <span className="ms-2 text-xs font-normal opacity-70">F9</span>
               </span>
               {quote && quote.total > 0 && busy !== "sell" && <span className="num ltr text-sm font-bold opacity-90">{money(quote.total, cur, lang)}</span>}
@@ -1323,7 +1346,7 @@ export function CashierPage() {
                 {tr("إلغاء", "Cancel")}
               </button>
               <button className="btn btn-primary px-6" disabled={!!busy} onClick={() => void hold(holdAsk)}>
-                ⏸ {tr("احفظ بالانتظار", "Hold it")}
+                <G n="pause" /> {tr("احفظ بالانتظار", "Hold it")}
               </button>
             </>
           }

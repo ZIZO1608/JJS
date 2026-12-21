@@ -10,6 +10,7 @@ import { fromTyped, money, toTyped, type Currency } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
+import { G, type GlyphName } from "../../components/Glyph";
 
 type Status = "pending" | "quoted" | "approved" | "accepted" | "declined" | "cancelled";
 interface ReqLine {
@@ -210,7 +211,7 @@ function PriceDialog({ r, onClose, onSent }: { r: OrderRequest; onClose: () => v
     setBusy(true);
     try {
       await post(`/requests/orders/${r.id}/quote`, body);
-      toast(tr("انبعتت الأسعار للزبون 🔔", "Prices sent: the client was notified 🔔"));
+      toast(tr("انبعتت الأسعار للزبون", "Prices sent: the client was notified"));
       onSent();
     } catch (e) {
       toast(err(e), "error");
@@ -230,7 +231,7 @@ function PriceDialog({ r, onClose, onSent }: { r: OrderRequest; onClose: () => v
             {tr("رجوع", "Back")}
           </button>
           <button className="btn btn-primary font-bold" disabled={busy || !valid || !preview} onClick={() => void send()}>
-            💰 {r.quote ? tr("ابعت الأسعار الجديدة", "Send new prices") : tr("ابعت الأسعار للزبون", "Send prices to the client")}
+            <G n="coins" /> {r.quote ? tr("ابعت الأسعار الجديدة", "Send new prices") : tr("ابعت الأسعار للزبون", "Send prices to the client")}
             {preview && <span className="num ltr ms-1">· {money(preview.total, preview.currency, lang)}</span>}
           </button>
         </>
@@ -333,7 +334,7 @@ function ChangeDiff({ title, before, after, fulfilment, note }: { title: string;
   const fulfilmentLabel = (f: string) => (f === "delivery" ? tr("توصيل", "Delivery") : tr("استلام", "Pick up"));
   return (
     <div className="mt-3 rounded-lg border border-brand/40 bg-brand/5 p-3 text-sm">
-      <div className="mb-1.5 font-bold">✎ {title}</div>
+      <div className="mb-1.5 font-bold"><G n="pencil" /> {title}</div>
       <ul className="grid gap-1">
         {rows.map(({ line, from, to }, i) => (
           <li key={i} className={`flex items-start gap-2 ${from === to ? "text-muted" : ""}`}>
@@ -404,9 +405,9 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-lg font-bold num">#{r.number}</span>
             <StatusChip s={r.status} />
-            {r.needsPrice && r.status === "pending" && <span className="chip !bg-brand/15 !font-bold !text-brand">💰 {tr("بدو أسعار", "Needs prices")}</span>}
-            {r.editOf && <span className="chip !bg-brand/15 !font-bold !text-brand">✎ {tr(`تعديل الفاتورة #${r.editOf.number}`, `Edit of order #${r.editOf.number}`)}</span>}
-            {!r.editOf && r.editedAt && <span className="chip !bg-brand/15 !font-bold !text-brand">{tr("معدّل ✎", "edited ✎")}</span>}
+            {r.needsPrice && r.status === "pending" && <span className="chip !bg-brand/15 !font-bold !text-brand"><G n="coins" /> {tr("بدو أسعار", "Needs prices")}</span>}
+            {r.editOf && <span className="chip !bg-brand/15 !font-bold !text-brand"><G n="pencil" /> {tr(`تعديل الفاتورة #${r.editOf.number}`, `Edit of order #${r.editOf.number}`)}</span>}
+            {!r.editOf && r.editedAt && <span className="chip !bg-brand/15 !font-bold !text-brand">{tr("معدّل", "edited")} <G n="pencil" /></span>}
             <span className="text-sm text-faint">{ago(r.createdAt)}</span>
           </div>
           <Link to={`/clients/${r.clientId}`} className="block font-semibold hover:underline">
@@ -454,31 +455,31 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
       )}
 
       <div className="mt-3 flex flex-wrap gap-1.5 text-sm">
-        <span className="chip">{r.fulfilment === "delivery" ? `🛵 ${tr("توصيل", "Delivery")}` : `🛍️ ${tr("استلام", "Pick up")}`}</span>
-        <span className={`chip ${r.paymentChoice === "on_delivery" ? "!bg-warn/15 !text-warn" : ""}`}>{r.paymentChoice === "on_delivery" ? `💵 ${tr("الدفع عند الاستلام", "Pay on delivery")}` : `📒 ${tr("على الحساب", "On account")}`}</span>
+        <span className="chip">{r.fulfilment === "delivery" ? <><G n="scooter" /> {tr("توصيل", "Delivery")}</> : <><G n="bag" /> {tr("استلام", "Pick up")}</>}</span>
+        <span className={`chip ${r.paymentChoice === "on_delivery" ? "!bg-warn/15 !text-warn" : ""}`}>{r.paymentChoice === "on_delivery" ? <><G n="cash" /> {tr("الدفع عند الاستلام", "Pay on delivery")}</> : <><G n="book" /> {tr("على الحساب", "On account")}</>}</span>
         {r.balanceUsd !== null && owes && <span className="chip !bg-bad/10 !text-bad">{tr(`عليه ${money(-r.balanceUsd)}`, `Owes ${money(-r.balanceUsd)}`)}</span>}
       </div>
-      {r.note && <p className="mt-2 text-sm">📝 {r.note}</p>}
+      {r.note && <p className="mt-2 text-sm"><G n="note" className="text-muted" /> {r.note}</p>}
 
       {r.status === "quoted" && (
         <p className="mt-3 rounded-lg bg-brand/10 p-2.5 text-sm">
-          ⏳ {tr(`انبعتت الأسعار ${r.quotedAt ? ago(r.quotedAt) : ""} · بانتظار موافقة الزبون`, `Prices sent ${r.quotedAt ? ago(r.quotedAt) : ""} · waiting for the client to approve`)}
+          <G n="clock" /> {tr(`انبعتت الأسعار ${r.quotedAt ? ago(r.quotedAt) : ""} · بانتظار موافقة الزبون`, `Prices sent ${r.quotedAt ? ago(r.quotedAt) : ""} · waiting for the client to approve`)}
         </p>
       )}
-      {r.status === "approved" && <p className="mt-3 rounded-lg bg-good/10 p-2.5 text-sm">✅ {tr("الزبون وافق على الأسعار. الطلب ما انعمل تلقائياً: كمّله من هون.", "The client approved the prices. The order wasn't placed automatically: finish it here.")}</p>}
+      {r.status === "approved" && <p className="mt-3 rounded-lg bg-good/10 p-2.5 text-sm"><G n="check" className="text-good" /> {tr("الزبون وافق على الأسعار. الطلب ما انعمل تلقائياً: كمّله من هون.", "The client approved the prices. The order wasn't placed automatically: finish it here.")}</p>}
 
       {open ? (
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button className="btn !py-2.5 font-bold text-bad" disabled={busy} onClick={() => setDeclining(true)}>
-            ✕ {tr("رفض", "Decline")}
+            <G n="x" /> {tr("رفض", "Decline")}
           </button>
           {r.status === "approved" || (r.status === "pending" && !r.needsPrice) ? (
             <button className="btn btn-primary !border-good !bg-good !py-2.5 font-bold !text-white" disabled={busy} onClick={() => void accept()}>
-              ✓ {r.status === "approved" ? tr("اعمل الطلب", "Place order") : r.editOf ? tr("قبول التعديل", "Accept change") : tr("قبول", "Accept")}
+              <G n="check" /> {r.status === "approved" ? tr("اعمل الطلب", "Place order") : r.editOf ? tr("قبول التعديل", "Accept change") : tr("قبول", "Accept")}
             </button>
           ) : (
             <button className={`btn !py-2.5 font-bold ${r.status === "pending" ? "btn-primary" : ""}`} disabled={busy} onClick={() => setPricing(true)}>
-              💰 {r.status === "quoted" ? tr("غيّر الأسعار", "Change prices") : tr("حط الأسعار", "Set prices")}
+              <G n="coins" /> {r.status === "quoted" ? tr("غيّر الأسعار", "Change prices") : tr("حط الأسعار", "Set prices")}
             </button>
           )}
         </div>
@@ -551,7 +552,7 @@ function SubCard({ r, highlight, onChanged }: { r: SubRequest; highlight: boolea
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-lg font-bold">⭐ {pick(r.plan)}</span>
+            <span className="text-lg font-bold"><G n="star" className="text-brand" /> {pick(r.plan)}</span>
             <StatusChip s={r.status} />
             <span className="text-sm text-faint">{ago(r.createdAt)}</span>
           </div>
@@ -567,14 +568,14 @@ function SubCard({ r, highlight, onChanged }: { r: SubRequest; highlight: boolea
       <div className="mt-2 text-sm text-muted">
         {tr(`${r.plan.includedItems} قطعة مجانية · خصم ${discountLabel(r.plan.discountPct, r.plan.discountAmount, r.plan.currency, lang) || "0%"}`, `${r.plan.includedItems} free items · ${discountLabel(r.plan.discountPct, r.plan.discountAmount, r.plan.currency, lang) || "0%"} off`)}
       </div>
-      {r.note && <p className="mt-2 text-sm">📝 {r.note}</p>}
+      {r.note && <p className="mt-2 text-sm"><G n="note" className="text-muted" /> {r.note}</p>}
       {r.status === "pending" && can("clients", "create") ? (
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button className="btn !py-2.5 font-bold text-bad" disabled={busy} onClick={() => setDeclining(true)}>
-            ✕ {tr("رفض", "Decline")}
+            <G n="x" /> {tr("رفض", "Decline")}
           </button>
           <button className="btn btn-primary !border-good !bg-good !py-2.5 font-bold !text-white" disabled={busy} onClick={() => void accept()}>
-            ✓ {tr("قبول وتفعيل", "Accept & start")}
+            <G n="check" /> {tr("قبول وتفعيل", "Accept & start")}
           </button>
         </div>
       ) : (
@@ -619,13 +620,13 @@ interface OrderReport {
   resolvedByName: string | null;
 }
 
-export const REPORT_LABEL: Record<OrderReport["category"], { ar: string; en: string; icon: string }> = {
-  late: { ar: "الطلب تأخر", en: "Order is late", icon: "⏰" },
-  missing: { ar: "في شي ناقص", en: "Something is missing", icon: "📦" },
-  wrong: { ar: "الطلب غلط", en: "Wrong order", icon: "🔄" },
-  quality: { ar: "مشكلة بالجودة", en: "Quality problem", icon: "🥪" },
-  payment: { ar: "مشكلة بالحساب", en: "Payment problem", icon: "💰" },
-  other: { ar: "شي تاني", en: "Something else", icon: "💬" },
+export const REPORT_LABEL: Record<OrderReport["category"], { ar: string; en: string; icon: GlyphName }> = {
+  late: { ar: "الطلب تأخر", en: "Order is late", icon: "clock" },
+  missing: { ar: "في شي ناقص", en: "Something is missing", icon: "box" },
+  wrong: { ar: "الطلب غلط", en: "Wrong order", icon: "refresh" },
+  quality: { ar: "مشكلة بالجودة", en: "Quality problem", icon: "food" },
+  payment: { ar: "مشكلة بالحساب", en: "Payment problem", icon: "coins" },
+  other: { ar: "شي تاني", en: "Something else", icon: "chat" },
 };
 
 function ReportCard({ r, highlight, onChanged }: { r: OrderReport; highlight: boolean; onChanged: () => void }) {
@@ -669,7 +670,7 @@ function ReportCard({ r, highlight, onChanged }: { r: OrderReport; highlight: bo
       </div>
       <div className="rounded-xl bg-sunken p-3">
         <div className="mb-1 text-sm font-bold">
-          {label.icon} {pick(label)}
+          <G n={label.icon} /> {pick(label)}
         </div>
         <p className="whitespace-pre-wrap break-words">{r.message}</p>
       </div>
@@ -677,7 +678,7 @@ function ReportCard({ r, highlight, onChanged }: { r: OrderReport; highlight: bo
         <div className="flex flex-wrap gap-2">
           <TextInput className="min-w-0 flex-1" maxLength={500} placeholder={tr("ردك على الزبون (اختياري)", "Your answer to the client (optional)")} value={reply} onChange={(e) => setReply(e.target.value)} aria-label={tr("ردك على الزبون", "Your answer to the client")} />
           <button className="btn btn-primary" disabled={busy} onClick={() => void resolve()}>
-            ✓ {tr("تم الحل", "Resolved")}
+            <G n="check" /> {tr("تم الحل", "Resolved")}
           </button>
         </div>
       ) : (
@@ -754,7 +755,7 @@ export function RequestsPage() {
         <Spinner />
       ) : tab === "reports" ? (
         reports.data!.rows.length === 0 ? (
-          <Empty text={status === "pending" ? tr("ما في بلاغات مفتوحة 🎉", "No open reports 🎉") : tr("ما في بلاغات بعد", "No reports yet")} />
+          <Empty text={status === "pending" ? tr("ما في بلاغات مفتوحة", "No open reports") : tr("ما في بلاغات بعد", "No reports yet")} art={status === "pending" ? "done" : "empty"} />
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {reports.data!.rows.map((r) => (
@@ -764,7 +765,7 @@ export function RequestsPage() {
         )
       ) : tab === "orders" ? (
         orders.data!.rows.length === 0 ? (
-          <Empty text={status === "pending" ? tr("لا طلبات بانتظار الرد 🎉", "Nothing waiting 🎉") : tr("لا طلبات بعد", "No requests yet")} />
+          <Empty text={status === "pending" ? tr("لا طلبات بانتظار الرد", "Nothing waiting") : tr("لا طلبات بعد", "No requests yet")} art={status === "pending" ? "done" : "empty"} />
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {orders.data!.rows.map((r) => (
@@ -773,7 +774,7 @@ export function RequestsPage() {
           </div>
         )
       ) : subs.data!.rows.length === 0 ? (
-        <Empty text={status === "pending" ? tr("لا طلبات بانتظار الرد 🎉", "Nothing waiting 🎉") : tr("لا طلبات بعد", "No requests yet")} />
+        <Empty text={status === "pending" ? tr("لا طلبات بانتظار الرد", "Nothing waiting") : tr("لا طلبات بعد", "No requests yet")} art={status === "pending" ? "done" : "empty"} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {subs.data!.rows.map((r) => (

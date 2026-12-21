@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, 
 import { useI18n } from "../lib/i18n";
 import { DateField } from "./DateField";
 import { Dropdown } from "./Dropdown";
+import { Illus, type IllusName } from "./Illus";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
@@ -137,11 +138,26 @@ export function StatusDot({ tone }: { tone: "good" | "warn" | "bad" | "mute" }) 
   return <span className={`inline-block h-2 w-2 rounded-full ${c}`} aria-hidden />;
 }
 
-export function Empty({ text }: { text: string }) {
-  return <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-faint">{text}</div>;
+/** Empty list / nothing to show. `art="done"` for the happy "all caught up" case, `art={false}` for none. */
+export function Empty({ text, art = "empty" }: { text: string; art?: IllusName | false }) {
+  return (
+    <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-faint">
+      {art && <Illus name={art} className="mb-2 h-16 w-20" />}
+      <p className={art === "done" ? "font-medium text-muted" : ""}>{text}</p>
+    </div>
+  );
 }
 
 export function Spinner() {
   const { t } = useI18n();
-  return <div className="py-10 text-center text-faint">{t("app.loading")}</div>;
+  return (
+    <div className="flex flex-col items-center gap-2 py-10 text-faint" role="status">
+      <span className="jj-dots flex gap-1.5" aria-hidden>
+        <span className="h-2 w-2 rounded-full bg-brand" />
+        <span className="h-2 w-2 rounded-full bg-brand" />
+        <span className="h-2 w-2 rounded-full bg-brand" />
+      </span>
+      <span className="text-sm">{t("app.loading")}</span>
+    </div>
+  );
 }

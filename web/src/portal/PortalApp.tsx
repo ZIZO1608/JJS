@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from "react-router-dom";
+import { G } from "../components/Glyph";
 import { SupportLink } from "../components/SupportLink";
 import { Spinner } from "../components/ui";
 import { get, post } from "../lib/api";
@@ -186,7 +187,7 @@ function QuoteReadySheet({ n, onClose }: { n: PortalNotification; onClose: () =>
       footer={
         <div className="grid gap-2">
           <button className="btn btn-primary w-full !py-3.5 text-base font-bold" onClick={open} autoFocus>
-            💰 {tr("شوف الأسعار ووافق", "See the prices & approve")}
+            <G n="coins" /> {tr("شوف الأسعار ووافق", "See the prices & approve")}
           </button>
           <button className="btn w-full !py-2.5 text-muted" onClick={onClose}>
             {tr("بعدين", "Later")}
@@ -195,8 +196,8 @@ function QuoteReadySheet({ n, onClose }: { n: PortalNotification; onClose: () =>
       }
     >
       <div className="flex flex-col items-center py-3 text-center">
-        <span className="portal-coin grid h-24 w-24 place-items-center rounded-full bg-brand/15 text-5xl" aria-hidden>
-          💰
+        <span className="portal-coin grid h-24 w-24 place-items-center rounded-full bg-brand/15 text-5xl text-brand" aria-hidden>
+          <G n="coins" />
         </span>
         <div className="mt-4 text-lg font-bold">{pick({ ar: n.titleAr, en: n.titleEn })}</div>
         {(n.bodyAr || n.bodyEn) && <p className="mt-1 text-muted">{pick({ ar: n.bodyAr, en: n.bodyEn })}</p>}
@@ -210,7 +211,7 @@ function Shell() {
   const { business } = usePortalAuth();
   const navigate = useNavigate();
   const { unread, quote, closeQuote } = useNotificationWatch();
-  const tab = ({ isActive }: { isActive: boolean }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold ${isActive ? "text-brand" : "text-faint"}`;
+  const tab = ({ isActive }: { isActive: boolean }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold ${isActive ? "text-brand-ink" : "text-muted"}`;
 
   return (
     <div className="portal flex min-h-full flex-col">

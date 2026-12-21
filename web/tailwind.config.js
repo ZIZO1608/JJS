@@ -21,6 +21,7 @@ export default {
         muted: v("muted"),
         faint: v("faint"),
         brand: v("brand"),
+        "brand-ink": v("brand-ink"),
         good: v("good"),
         warn: v("warn"),
         bad: v("bad"),

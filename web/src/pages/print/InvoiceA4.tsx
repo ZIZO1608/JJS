@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { InvoiceTemplate } from "@shared/invoiceTemplate";
 import { money, num, showsUsd, type Currency } from "../../lib/format";
 import type { Lang } from "../../lib/i18n";
+import { G } from "../../components/Glyph";
 
 /**
  * An A4 invoice as a document: every text and number is a field, so the admin can change it
@@ -172,7 +173,7 @@ export function InvoiceA4View({ d, editing, set }: { d: InvoiceDoc; editing: boo
               {editing && (
                 <td className="no-print py-1.5 text-end">
                   <button className="rounded px-1.5 text-red-700 hover:bg-red-50" title={t("احذف السطر", "Remove line")} onClick={() => set({ lines: d.lines.filter((x) => x.key !== l.key), edited: true })}>
-                    ✕
+                    <G n="x" />
                   </button>
                 </td>
               )}

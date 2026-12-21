@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { G } from "../components/Glyph";
 import { Empty, Field, Modal, PageHeader, Spinner, TextInput } from "../components/ui";
 import { openPrint } from "../lib/print";
 import { addDaysTo, money, pct, qty, showsUsd, today, UNIT_LABEL, usd, type Currency } from "../lib/format";
@@ -97,7 +98,7 @@ function DayBox({
 
 function Locked() {
   const { tr } = useI18n();
-  return <span className="text-xl text-faint">🔒 {tr("للمدير فقط", "Owner only")}</span>;
+  return <span className="text-xl text-faint"><G n="lock" /> {tr("للمدير فقط", "Owner only")}</span>;
 }
 
 /** The day in five boxes. Click a box for the details. */
@@ -144,7 +145,7 @@ export function MyDayPage() {
               </button>
             )}
             <button className="btn btn-primary" onClick={() => setPrinting(true)}>
-              🖨 {tr("كشف الزبائن", "Clients sheet")}
+              <G n="printer" /> {tr("كشف الزبائن", "Clients sheet")}
             </button>
           </div>
         }
@@ -333,7 +334,7 @@ function SheetDialog({ date, onClose }: { date: string; onClose: () => void }) {
             {tr("إلغاء", "Cancel")}
           </button>
           <button className="btn btn-primary" onClick={print} disabled={!ok}>
-            🖨 {tr("اطبع", "Print")}
+            <G n="printer" /> {tr("اطبع", "Print")}
           </button>
         </>
       }
