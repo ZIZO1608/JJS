@@ -117,14 +117,14 @@ export function HomePage() {
 
       {/* greeting + balance */}
       <section className="portal-hero relative overflow-hidden rounded-3xl p-5 text-white shadow-lg shadow-brand/20">
-        <div className="text-sm text-white/90">{greet} <G n="wave" /></div>
+        <div className="text-sm text-white">{greet} <G n="wave" /></div>
         <div className="mt-0.5 truncate text-2xl font-bold">{data.client.name}</div>
         <div className="mt-5 flex items-end justify-between gap-3">
           <div>
-            <div className="text-xs text-white/75">{owes ? tr("المبلغ المستحق عليك", "You owe") : credit ? tr("رصيدك لدينا", "Your credit") : tr("حسابك", "Your account")}</div>
+            <div className="text-xs text-white/90">{owes ? tr("المبلغ المستحق عليك", "You owe") : credit ? tr("رصيدك لدينا", "Your credit") : tr("حسابك", "Your account")}</div>
             <div className="mt-1 text-3xl font-bold num ltr text-start">{owes || credit ? m(Math.abs(data.balanceUsd)) : <>{tr("لا ديون", "All clear")} <G n="check" /></>}</div>
           </div>
-          <div className="text-end text-xs text-white/80">
+          <div className="text-end text-xs text-white/90">
             <div className="num">
               {data.month.orders} {tr("طلب هذا الشهر", "orders this month")}
             </div>

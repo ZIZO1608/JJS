@@ -2,8 +2,8 @@
    JJS_DATA_DIR=/tmp/jjs-portal PORT=4398 node dist/server/server/index.js &
    python3 tests/ui-portal.py http://127.0.0.1:4398 /tmp/portal
 
-1. Admin creates a client in the app and gets the login card.
-2. The client (phone size, Arabic) signs in, sets a password, orders with "pay on delivery".
+1. Admin creates a client in the app, types the client's username and password, gets the login card.
+2. The client (phone size, Arabic) signs in with exactly those (clients can't change them), orders with "pay on delivery".
 3. The manager's bell rings; they accept from Client requests.
 4. The client sees the order accepted; the order shows the Portal badge.
 5. A second order is declined with a reason; the client sees the reason.
@@ -63,6 +63,13 @@ def add_product(page, name):
         sheet.get_by_role("button", name="أضف إلى السلة").click()
 
 
+def set_qty(box, n):
+    """Quantity is a number box with − / + around it: type the number and confirm."""
+    box.fill(str(n))
+    box.press("Enter")
+    expect(box).to_have_value(str(n))
+
+
 def step(name, fn):
     try:
         fn()
@@ -93,11 +100,15 @@ with sync_playwright() as p:
         admin.get_by_role("button", name="+ New client").click()
         admin.fill("#c-name", "مقهى الياسمين")
         admin.fill("#c-phone", "0944123456")
+        # the admin types the login; the client can't change it later
+        admin.fill("#c-pu", "yasmin")
+        admin.fill("#c-pp", "yasmin2026")
         admin.get_by_role("button", name="Save").click()
         dlg = admin.get_by_role("dialog")
         expect(dlg.get_by_text("Client login ready")).to_be_visible()
         vals = dlg.locator(".font-mono").all_inner_texts()
         S["user"], S["pass"] = vals[1], vals[2]
+        assert (S["user"], S["pass"]) == ("yasmin", "yasmin2026"), f"login card shows {vals}"
         shot(admin, "01-admin-credentials")
         dlg.get_by_role("button", name="Done").click()
         expect(admin.get_by_role("tab", name="Client login")).to_have_attribute("aria-selected", "true")
@@ -113,12 +124,7 @@ with sync_playwright() as p:
         expect(phone.get_by_text("اسم المستخدم أو كلمة المرور غير صحيحة.")).to_be_visible()
         phone.fill("#p-pass", S["pass"])
         phone.get_by_role("button", name="دخول").click()
-        expect(phone.get_by_text("اختر كلمة مرور خاصة بك لتبدأ.")).to_be_visible()
-        shot(phone, "04-client-first-password")
-        phone.fill("#cp-cur", S["pass"])
-        phone.fill("#cp-new", "yasmin2026")
-        phone.fill("#cp-again", "yasmin2026")
-        phone.get_by_role("button", name="حفظ").click()
+        # straight to home: no "choose your own password" step any more
         expect(phone.get_by_text("لا ديون")).to_be_visible()
         shot(phone, "05-client-home-empty")
 
@@ -131,8 +137,7 @@ with sync_playwright() as p:
         for fs in sheet.locator("fieldset").all():
             if "مطلوب" in fs.locator("legend").inner_text():
                 fs.get_by_role("button").first.click()
-        sheet.get_by_role("combobox", name="الكمية").click()
-        phone.get_by_role("option", name="10", exact=True).click()
+        set_qty(sheet.get_by_role("textbox", name="الكمية"), 10)
         shot(phone, "06a-client-options-sheet")
         sheet.get_by_role("button", name="أضف إلى السلة").click()
         add_product(phone, "ليمون ونعناع")
@@ -140,8 +145,7 @@ with sync_playwright() as p:
         shot(phone, "06-client-menu-with-cart")
         phone.get_by_role("button", name="عرض السلة").click()
         sheet = phone.get_by_role("dialog")
-        sheet.get_by_role("combobox", name="الكمية").last.click()
-        phone.get_by_role("option", name="10", exact=True).click()
+        set_qty(sheet.get_by_role("textbox", name="الكمية").last, 10)
         sheet.get_by_role("button", name="توصيل").click()
         sheet.get_by_role("button", name="عند الاستلام").click()
         sheet.locator("textarea").fill("بدون بصل لو سمحت")
@@ -223,13 +227,16 @@ with sync_playwright() as p:
         phone.goto(BASE + "/portal/account")
         phone.get_by_role("button", name="EN").click()
         expect(phone.get_by_role("button", name="Sign out")).to_be_visible()
+        # the shop sets the password: no way for the client to change it
+        expect(phone.get_by_text("Your password is set by the shop.", exact=False)).to_be_visible()
+        expect(phone.locator("input[type=password]")).to_have_count(0)
         shot(phone, "20-client-account-en")
         phone.goto(BASE + "/portal")
         expect(phone.get_by_text("Latest orders")).to_be_visible()
         shot(phone, "21-client-home-en")
 
     step("admin creates a client and gets the login card", admin_creates_client)
-    step("client signs in on a phone and sets a password", client_signs_in)
+    step("client signs in on a phone with the login the admin typed", client_signs_in)
     step("client orders with delivery + pay on delivery", client_orders)
     step("manager's bell rings and they accept", manager_accepts)
     step("client sees the order accepted and the notification", client_sees_accepted)

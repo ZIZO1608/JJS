@@ -361,8 +361,9 @@ h3 {
 /* ---------- Client portal ---------- */
 .portal-hero {
   background:
-    radial-gradient(120% 140% at 100% 0%, rgb(255 255 255 / 0.18) 0%, transparent 55%),
-    linear-gradient(135deg, rgb(var(--brand)) 0%, rgb(171 61 12) 100%);
+    /* soft glow, kept faint so the small white text on it stays readable (4.5:1) */
+    radial-gradient(120% 140% at 100% 0%, rgb(255 255 255 / 0.05) 0%, transparent 55%),
+    linear-gradient(135deg, rgb(200 80 22) 0%, rgb(171 61 12) 100%);
 }
 .portal-sheet {
   animation: portal-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
