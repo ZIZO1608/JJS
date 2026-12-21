@@ -3,7 +3,7 @@ import { z } from "zod";
 import { formatMoney, type Currency } from "../../shared/money.js";
 import { clientAccounts, clients, employees, orderLines, orderReports, orderRequests, orders, paymentMethods, returns, subscriptionPlans, subscriptionRequests } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
-import { assertDayOpen, localDate, nextNumber, rateFor, roundMoney, type Q } from "../lib/biz.js";
+import { assertDayOpen, saleCurrency, localDate, nextNumber, rateFor, roundMoney, type Q } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
 import { HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
 import { startSubscription, subscriptionStatus } from "./clients.js";
@@ -128,7 +128,7 @@ const quoteBodySchema = (n: number) =>
 export function buildQuote(tx: Q, r: RequestRow, body: unknown): QuoteSnapshot {
   const lines = linesOf(r);
   const p = parse(quoteBodySchema(lines.length), body);
-  const currency = getSetting("currency.default");
+  const currency = saleCurrency();
   const deliveryFee = r.fulfilment === "delivery" ? p.deliveryFee : 0;
   const q = priceOrder(tx, toOrderInput(r.clientId, { fulfilment: r.fulfilment, lines }), localDate(), { presetPrices: p.prices, presetCurrency: currency, presetDeliveryFee: deliveryFee });
   return {

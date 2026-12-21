@@ -45,6 +45,8 @@ await step("setup and sample data", async () => {
   ok(await admin("POST", "/auth/setup", { businessNameAr: "جي جيز", businessNameEn: "JJ's", name: "Owner", username: "jj", password: "secret123", language: "en" }), 201);
   ok(await admin("POST", "/system/demo-data"));
   ok(await admin("PUT", "/fx/manual", { rate: 14000 }));
+  // these checks are in dollars: a shop that shows the dollar keeps its sales in USD
+  ok(await admin("PUT", "/settings/currency", { defaultCurrency: "USD", hideUsd: false }));
   S.p = Object.fromEntries(ok(await admin("GET", "/menu/catalog")).products.map((p) => [p.code, p]));
   S.m = Object.fromEntries(ok(await admin("GET", "/money/methods")).rows.map((m) => [m.systemKey, m]));
   S.main = ok(await admin("GET", "/money/boxes")).rows.find((b) => b.systemKey === "main_cash");

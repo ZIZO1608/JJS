@@ -552,7 +552,7 @@ export function CashierPage() {
   const quickSellHeld = async (h: HeldRow) => {
     if (!start(`h:${h.id}`)) return;
     try {
-      const r = await post<{ id: string; number: number; total: number; currency: Currency }>("/cashier/sell", { order: orderPayload(h.basket, methods, canDiscount, h.currency), heldId: h.id });
+      const r = await post<{ id: string; number: number; total: number; currency: Currency }>("/cashier/sell", { order: orderPayload(h.basket, methods, canDiscount, typedCurrency(h.currency)), heldId: h.id });
       if (source.kind === "held" && source.id === h.id) clear();
       afterSale(r);
     } catch (e) {

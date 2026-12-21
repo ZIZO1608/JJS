@@ -62,5 +62,20 @@ await step("showing the dollar again, and hiding it sets new entries to Syrian p
   assert.equal(app.defaultCurrency, "SYP");
 });
 
+await step("with the dollar hidden a pounds price stays exact in the basket (160 never becomes 161)", async () => {
+  ok(await admin("PUT", "/fx/manual", { rate: 11500 }));
+  const cat = ok(await admin("POST", "/menu/categories", { nameAr: "سندويشات", nameEn: "Sandwiches", sort: 1 }), 201).row;
+  const body = (nameEn, price, currency) => ({ categoryId: cat.id, nameAr: nameEn, nameEn, price, currency, shelfLifeHours: 24 });
+  ok(await admin("POST", "/menu/products", body("Mortadella", 160, "SYP")), 201);
+  ok(await admin("POST", "/menu/products", body("Turkey", 2.5, "USD")), 201);
+  const p = Object.fromEntries(ok(await admin("GET", "/menu/catalog")).products.map((x) => [x.nameEn, x]));
+  const q = ok(await admin("POST", "/orders/quote", { lines: [{ productId: p.Mortadella.id, qty: 7 }, { productId: p.Turkey.id, qty: 1 }] }));
+  assert.equal(q.currency, "SYP");
+  assert.equal(q.lines[0].unitPrice, 160);
+  assert.equal(q.lines[0].lineTotal, 1120);
+  assert.equal(q.lines[1].unitPrice, 28750); // 2.50 × 11,500
+  assert.equal(q.total, 1120 + 28750);
+});
+
 if (failed) { console.error(`\n${failed} step(s) failed`); process.exit(1); }
 console.log("\nAll currency display steps passed");

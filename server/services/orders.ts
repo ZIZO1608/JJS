@@ -22,7 +22,7 @@ import {
   taxes,
 } from "../db/schema.js";
 import { getSetting } from "../lib/settings.js";
-import { assertDayOpen, convert, localDate, nextNumber, rateFor, roundMoney, round4, toUsd, type Q } from "../lib/biz.js";
+import { assertDayOpen, saleCurrency, convert, localDate, nextNumber, rateFor, roundMoney, round4, toUsd, type Q } from "../lib/biz.js";
 import { HttpError, newId, nowIso } from "../lib/util.js";
 import { loyaltyStatus, subscriptionStatus } from "./clients.js";
 import { addBoxMove, addClientMove, boxBalance, clientBalanceUsd, getMethod, openClientCharges, systemBox } from "./money.js";
@@ -105,7 +105,7 @@ export function assertOrderQtys(lines: { qty: number }[]) {
 
 /** Price an order without writing anything (used for the live preview and inside createOrder). */
 export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: OrderOptions = {}) {
-  const currency = opts.presetCurrency ?? getSetting("currency.default");
+  const currency = opts.presetCurrency ?? saleCurrency();
   const used = new Set<Currency>([currency]);
   const lineProducts = input.lines.map((l) => {
     const p = tx.select().from(products).where(and(eq(products.id, l.productId), isNull(products.deletedAt))).get();

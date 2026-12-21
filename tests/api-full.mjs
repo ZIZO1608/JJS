@@ -81,7 +81,8 @@ await step("SYP order is refused until an exchange rate is set", async () => {
   const q = ok(await admin("POST", "/orders/quote", { lines: [{ productId: S.products.TC.id, qty: 5 }] }));
   assert.equal(q.currency, "SYP");
   assert.equal(q.total, 1440); // 2.50 × 115 = 287.5 → 288 in whole pounds, × 5
-  ok(await admin("PUT", "/settings/currency", { defaultCurrency: "USD" }));
+  // the rest of this suite checks dollar sums: a shop that shows the dollar keeps its sales in USD
+  ok(await admin("PUT", "/settings/currency", { defaultCurrency: "USD", hideUsd: false }));
 });
 
 await step("make 10 Turkey & Cheddar: ingredients out, fridge batch in", async () => {

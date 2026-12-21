@@ -5,7 +5,7 @@ import { db } from "../db/client.js";
 import { categories, clientAccounts, clientPrices, clientSessions, clients, optionGroupLinks, optionGroups, options, orderLines, orderReports, orderRequests, orders, priceListItems, products, signupRequests, subscriptionPlans, subscriptionRequests, subscriptions } from "../db/schema.js";
 import { checkLoginLock, checkPassword, clearLoginFailures, hashPassword, recordLoginFailure } from "../lib/auth.js";
 import { createClientSession, destroyClientSession, loadClient, requireClient } from "../lib/clientAuth.js";
-import { localDate } from "../lib/biz.js";
+import { localDate, saleCurrency } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
 import { moneyDisplay } from "../services/fx.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
@@ -217,7 +217,7 @@ portalRouter.get(
     res.json({
       client: req.portalClient,
       balanceUsd: clientBalanceUsd(db, clientId),
-      currency: getSetting("currency.default"),
+      currency: saleCurrency(),
       subscription: subscriptionOut(clientId),
       pendingSubscriptionRequest: !!db.select({ id: subscriptionRequests.id }).from(subscriptionRequests).where(and(eq(subscriptionRequests.clientId, clientId), eq(subscriptionRequests.status, "pending"))).get(),
       loyalty: { enabled: loy.enabled, buyQty: loy.buyQty, freeQty: loy.freeQty, progress: loy.progress, available: loy.available },
@@ -278,7 +278,7 @@ portalRouter.get(
       })),
       showPrices,
       deliveryFee: showPrices ? getSetting("orders").defaultDeliveryFee : 0,
-      currency: getSetting("currency.default"),
+      currency: saleCurrency(),
     });
   }),
 );

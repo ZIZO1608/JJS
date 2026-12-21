@@ -4,6 +4,7 @@ import type { Currency } from "../../shared/money.js";
 import { db, type DB, type Tx } from "../db/client.js";
 import { businessDays } from "../db/schema.js";
 import { getCurrentRate } from "../services/fx.js";
+import { getSetting } from "./settings.js";
 import { HttpError, newId } from "./util.js";
 
 export type Q = DB | Tx;
@@ -48,6 +49,12 @@ export function assertDayOpen(tx: Q, date: string) {
 
 /** 1 USD = rate SYP right now, or null when no rate has been set. */
 export const currentRate = () => getCurrentRate().rate;
+
+/**
+ * The currency a sale is kept in. With the dollar hidden (and a rate set) sales are in pounds: kept in USD
+ * and shown in pounds, every price went to the cent and back, so 160 ل.س showed as 161 ل.س in the basket.
+ */
+export const saleCurrency = (): Currency => (getSetting("currency.hideUsd") && currentRate() ? "SYP" : getSetting("currency.default"));
 
 /** A rate is only required when SYP is involved. */
 export function rateFor(...currencies: Currency[]): number | null {
