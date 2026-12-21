@@ -3,7 +3,8 @@ import { money, setMoneyDisplay, showsUsd, usd, type Currency, type MoneyDisplay
 import { waDigits } from "../lib/print";
 import { G } from "../components/Glyph";
 import { Illus, type IllusName } from "../components/Illus";
-import { discountWords, lineRuleWords } from "../pages/orders/shared";
+import { discountWords, lineRuleWords, otherReasons, splitDiscount } from "../pages/orders/shared";
+import { isGiftLine } from "../lib/promos";
 
 /**
  * The digital receipt a client opens from the QR code on their printed receipt: /r/<signed link>.
@@ -142,6 +143,7 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, cancelled, o.total, rc.payment.paid, rc.payment.remaining]);
   const pieces = rc.lines.reduce((n, l) => n + l.qty, 0);
+  const split = splitDiscount({ ...o, lines: rc.lines });
   const wa = waDigits((rc.contact.whatsapp || rc.business.phone || "").trim());
   const url = `${window.location.origin}/r/${linkKey}`;
   const [copied, setCopied] = useState(false);
@@ -232,7 +234,26 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
             </span>
           </h2>
           <ul className="mt-2 divide-y divide-dashed divide-[#e6dfd7]">
-            {rc.lines.map((l) => (
+            {rc.lines.map((l) =>
+              isGiftLine(l) ? (
+                <li key={l.id} className="flex items-start gap-3 py-3">
+                  <span className="mt-0.5 grid h-7 min-w-[28px] place-items-center rounded-lg bg-[#17663a] px-1.5 text-sm font-bold text-white tabular-nums" dir="ltr">
+                    {l.qty}×
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold leading-snug">{pk(l)}</p>
+                    <p className="text-sm">
+                      <span className="rounded-full bg-[#e3f4e8] px-2 py-0.5 text-xs font-bold text-[#17663a]">
+                        <G n="gift" /> {t("هدية", "Gift")}
+                      </span>
+                    </p>
+                  </div>
+                  <span className="whitespace-nowrap text-end font-bold tabular-nums text-[#17663a]" dir="ltr">
+                    <s className="block text-xs font-normal text-[#8c857e] opacity-70">{m(l.lineTotal)}</s>
+                    {t("مجاناً", "Free")}
+                  </span>
+                </li>
+              ) : (
               <li key={l.id} className="flex items-start gap-3 py-3">
                 <span className="mt-0.5 grid h-7 min-w-[28px] place-items-center rounded-lg bg-[#141312] px-1.5 text-sm font-bold text-white tabular-nums" dir="ltr">
                   {l.qty}×
@@ -281,18 +302,20 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
                   {m(l.lineTotal - (l.discount ?? 0))}
                 </span>
               </li>
-            ))}
+              ),
+            )}
           </ul>
         </section>
 
         {/* Totals */}
         <section className="mx-5 mt-2 border-t-2 border-[#141312] pt-3 text-[15px]">
           {row(t("المجموع الفرعي", "Subtotal"), m(o.subtotal))}
-          {(o.lineDiscount ?? 0) > 0 && row(<><G n="tag" /> {t("خصم على الأصناف", "Item discounts")}</>, `− ${m(o.lineDiscount ?? 0)}`)}
-          {o.discount - (o.lineDiscount ?? 0) > 0.0001 &&
+          {split.items > 0 && row(<><G n="tag" /> {t("خصم على الأصناف", "Item discounts")}</>, `− ${m(split.items)}`)}
+          {split.gifts > 0.0001 && row(<><G n="gift" /> {t("هدايا", "Gifts")}</>, `− ${m(split.gifts)}`)}
+          {split.rest > 0.0001 &&
             row(
-              `${t("خصم", "Discount")}${o.discountReason.replace(/(^|,)items(?=,|$)/, "") ? ` · ${discountWords(o.discountReason.split(",").filter((x) => x !== "items").join(","), t)}` : ""}`,
-              `− ${m(o.discount - (o.lineDiscount ?? 0))}`,
+              `${t("خصم", "Discount")}${otherReasons(o.discountReason) ? ` · ${discountWords(otherReasons(o.discountReason), t)}` : ""}`,
+              `− ${m(split.rest)}`,
             )}
           {o.discount > 0 && pieces > 0 && row(t("يعني عكل قطعة تقريباً", "That is about, per piece"), `− ${m(o.discount / pieces)}`)}
           {o.taxes.map((x, i) => (

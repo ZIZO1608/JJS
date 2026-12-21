@@ -7,12 +7,12 @@ import {
   clientPrices,
   clientTiers,
   clients,
-  discountRules,
   employees,
   optionGroupLinks,
   optionGroups,
   options,
   orderLines,
+  orderPromotions,
   orders,
   paymentMethods,
   payments,
@@ -27,6 +27,7 @@ import { HttpError, newId, nowIso } from "../lib/util.js";
 import { loyaltyStatus, subscriptionStatus } from "./clients.js";
 import { addBoxMove, addClientMove, boxBalance, clientBalanceUsd, getMethod, openClientCharges, systemBox } from "./money.js";
 import { notifyStaff } from "./notifications.js";
+import { evaluatePromotions, type GiftChoice, type GiftInput, type Promotions } from "./promotions.js";
 import { reverseStock, takeProductStock } from "./stock.js";
 
 export interface OrderInput {
@@ -46,6 +47,8 @@ export interface OrderInput {
   /** Paid now, in the order currency. Less than the total → the rest goes on the client's account. */
   paidAmount?: number | null;
   lines: { productId: string; qty: number; optionIds: string[]; discount?: LineDiscountInput | null }[];
+  /** Gift pieces picked for the automatic offers the order reached (plain pieces, no add-ons). */
+  gifts?: GiftInput[];
 }
 
 /**
@@ -70,6 +73,10 @@ export interface OrderOptions {
   presetDeliveryFee?: number;
   /** Drop point settlement: what the place keeps from the sale, in the order currency. */
   dropCut?: number;
+  /** The client is choosing (portal): gifts the shop picks are left for staff. */
+  giftsByClient?: boolean;
+  /** When the client asked for it: offers with dates or hours are checked against this time. */
+  promoAt?: Date;
 }
 
 export interface PricedLine {
@@ -162,8 +169,8 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     return { productId: p.id, nameAr: p.nameAr, nameEn: p.nameEn, qty: l.qty, freeQty: 0, basePrice: base, specialPrice: !!sp, priceFrom: preset !== undefined ? "agreed" : (sp?.from ?? "menu"), options: chosenOpts, unitPrice: unit, listPrice, lineTotal: roundMoney(unit * l.qty, currency), discount: 0, discountRule: "" };
   });
 
-  const subtotal = roundMoney(lines.reduce((s, l) => s + l.lineTotal, 0), currency);
-  const itemsCount = lines.reduce((s, l) => s + l.qty, 0);
+  let subtotal = roundMoney(lines.reduce((s, l) => s + l.lineTotal, 0), currency);
+  let itemsCount = lines.reduce((s, l) => s + l.qty, 0);
   const reasons: string[] = [];
 
   // Free items: subscription allowance first, then loyalty rewards, on the cheapest units.
@@ -245,48 +252,77 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
   const best = cands.reduce<Cand | null>((b, c) => (!b || worth(c) > worth(b) ? c : b), null);
   const applied = stacking ? cands : best ? [best] : [];
   applied.forEach((c) => reasons.push(`${c.key}:${c.label}`));
-  // Volume rules from Settings → Automatic discounts: they come on top of any other discount (the owner's promise
-  // "order 20, get 1,000 off each" has to hold whatever else the client has).
+  // Automatic offers from Settings → Automatic discounts: they come on top of any other discount (the owner's
+  // promise "order 20, get 1,000 off each" has to hold whatever else the client has). See promotions.ts.
   const volume: VolumeDiscount = { applied: null, next: null };
+  let promos: Promotions = { applied: [], next: [] };
+  const giftLines: PricedLine[] = [];
   if (input.type === "normal" && !agreed) {
-    const channel = opts.source ?? "staff";
-    let rules = tx
-      .select()
-      .from(discountRules)
-      .where(and(isNull(discountRules.deletedAt), eq(discountRules.active, true)))
-      .all()
-      .filter((r) => r.appliesTo === "all" || r.appliesTo === channel)
-      .sort((a, b) => a.minQty - b.minQty);
-    if (rules.some((r) => r.currency !== currency) && !rate) {
-      try {
-        rate = rateFor("USD", "SYP");
-      } catch {
-        /* no rate yet: rules in the other currency just don't apply */
+    const conv = (amount: number, from: Currency) => {
+      if (from === currency || amount === 0) return amount;
+      if (!rate) {
+        try {
+          rate = rateFor("USD", "SYP");
+        } catch {
+          return null; // no rate yet: offers in the other currency just don't apply
+        }
+      }
+      return rate ? convert(amount, from, currency, rate) : null;
+    };
+    const priceOf = (productId: string): (GiftChoice & { listPrice: number; from: PricedLine["priceFrom"] }) | null => {
+      const p = tx.select().from(products).where(and(eq(products.id, productId), isNull(products.deletedAt))).get();
+      if (!p || !p.active) return null;
+      const sp = special.get(p.id);
+      const unit = sp ? conv(sp.price, sp.currency) : conv(p.price, p.currency);
+      const list = conv(p.price, p.currency);
+      if (unit === null || list === null) return null;
+      return { productId: p.id, nameAr: p.nameAr, nameEn: p.nameEn, unitPrice: roundMoney(unit, currency), listPrice: roundMoney(list, currency), from: sp?.from ?? "menu" };
+    };
+    const priced = new Map<string, ReturnType<typeof priceOf>>();
+    const priceOnce = (id: string) => {
+      if (!priced.has(id)) priced.set(id, priceOf(id));
+      return priced.get(id)!;
+    };
+    promos = evaluatePromotions(tx, {
+      client: client ? { id: client.id, tagId: client.tagId ?? null, tierId: client.tierId ?? null } : null,
+      channel: opts.source ?? "staff",
+      lines: lines.map((l, i) => ({ productId: l.productId, categoryId: lineProducts[i]!.categoryId ?? null, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, lineTotal: l.lineTotal, discount: l.discount })),
+      currency,
+      conv,
+      priceOf: (id) => {
+        const c = priceOnce(id);
+        return c ? { productId: c.productId, nameAr: c.nameAr, nameEn: c.nameEn, unitPrice: c.unitPrice } : null;
+      },
+      gifts: input.gifts ?? [],
+      byClient: !!opts.giftsByClient,
+      at: opts.promoAt ?? new Date(),
+    });
+    for (const p of promos.applied) {
+      if (p.amount > 0) applied.push({ key: p.kind === "per_piece" ? "volume" : "promo", pct: 0, amount: p.amount, label: p.kind === "per_piece" ? `${p.minQty}+` : p.id });
+      reasons.push(p.kind === "per_piece" ? `volume:${p.minQty}+` : `offer:${p.kind}`);
+      if (p.kind === "per_piece") volume.applied = { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, minQty: p.minQty, perPiece: p.perPiece, amount: p.amount };
+      for (const g of p.giftPicked) {
+        const c = priceOnce(g.productId)!;
+        giftLines.push({ productId: c.productId, nameAr: c.nameAr, nameEn: c.nameEn, qty: g.qty, freeQty: g.qty, basePrice: c.unitPrice, specialPrice: c.from !== "menu", priceFrom: c.from, options: [], unitPrice: c.unitPrice, listPrice: c.listPrice, lineTotal: roundMoney(c.unitPrice * g.qty, currency), discount: 0, discountRule: `gift:${p.id}` });
       }
     }
-    if (!rate) rules = rules.filter((r) => r.currency === currency);
-    const per = (r: (typeof rules)[number]) => roundMoney(convert(r.amountPerPiece, r.currency, currency, rate), currency);
-    const paidPieces = itemsCount - subFree - loyaltyFree;
-    const reached = rules.filter((r) => itemsCount >= r.minQty);
-    const top = reached.reduce<(typeof rules)[number] | null>((b, r) => (!b || per(r) > per(b) ? r : b), null);
-    if (top && per(top) > 0 && paidPieces > 0) {
-      const amount = roundMoney(per(top) * paidPieces, currency);
-      volume.applied = { id: top.id, nameAr: top.nameAr, nameEn: top.nameEn, minQty: top.minQty, perPiece: per(top), amount };
-      applied.push({ key: "volume", pct: 0, amount, label: `${top.minQty}+` });
-      reasons.push(`volume:${top.minQty}+`);
-    }
-    const next = rules.find((r) => r.minQty > itemsCount && per(r) > (volume.applied?.perPiece ?? 0));
-    if (next) {
-      const missing = next.minQty - itemsCount;
-      volume.next = { id: next.id, nameAr: next.nameAr, nameEn: next.nameEn, minQty: next.minQty, perPiece: per(next), missing, saving: roundMoney(per(next) * (next.minQty - subFree - loyaltyFree), currency) };
-    }
+    const nextPiece = promos.next.find((n) => n.kind === "per_piece" && n.trigger === "pieces");
+    if (nextPiece) volume.next = { id: nextPiece.id, nameAr: nextPiece.nameAr, nameEn: nextPiece.nameEn, minQty: nextPiece.missingQty + itemsCount, perPiece: nextPiece.perPiece, missing: nextPiece.missingQty, saving: nextPiece.saving };
   }
   const appliedPct = Math.min(100, applied.reduce((s, c) => s + c.pct, 0));
   const appliedAmount = applied.reduce((s, c) => s + c.amount, 0);
   const offDiscountable = roundMoney(Math.min(discountable, discountable * (appliedPct / 100) + appliedAmount), currency);
   // The share of the price this discount takes: consignment prices use it line by line.
   const pct = appliedAmount > 0 ? (discountable > 0 ? round4((offDiscountable / discountable) * 100) : 0) : appliedPct;
-  const discount = roundMoney(freeValue + lineDiscount + offDiscountable, currency);
+  // Gift pieces are on the order at the client's price and taken off again: the invoice shows what was given.
+  const giftValue = roundMoney(giftLines.reduce((s, l) => s + l.lineTotal, 0), currency);
+  const giftFree = giftLines.reduce((s, l) => s + l.qty, 0);
+  if (giftLines.length) {
+    lines.push(...giftLines);
+    subtotal = roundMoney(subtotal + giftValue, currency);
+    itemsCount += giftFree;
+  }
+  const discount = roundMoney(freeValue + lineDiscount + offDiscountable + giftValue, currency);
 
   // Taxes (not on free trials).
   const appliedTaxes: { id: string; nameAr: string; nameEn: string; kind: string; value: number; amount: number }[] = [];
@@ -322,9 +358,11 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     lineDiscount,
     /** Off the whole order (not items, not free pieces). */
     orderDiscount: offDiscountable,
-    freeItems: subFree + loyaltyFree,
+    freeItems: subFree + loyaltyFree + giftFree,
     subFree,
     loyaltyFree,
+    giftFree,
+    giftValue,
     taxes: appliedTaxes,
     taxTotal,
     deliveryFee,
@@ -332,6 +370,7 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     totalUsd: round4(toUsd(total, currency, rate)),
     itemsCount,
     volume,
+    promos,
     loyalty,
     subscription: sub ? { planNameAr: sub.plan.nameAr, planNameEn: sub.plan.nameEn, availableIncluded: sub.availableIncluded, endDate: sub.endDate } : null,
   };
@@ -432,6 +471,14 @@ export function createOrder(tx: Q, input: OrderInput, userId: string, opts: Orde
       .values({ id: newId(), orderId: id, productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, listPrice: l.listPrice, optionsJson: JSON.stringify(l.options), lineTotal: l.lineTotal, discount: l.discount, discountRule: l.discountRule, unitCostUsd: lineCosts[i] ?? 0 })
       .run(),
   );
+
+  for (const p of priced.promos.applied) {
+    const giftQty = p.giftPicked.reduce((s, g) => s + g.qty, 0);
+    const giftValue = roundMoney(priced.lines.filter((l) => l.discountRule === `gift:${p.id}`).reduce((s, l) => s + l.lineTotal, 0), priced.currency);
+    tx.insert(orderPromotions)
+      .values({ id: newId(), orderId: id, ruleId: p.id, clientId: input.clientId ?? null, businessDate: date, kind: p.kind, nameAr: p.nameAr, nameEn: p.nameEn, amount: p.amount, currency: priced.currency, amountUsd: round4(toUsd(p.amount, priced.currency, priced.rate)), giftQty, giftValue })
+      .run();
+  }
 
   // Money.
   if ((paymentStatus === "paid" || paymentStatus === "partial") && method && paidNow > 0) {

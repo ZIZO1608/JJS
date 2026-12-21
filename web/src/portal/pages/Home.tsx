@@ -10,6 +10,7 @@ import { G } from "../../components/Glyph";
 import { Illus } from "../../components/Illus";
 import { useData } from "../../lib/useData";
 import type { PortalClient } from "../auth";
+import { TodayOffers } from "../Offers";
 import { stageOf, StageChip, useAgo, useMoney, useRefreshOn, useRequestMoney, type PortalRequest } from "../shared";
 
 export interface PortalSubscription {
@@ -144,6 +145,9 @@ export function HomePage() {
           <G n="plus" />
         </span>
       </Link>
+
+      {/* today's offers: hidden when the shop has none open for this client */}
+      {data.showPrices && <TodayOffers />}
 
       <InstallCard />
       <PayQrCard qrs={data.payQrs} note={owes ? tr("عليك رصيد: فيك تدفعو من هون وبعدين خبّرنا.", "You have a balance to pay: pay it here, then let us know.") : undefined} />

@@ -1,5 +1,5 @@
 import { ORDER_QTY_MAX, ORDER_QTY_STEP, toOrderQty } from "@shared/orderQty";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { QtySelect, Spinner } from "../../components/ui";
 import { post, put } from "../../lib/api";
@@ -12,6 +12,8 @@ import { useData } from "../../lib/useData";
 import { discountWords } from "../../pages/orders/shared";
 import { EditBanner, useEditDraft, useEditTitle } from "../editDraft";
 import { Sheet, useMoney } from "../shared";
+import { keepValidPicks, type AppliedPromo, type GiftPick, type Promos } from "../../lib/promos";
+import { GiftPickerSheet, OfferNudge, PromosBox, type GiftLine, type OfferRow } from "../Offers";
 
 interface MenuOption {
   id: string;
@@ -49,7 +51,11 @@ interface Menu {
 }
 interface Quote {
   currency: Currency;
-  lines: { productId: string; qty: number; freeQty: number; unitPrice: number; listPrice?: number; lineTotal: number }[];
+  lines: { productId: string; nameAr?: string; nameEn?: string; qty: number; freeQty: number; unitPrice: number; listPrice?: number; lineTotal: number; gift?: string | null }[];
+  /** Offers the cart reached and the ones close to being reached. */
+  promos?: Promos;
+  /** Gift picks the server accepted. */
+  gifts?: GiftPick[];
   subtotal: number;
   discount: number;
   discountReason?: string;
@@ -87,6 +93,23 @@ const saveDraft = (lines: CartLine[]) => {
     /* private mode: the cart just isn't kept */
   }
 };
+const GIFTS_KEY = "jjs.portal.gifts";
+const readGifts = (): GiftPick[] => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(GIFTS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((g: GiftPick) => g && typeof g.ruleId === "string" && typeof g.productId === "string" && g.qty > 0) : [];
+  } catch {
+    return [];
+  }
+};
+const saveGifts = (gifts: GiftPick[]) => {
+  try {
+    sessionStorage.setItem(GIFTS_KEY, JSON.stringify(gifts));
+  } catch {
+    /* private mode */
+  }
+};
+const samePicks = (a: GiftPick[], b: GiftPick[]) => a.length === b.length && a.every((x, i) => x.ruleId === b[i]?.ruleId && x.productId === b[i]?.productId && x.qty === b[i]?.qty);
 const keyOf = (productId: string, optionIds: string[]) => `${productId}|${[...optionIds].sort().join(",")}`;
 
 /** Pick add-ons for one product before it goes in the cart. */
@@ -214,16 +237,32 @@ export function NewOrderPage() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<{ id: string; number: number; needsPrice: boolean; editOf?: number | null } | null>(null);
   const showPrices = menu?.showPrices ?? true;
+  // Gift pieces the client picked for offers the cart reached.
+  const [gifts, setGifts] = useState<GiftPick[]>(() => (editId ? [] : readGifts()));
+  const [pickingGift, setPickingGift] = useState<string | null>(null);
+  // The offer just reached, celebrated for a few seconds.
+  const [won, setWon] = useState<AppliedPromo | null>(null);
+  const prevApplied = useRef<string[] | null>(null);
+  const { data: offerData } = useData<{ rows: OfferRow[] }>(showPrices ? "/portal/offers" : null);
 
   useEffect(() => {
     if (!editId) saveDraft(cart);
   }, [cart, editId]);
+  useEffect(() => {
+    if (!editId) saveGifts(gifts);
+  }, [gifts, editId]);
+  useEffect(() => {
+    if (!won) return;
+    const t = setTimeout(() => setWon(null), 4000);
+    return () => clearTimeout(t);
+  }, [won]);
   useEffect(() => {
     if (!editDraft) return;
     setCart(editDraft.lines.map((l) => ({ key: keyOf(l.productId, l.optionIds), productId: l.productId, optionIds: l.optionIds, qty: l.qty })));
     setFulfilment(editDraft.fulfilment);
     setPayment(editDraft.paymentChoice);
     setNote(editDraft.note);
+    setGifts(editDraft.gifts ?? []);
   }, [editDraft]);
 
   // live price from the server (the client's own prices, discounts, subscription, taxes)
@@ -231,18 +270,34 @@ export function NewOrderPage() {
     if (!cart.length || !showPrices) {
       setQuote(null);
       setQuoteError("");
+      if (!cart.length) {
+        setGifts((cur) => (cur.length ? [] : cur));
+        if (prevApplied.current) prevApplied.current = [];
+      }
       return;
     }
     const id = setTimeout(() => {
-      post<Quote>("/portal/quote", { fulfilment, lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds })) })
+      post<Quote>("/portal/quote", { fulfilment, gifts, lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds })) })
         .then((q) => {
           setQuote(q);
           setQuoteError("");
+          const applied = q.promos?.applied ?? [];
+          // Picks for offers no longer reached go; unchanged picks keep the same array so nothing re-quotes.
+          setGifts((cur) => {
+            const next = keepValidPicks(cur, applied);
+            return samePicks(cur, next) ? cur : next;
+          });
+          const before = prevApplied.current;
+          if (before) {
+            const fresh = applied.find((a) => !before.includes(a.id));
+            if (fresh) setWon(fresh);
+          }
+          prevApplied.current = applied.map((a) => a.id);
         })
         .catch((e) => setQuoteError(err(e)));
     }, 250);
     return () => clearTimeout(id);
-  }, [cart, fulfilment, err, showPrices]);
+  }, [cart, fulfilment, gifts, err, showPrices]);
 
   const products = useMemo(() => {
     if (!menu) return [];
@@ -301,13 +356,26 @@ export function NewOrderPage() {
     return "";
   };
   const count = cart.reduce((s, l) => s + l.qty, 0);
+  const applied = quote?.promos?.applied ?? [];
+  const giftToPick = applied.find((a) => a.kind === "gift" && a.giftMode === "client" && a.giftMissing > 0) ?? null;
+  const giftLines: GiftLine[] = (quote?.lines ?? []).filter((l) => !!l.gift).map((l) => {
+    const p = productById(l.productId);
+    return { productId: l.productId, nameAr: l.nameAr ?? p?.nameAr ?? "—", nameEn: l.nameEn ?? p?.nameEn ?? "—", qty: l.qty, lineTotal: l.lineTotal, gift: l.gift };
+  });
+  const giftValue = giftLines.reduce((s, l) => s + l.lineTotal, 0);
+  const giftPieces = giftLines.reduce((s, l) => s + l.qty, 0);
+  const promoMoney = applied.filter((a) => a.kind !== "gift" && a.amount > 0);
+  // What is left of the discount after gifts and offers: the client's own price, tier, subscription…
+  const otherDiscount = quote ? Math.max(0, quote.discount - giftValue - promoMoney.reduce((s, a) => s + a.amount, 0)) : 0;
+  const pickerPromo = pickingGift ? applied.find((a) => a.id === pickingGift && a.kind === "gift") : undefined;
 
   const send = async () => {
     setSending(true);
     try {
-      const body = { fulfilment, paymentChoice: payment, note, lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds })) };
+      const body = { fulfilment, paymentChoice: payment, note, gifts, lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds })) };
       const r = editId ? await put<{ id: string; number: number; needsPrice: boolean; editOf: number | null }>(`/portal/order-requests/${editId}`, body) : await post<{ id: string; number: number; needsPrice: boolean }>("/portal/order-requests", body);
       setCart([]);
+      setGifts([]);
       setNote("");
       setCheckout(false);
       setSent(r);
@@ -368,7 +436,10 @@ export function NewOrderPage() {
 
       {count > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 px-4">
-          {showPrices && quote?.volume?.next && (
+          {showPrices && quote?.promos && (
+            <OfferNudge won={won} toPick={giftToPick} next={quote.promos.next[0] ?? null} offers={offerData?.rows ?? []} currency={quote.currency} onPick={setPickingGift} />
+          )}
+          {showPrices && !quote?.promos && quote?.volume?.next && (
             <div className="portal-pop mx-auto mb-2 w-full max-w-xl rounded-2xl bg-brand px-4 py-2.5 text-center text-sm font-bold text-white shadow-lg">
               <G n="target" /> {tr(`زيد ${quote.volume.next.missing} قطعة وبتاخد حسم ${m(quote.volume.next.perPiece, quote.currency)} على كل قطعة!`, `Add ${quote.volume.next.missing} more and get ${m(quote.volume.next.perPiece, quote.currency)} off every piece!`)}
             </div>
@@ -400,6 +471,16 @@ export function NewOrderPage() {
           title={tr("سلتك", "Your cart")}
           onClose={() => setCheckout(false)}
           footer={
+            <>
+            {giftToPick && (
+              <div className="mb-2 flex items-center gap-2 rounded-xl bg-warn/10 px-3 py-1 text-sm">
+                <G n="gift" className="shrink-0 text-warn" />
+                <span className="min-w-0 flex-1 font-semibold">{tr("ما اخترت هديتك لسا", "You haven't picked your gift yet")}</span>
+                <button className="min-h-10 shrink-0 px-1 font-bold text-brand-ink" onClick={() => setPickingGift(giftToPick.id)}>
+                  {tr("اختار هلق", "Pick now")}
+                </button>
+              </div>
+            )}
             <button className="btn btn-primary w-full !py-3.5 text-base" disabled={sending || !cart.length || (showPrices && (!quote || !!quoteError))} onClick={send}>
               {sending ? (
                 "…"
@@ -411,6 +492,7 @@ export function NewOrderPage() {
                 </>
               )}
             </button>
+            </>
           }
         >
           <div className="grid gap-2">
@@ -436,6 +518,32 @@ export function NewOrderPage() {
                     )}
                   </div>
                   <QtySelect value={l.qty} onChange={(n) => setQty(l.key, n)} removable className="!w-32 shrink-0" />
+                </div>
+              );
+            })}
+            {giftLines.map((l, i) => {
+              const offer = applied.find((a) => a.id === l.gift);
+              return (
+                <div key={`gift-${i}`} className="flex items-center gap-3 rounded-2xl border border-good/30 bg-good/5 p-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-good/15 text-good" aria-hidden>
+                    <G n="gift" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">
+                      <span className="num">{l.qty}×</span> {pick(l)}
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      {l.lineTotal > 0 && <s className="text-faint num ltr">{m(l.lineTotal, quote!.currency)}</s>}
+                      <span className="font-bold text-good num ltr">{m(0, quote!.currency)}</span>
+                    </div>
+                  </div>
+                  {offer?.giftMode === "client" ? (
+                    <button className="min-h-10 shrink-0 rounded-full bg-good/15 px-3 text-xs font-bold text-good" onClick={() => setPickingGift(offer.id)}>
+                      <G n="pencil" /> {tr("هدية", "Gift")}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-good/15 px-2.5 py-0.5 text-xs font-bold text-good">{tr("هدية", "Gift")}</span>
+                  )}
                 </div>
               );
             })}
@@ -466,20 +574,37 @@ export function NewOrderPage() {
           <h3 className="mb-2 mt-5 font-bold">{tr("ملاحظة", "Note")}</h3>
           <textarea className="input min-h-[72px] !text-base" maxLength={250} placeholder={tr("مثلاً: بدون بصل، الساعة 1 ظهراً…", "e.g. no onions, at 1 pm…")} value={note} onChange={(e) => setNote(e.target.value)} />
 
-          {quote && <Deals quote={quote} />}
+          {quote?.promos && <PromosBox applied={quote.promos.applied} next={quote.promos.next} giftLines={giftLines} currency={quote.currency} onPick={setPickingGift} />}
+          {quote && <Deals quote={quote} discount={quote.promos ? otherDiscount : quote.discount} showVolume={!quote.promos} />}
           {quote && (
             <dl className="mt-5 grid gap-1.5 rounded-2xl bg-sunken/60 p-4 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted">{tr("المجموع", "Subtotal")}</dt>
                 <dd className="num ltr">{m(quote.subtotal, quote.currency)}</dd>
               </div>
-              {quote.discount > 0 && (
+              {giftValue > 0 && (
+                <div className="flex justify-between text-good">
+                  <dt>
+                    <G n="gift" /> {tr(`هدايا (${giftPieces} قطعة)`, `Gifts (${giftPieces} pieces)`)}
+                  </dt>
+                  <dd className="num ltr">−{m(giftValue, quote.currency)}</dd>
+                </div>
+              )}
+              {promoMoney.map((a) => (
+                <div key={a.id} className="flex justify-between gap-3 text-good">
+                  <dt className="min-w-0">
+                    <G n="tag" /> {pick(a) || tr("عرض", "Offer")}
+                  </dt>
+                  <dd className="num ltr">−{m(a.amount, quote.currency)}</dd>
+                </div>
+              ))}
+              {(quote.promos ? otherDiscount : quote.discount) > 0.0001 && (
                 <div className="flex justify-between text-good">
                   <dt>
                     {tr("الخصم", "Discount")}
                     {quote.discountReason ? <span className="block text-xs opacity-80">{discountWords(quote.discountReason, tr)}</span> : null}
                   </dt>
-                  <dd className="num ltr">−{m(quote.discount, quote.currency)}</dd>
+                  <dd className="num ltr">−{m(quote.promos ? otherDiscount : quote.discount, quote.currency)}</dd>
                 </div>
               )}
               {quote.taxes.map((t) => (
@@ -510,29 +635,34 @@ export function NewOrderPage() {
           )}
         </Sheet>
       )}
+
+      {/* after the cart so it sits on top of it */}
+      {pickerPromo && quote && (
+        <GiftPickerSheet promo={pickerPromo} picks={gifts} currency={quote.currency} onChange={setGifts} onClose={() => setPickingGift(null)} />
+      )}
     </div>
   );
 }
 
 /** What the shop took off for this client, per piece, and how close the next bulk discount is. */
-function Deals({ quote }: { quote: Quote }) {
+function Deals({ quote, discount, showVolume }: { quote: Quote; discount: number; showVolume: boolean }) {
   const { tr, pick, lang } = useI18n();
   const m = (v: number) => money(v, quote.currency, lang);
-  const pieces = quote.lines.reduce((n, l) => n + l.qty, 0);
-  const v = quote.volume;
-  if (quote.discount <= 0 && !v?.next) return null;
+  const pieces = quote.lines.filter((l) => !l.gift).reduce((n, l) => n + l.qty, 0);
+  const v = showVolume ? quote.volume : undefined;
+  if (discount <= 0.0001 && !v?.next) return null;
   return (
     <div className="mt-5 grid gap-2">
-      {quote.discount > 0 && (
+      {discount > 0.0001 && (
         <div className="rounded-2xl border border-good/30 bg-good/10 p-3 text-sm">
           <div className="font-bold text-good"><G n="party" /> {tr("المحل عملك خصم", "The shop gave you a discount")}</div>
           {quote.discountReason && <div className="mt-0.5 text-muted">{discountWords(quote.discountReason, tr)}</div>}
           <div className="mt-1">
-            {tr("وفّرت", "You save")} <b className="num ltr">{m(quote.discount)}</b>
+            {tr("وفّرت", "You save")} <b className="num ltr">{m(discount)}</b>
             {pieces > 0 && (
               <>
                 {" "}
-                · {tr("يعني تقريباً", "about")} <b className="num ltr">{m(quote.discount / pieces)}</b> {tr("على كل قطعة", "per piece")}
+                · {tr("يعني تقريباً", "about")} <b className="num ltr">{m(discount / pieces)}</b> {tr("على كل قطعة", "per piece")}
               </>
             )}
           </div>

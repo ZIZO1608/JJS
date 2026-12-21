@@ -31,6 +31,7 @@ const basketSchema = z.object({
   paidNow: z.string().max(20).default(""),
   note: z.string().max(300).default(""),
   lines: z.array(lineSchema).min(1, "Add at least one item.").max(80),
+  gifts: z.array(z.object({ ruleId: z.string(), productId: z.string(), qty: z.number().int().min(1).max(1000) })).max(40).default([]),
 });
 
 const holdSchema = z.object({

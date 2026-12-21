@@ -968,6 +968,8 @@ export const orderRequests = sqliteTable(
     note: text("note").notNull().default(""),
     /** [{ productId, qty, optionIds }] */
     linesJson: text("lines_json").notNull(),
+    /** Gift pieces the client picked for the automatic offers: [{ ruleId, productId, qty }]. */
+    giftsJson: text("gifts_json").notNull().default("[]"),
     /** What the client saw when sending; the real price is set again on accept. */
     quotedTotal: real("quoted_total").notNull(),
     currency: text("currency", { enum: ["USD", "SYP"] }).notNull(),
@@ -1058,7 +1060,67 @@ export const discountRules = sqliteTable("discount_rules", {
   /** Where it applies: the client portal, the staff order screen, or both. */
   appliesTo: text("applies_to", { enum: ["all", "portal", "staff"] }).notNull().default("all"),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
+  /**
+   * per_piece: "X pieces or more → Y off every piece" (the first kind, amountPerPiece).
+   * order_off: a percentage (pct) or an amount (amountOff) off the order.
+   * gift: free pieces (giftQty) from giftProductIdsJson; the client picks, staff pick, or a fixed gift.
+   */
+  kind: text("kind", { enum: ["per_piece", "order_off", "gift"] }).notNull().default("per_piece"),
+  /** What has to be reached: pieces (minQty) or the amount of the order (minAmount, in `currency`). */
+  trigger: text("trigger", { enum: ["pieces", "amount"] }).notNull().default("pieces"),
+  minAmount: real("min_amount").notNull().default(0),
+  /** Which products count and get the discount: both empty = the whole menu. */
+  productIdsJson: text("product_ids_json").notNull().default("[]"),
+  categoryIdsJson: text("category_ids_json").notNull().default("[]"),
+  pct: real("pct").notNull().default(0),
+  amountOff: real("amount_off").notNull().default(0),
+  giftQty: integer("gift_qty").notNull().default(0),
+  giftMode: text("gift_mode", { enum: ["client", "staff", "fixed"] }).notNull().default("client"),
+  giftProductIdsJson: text("gift_product_ids_json").notNull().default("[]"),
+  /** "For every 100 → 20": the reward is given again for each time the threshold fits. */
+  repeat: integer("repeat", { mode: "boolean" }).notNull().default(false),
+  /** When: from/to dates (YYYY-MM-DD), week days (0 = Sunday), and hours (HH:MM; to < from runs past midnight). Empty = always. */
+  startDate: text("start_date").notNull().default(""),
+  endDate: text("end_date").notNull().default(""),
+  daysJson: text("days_json").notNull().default("[]"),
+  fromTime: text("from_time").notNull().default(""),
+  toTime: text("to_time").notNull().default(""),
+  /** Who: everyone, a client's first order, or clients with one of the tags / tiers in audienceIdsJson. */
+  audience: text("audience", { enum: ["all", "first_order", "tags", "tiers"] }).notNull().default("all"),
+  audienceIdsJson: text("audience_ids_json").notNull().default("[]"),
+  /** How often one client can get it, and how many times in total (0 = no limit). */
+  limitPer: text("limit_per", { enum: ["none", "once", "day", "week", "month"] }).notNull().default("none"),
+  maxUses: integer("max_uses").notNull().default(0),
+  /** Combines with the other offers. Off: the order gets this one alone, or the others, whichever is worth more. */
+  stacks: integer("stacks", { mode: "boolean" }).notNull().default(true),
 });
+
+/** Which automatic offer each order got: for "once per client" limits and the offers report. */
+export const orderPromotions = sqliteTable(
+  "order_promotions",
+  {
+    ...base,
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id),
+    ruleId: text("rule_id")
+      .notNull()
+      .references(() => discountRules.id),
+    clientId: text("client_id"),
+    businessDate: text("business_date").notNull(),
+    kind: text("kind").notNull(),
+    nameAr: text("name_ar").notNull(),
+    nameEn: text("name_en").notNull(),
+    /** Money off, in the order currency (0 for gifts). */
+    amount: real("amount").notNull().default(0),
+    currency: text("currency", { enum: ["USD", "SYP"] }).notNull(),
+    amountUsd: real("amount_usd").notNull().default(0),
+    /** Free pieces given and what they were worth at the client's price, in the order currency. */
+    giftQty: integer("gift_qty").notNull().default(0),
+    giftValue: real("gift_value").notNull().default(0),
+  },
+  (t) => [index("order_promotions_rule_idx").on(t.ruleId, t.businessDate), index("order_promotions_client_idx").on(t.clientId, t.ruleId), index("order_promotions_order_idx").on(t.orderId)],
+);
 
 /**
  * "Request an account" from the portal login screen. The person also messages the shop on WhatsApp;

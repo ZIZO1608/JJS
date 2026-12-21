@@ -93,7 +93,7 @@ function EditStrip({ r, big = false }: { r: PortalRequest; big?: boolean }) {
 }
 
 interface Detail extends PortalRequest {
-  lines: { nameAr: string; nameEn: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; options: { nameAr: string; nameEn: string }[] }[];
+  lines: { nameAr: string; nameEn: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; options: { nameAr: string; nameEn: string }[]; gift?: boolean }[];
   totals: { subtotal: number; discount: number; taxTotal: number; deliveryFee: number; total: number; currency: Currency } | null;
   /** Only for prices the shop sent (an accepted order shows them on the receipt). */
   taxes: { nameAr: string; nameEn: string; amount: number }[];
@@ -437,19 +437,29 @@ export function RequestDetailPage() {
           {r.order && <span className="rounded-full bg-sunken px-3 py-1 num">{tr(`فاتورة #${r.order.number}`, `Invoice #${r.order.number}`)}</span>}
         </div>
         <ul className="divide-y divide-line">
-          {r.lines.map((l, i) => (
-            <li key={i} className="flex items-start justify-between gap-3 py-2.5">
-              <div className="min-w-0">
-                <div className="font-semibold">
-                  <span className="num">{l.qty}×</span> {pick(l)}
+          {r.lines.map((l, i) => {
+            // A gift line: every piece on it is free (an offer the order reached).
+            const gift = l.gift ?? (l.qty > 0 && l.freeQty >= l.qty);
+            return (
+              <li key={i} className="flex items-start justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="font-semibold">
+                    <span className="num">{l.qty}×</span> {pick(l)}
+                  </div>
+                  {l.options.length > 0 && <div className="text-xs text-muted">{l.options.map((o) => pick(o)).join("، ")}</div>}
+                  {!gift && r.totals && l.qty > 0 && <div className="text-xs text-faint num ltr text-start">{tr(`${m(l.unitPrice, r.totals.currency)} للقطعة`, `${m(l.unitPrice, r.totals.currency)} each`)}</div>}
+                  {!gift && l.freeQty > 0 && <div className="text-xs text-good">{tr(`${l.freeQty} مجاناً`, `${l.freeQty} free`)}</div>}
                 </div>
-                {l.options.length > 0 && <div className="text-xs text-muted">{l.options.map((o) => pick(o)).join("، ")}</div>}
-                {r.totals && l.qty > 0 && <div className="text-xs text-faint num ltr text-start">{tr(`${m(l.unitPrice, r.totals.currency)} للقطعة`, `${m(l.unitPrice, r.totals.currency)} each`)}</div>}
-                {l.freeQty > 0 && <div className="text-xs text-good">{tr(`${l.freeQty} مجاناً`, `${l.freeQty} free`)}</div>}
-              </div>
-              {r.totals && <span className="num ltr font-semibold">{m(l.lineTotal, r.totals.currency)}</span>}
-            </li>
-          ))}
+                {gift ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-good/15 px-2.5 py-0.5 text-xs font-bold text-good">
+                    <G n="gift" /> {tr("هدية", "Gift")}
+                  </span>
+                ) : (
+                  r.totals && <span className="num ltr font-semibold">{m(l.lineTotal, r.totals.currency)}</span>
+                )}
+              </li>
+            );
+          })}
         </ul>
         {r.note && <p className="mt-2 rounded-xl bg-sunken/60 p-3 text-sm"><G n="note" className="text-muted" /> {r.note}</p>}
         <dl className="mt-3 grid gap-1 border-t border-line pt-3 text-sm">

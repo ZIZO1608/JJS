@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { clients, employees, orderLines, orders, paymentMethods, payments, recurringOrders, users } from "../db/schema.js";
+import { clients, employees, orderLines, orderPromotions, orders, paymentMethods, payments, recurringOrders, users } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { can, requirePerm, type AuthUser } from "../lib/auth.js";
 import { localDate, round4 } from "../lib/biz.js";
@@ -16,6 +16,9 @@ import { notifyDeliveryAssigned, notifyOrderStatus } from "../services/portal.js
 import { readInvoiceTemplate } from "../../shared/invoiceTemplate.js";
 
 export const ordersRouter = Router();
+
+/** Gift pieces picked for the automatic offers an order reached. */
+export const giftsSchema = z.array(z.object({ ruleId: z.string(), productId: z.string(), qty: z.number().int().min(1).max(1000) })).max(40).optional();
 
 export const orderInputSchema = z.object({
   clientId: z.string().nullable().optional(),
@@ -44,6 +47,7 @@ export const orderInputSchema = z.object({
       }),
     )
     .max(80),
+  gifts: giftsSchema,
 });
 
 const listSelect = () =>
@@ -195,7 +199,9 @@ ordersRouter.get(
     if (!r) throw notFound("order");
     const lines = db.select().from(orderLines).where(eq(orderLines.orderId, r.o.id)).all();
     const pays = db.select().from(payments).where(and(eq(payments.orderId, r.o.id), isNull(payments.deletedAt))).all();
-    res.json({ order: { ...listOut(r), lines: lines.map((l) => ({ ...l, options: JSON.parse(l.optionsJson) })), payments: pays, taxes: JSON.parse(r.o.taxesJson), canCancel: mayCancel(req.user, r.o) } });
+    // The automatic offers this order got (names as they were then).
+    const promotions = db.select({ ruleId: orderPromotions.ruleId, kind: orderPromotions.kind, nameAr: orderPromotions.nameAr, nameEn: orderPromotions.nameEn, amount: orderPromotions.amount, giftQty: orderPromotions.giftQty, giftValue: orderPromotions.giftValue }).from(orderPromotions).where(and(eq(orderPromotions.orderId, r.o.id), isNull(orderPromotions.deletedAt))).all();
+    res.json({ order: { ...listOut(r), lines: lines.map((l) => ({ ...l, options: JSON.parse(l.optionsJson) })), payments: pays, taxes: JSON.parse(r.o.taxesJson), promotions, canCancel: mayCancel(req.user, r.o) } });
   }),
 );
 

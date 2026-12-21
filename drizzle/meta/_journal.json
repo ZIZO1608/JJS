@@ -99,6 +99,13 @@
       "when": 1797427236253,
       "tag": "0013_cashier_held_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797858637144,
+      "tag": "0014_promotions",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,7 @@ import { useData } from "../../lib/useData";
 import type { PeriodReport } from "../../lib/types";
 import { waLink } from "../distribution/common";
 import { discountWords, lineRuleWords, type AppliedTax, type LineOption, type OrderRow } from "../orders/shared";
+import { isGiftLine } from "../../lib/promos";
 
 /* ------------------------------------------------------------------ */
 /* Shared print plumbing                                               */
@@ -506,6 +507,11 @@ function docFromReceipt(rc: Receipt, lang: Lang, s: AppSettings | null, tpl: Inv
   const o = rc.order;
   const bw = (v: number) => balanceWords(v, lang, o.fxRate, o.currency === "SYP");
   const c = rc.client;
+  // Gift pieces print at 0 ("Gift · worth …"): their value comes out of the subtotal and the discount alike,
+  // so the lines add up to the subtotal and the total stays what was charged.
+  const giftValue = rc.lines.filter(isGiftLine).reduce((sum, l) => sum + l.lineTotal, 0);
+  const discount = Math.max(0, o.discount - giftValue);
+  const reasonWords = discountWords(o.discountReason.split(",").filter((x) => x !== "offer:gift").join(","), t);
   return {
     lang,
     currency: o.currency,
@@ -524,7 +530,10 @@ function docFromReceipt(rc: Receipt, lang: Lang, s: AppSettings | null, tpl: Inv
       .filter(Boolean)
       .join("\n"),
     intro: tpl.intro,
-    lines: rc.lines.map((l) => ({
+    lines: rc.lines.map((l) =>
+      isGiftLine(l)
+        ? { key: l.id, name: pk(l), sub: `${t("هدية", "Gift")} · ${t("قيمتها", "worth")} ${money(l.lineTotal, o.currency, lang)}`, qty: l.qty, unitPrice: 0 }
+        : {
       key: l.id,
       name: pk(l),
       sub: [
@@ -536,9 +545,10 @@ function docFromReceipt(rc: Receipt, lang: Lang, s: AppSettings | null, tpl: Inv
         .join(" · "),
       qty: l.qty,
       unitPrice: l.unitPrice,
-    })),
-    discountLabel: `${t("خصم", "Discount")}${o.discountReason ? ` (${discountWords(o.discountReason, t)})` : ""}`,
-    discount: o.discount,
+          },
+    ),
+    discountLabel: `${t("خصم", "Discount")}${reasonWords ? ` (${reasonWords})` : ""}`,
+    discount,
     taxes: o.taxes.map((x, i) => ({ key: `${x.id ?? i}`, label: `${pk(x)}${x.kind === "percent" ? ` ${x.value}%` : ""}`, amount: x.amount })),
     deliveryFee: o.deliveryFee,
     paid: rc.payment.paid,
@@ -548,7 +558,7 @@ function docFromReceipt(rc: Receipt, lang: Lang, s: AppSettings | null, tpl: Inv
     note: o.note ?? "",
     footer: tpl.footer || defaultFooter(rc, lang),
     cancelled: o.status === "cancelled",
-    fixed: { subtotal: o.subtotal, total: o.total, remaining: rc.payment.remaining },
+    fixed: { subtotal: Math.max(0, o.subtotal - giftValue), total: o.total, remaining: rc.payment.remaining },
     edited: false,
     t: tpl,
   };
@@ -859,7 +869,10 @@ function ReceiptThermal({ rc, lang, s, width, tpl }: { rc: Receipt; lang: Lang; 
         <tbody>
           {rc.lines.map((l) => (
             <tr key={l.id} className="text-[14px]">
-              <td className="receipt-wrap py-[3px] text-start leading-tight">{pk(l)}</td>
+              <td className="receipt-wrap py-[3px] text-start leading-tight">
+                {pk(l)}
+                {isGiftLine(l) && <div className="text-[12px] font-bold">{t("هدية · مجاناً", "Gift · free")}</div>}
+              </td>
               <td className="num py-[3px] text-end font-bold">
                 <span className="ltr inline-block">×{l.qty}</span>
               </td>

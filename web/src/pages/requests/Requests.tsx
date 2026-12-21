@@ -11,6 +11,9 @@ import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import { G, type GlyphName } from "../../components/Glyph";
+import { giftModeWords, type AppliedPromo, type GiftChoice, type GiftMode, type GiftPick } from "../../lib/promos";
+import { GiftPickerDialog } from "../orders/GiftPicker";
+import { Confirm } from "../orders/shared";
 
 type Status = "pending" | "quoted" | "approved" | "accepted" | "declined" | "cancelled";
 interface ReqLine {
@@ -49,7 +52,37 @@ interface OrderRequest {
   quote: { currency: Currency; prices: number[]; deliveryFee: number; lines: { unitPrice: number; lineTotal: number }[]; total: number } | null;
   quotedAt: string | null;
   clientReply: string;
+  /** Gift pieces the client picked in the portal (free). */
+  gifts?: { ruleId: string; productId: string; qty: number; nameAr: string; nameEn: string }[];
+  /** Waiting requests only: gift offers this request reaches and how many pieces are still to pick. */
+  giftOffers?: GiftOffer[];
 }
+interface GiftOffer {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  giftQty: number;
+  giftMode: GiftMode;
+  giftMissing: number;
+  giftChoices: GiftChoice[];
+}
+/** The staff's share of a gift offer, as the shared picker wants it: only the pieces still to pick. */
+const staffShare = (g: GiftOffer): AppliedPromo => ({
+  id: g.id,
+  kind: "gift",
+  nameAr: g.nameAr,
+  nameEn: g.nameEn,
+  amount: 0,
+  perPiece: 0,
+  pct: 0,
+  giftQty: g.giftMissing,
+  giftMode: g.giftMode,
+  giftChoices: g.giftChoices,
+  giftPicked: [],
+  giftMissing: g.giftMissing,
+});
+const pickedFor = (picks: GiftPick[], ruleId: string) => picks.filter((p) => p.ruleId === ruleId).reduce((s, p) => s + p.qty, 0);
+
 interface SubRequest {
   id: string;
   status: Status;
@@ -378,10 +411,22 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
   const [busy, setBusy] = useState(false);
   const [declining, setDeclining] = useState(false);
   const [pricing, setPricing] = useState(false);
-  const accept = async () => {
+  // Gift pieces the shop picks on accept (offers that leave the choice to the shop, or what the client didn't pick).
+  const [picks, setPicks] = useState<GiftPick[]>([]);
+  const [picking, setPicking] = useState<string | null>(null);
+  const [askNoGift, setAskNoGift] = useState(false);
+  const offers = r.status === "pending" ? (r.giftOffers ?? []).filter((g) => g.giftMissing > 0) : [];
+  const unpicked = offers.reduce((s, g) => s + Math.max(0, g.giftMissing - pickedFor(picks, g.id)), 0);
+  const pickingOffer = offers.find((g) => g.id === picking);
+  const fmt = (n: number) => money(n, r.currency, lang);
+  const accept = async (sure = false) => {
+    if (!sure && unpicked > 0) {
+      setAskNoGift(true);
+      return;
+    }
     setBusy(true);
     try {
-      const out = await post<{ number: number; replacedNumber: number | null }>(`/requests/orders/${r.id}/accept`);
+      const out = await post<{ number: number; replacedNumber: number | null }>(`/requests/orders/${r.id}/accept`, picks.length ? { gifts: picks } : undefined);
       toast(
         out.replacedNumber
           ? tr(`تم قبول التعديل — فاتورة #${out.number} بدل #${out.replacedNumber}`, `Change accepted — invoice #${out.number} replaces #${out.replacedNumber}`)
@@ -433,7 +478,57 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
             {r.quote?.lines[i] && <span className="shrink-0 text-muted num ltr">{money(r.quote.lines[i]!.unitPrice, r.quote.currency, lang)}</span>}
           </li>
         ))}
+        {(r.gifts ?? []).map((g, i) => (
+          <li key={`gift-${i}`} className="flex justify-between gap-2 text-good">
+            <span className="min-w-0">
+              <span className="font-bold num">{g.qty}×</span> {pick(g)}
+              <span className="ms-1.5 inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 align-middle text-[11px] font-bold">
+                <G n="gift" /> {tr("هدية", "Gift")}
+              </span>
+            </span>
+            <span className="shrink-0 font-semibold">{tr("مجاناً", "Free")}</span>
+          </li>
+        ))}
       </ul>
+
+      {offers.length > 0 && open && (
+        <div className="mt-3 grid gap-2 rounded-xl border border-good/30 bg-good/5 p-3 text-sm">
+          {offers.map((g) => {
+            const left = Math.max(0, g.giftMissing - pickedFor(picks, g.id));
+            const mine = picks.filter((p) => p.ruleId === g.id);
+            return (
+              <div key={g.id} className="grid gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <G n="gift" className="text-good" />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold">{tr(`${g.giftQty} قطعة هدية`, `${g.giftQty} free ${g.giftQty === 1 ? "piece" : "pieces"}`)}</span>
+                    <span className="text-muted">
+                      {" "}
+                      — {giftModeWords(g.giftMode, tr)} · {left > 0 ? tr(`باقي ${left}`, `${left} left`) : tr("كلها مختارة", "All picked")}
+                    </span>
+                    <span className="block text-xs text-muted">{pick(g)}</span>
+                  </span>
+                  <button type="button" className={`btn min-h-[40px] px-3 py-1.5 text-sm font-bold ${left > 0 ? "btn-primary" : ""}`} disabled={busy} onClick={() => setPicking(g.id)}>
+                    <G n="gift" /> {left > 0 ? tr("اختار الهدية", "Pick the gift") : tr("تغيير", "Change")}
+                  </button>
+                </div>
+                {mine.length > 0 && (
+                  <ul className="grid gap-0.5 ps-6 text-good">
+                    {mine.map((p) => {
+                      const c = g.giftChoices.find((x) => x.productId === p.productId);
+                      return (
+                        <li key={p.productId}>
+                          <span className="font-bold num">{p.qty}×</span> {c ? pick(c) : "—"}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {r.editOf && (
         <ChangeDiff
@@ -495,6 +590,24 @@ function OrderCard({ r, highlight, onChanged }: { r: OrderRequest; highlight: bo
             </Link>
           )}
         </div>
+      )}
+      {pickingOffer && <GiftPickerDialog offer={staffShare(pickingOffer)} picks={picks} onChange={setPicks} onClose={() => setPicking(null)} fmt={fmt} />}
+      {askNoGift && (
+        <Confirm
+          title={tr("بدك تقبل بدون ما تختار الهدية؟", "Accept without picking the gift?")}
+          body={
+            <p className="text-sm text-muted">
+              {tr(`في ${unpicked} قطعة هدية ما انختارت. إذا قبلت هلق، الطلب بينعمل بدونها.`, `${unpicked} gift ${unpicked === 1 ? "piece is" : "pieces are"} not picked. If you accept now, the order is made without them.`)}
+            </p>
+          }
+          yes={tr("اقبل بدون هدية", "Accept without it")}
+          no={tr("رجوع واختار", "Back to pick")}
+          onClose={() => setAskNoGift(false)}
+          onYes={() => {
+            setAskNoGift(false);
+            void accept(true);
+          }}
+        />
       )}
       {pricing && (
         <PriceDialog

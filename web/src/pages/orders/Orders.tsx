@@ -11,7 +11,8 @@ import { useData } from "../../lib/useData";
 import type { Lookup } from "../../lib/types";
 import { DeliverDialog } from "../deliveries/Deliveries";
 import { ReturnDialog } from "../distribution/common";
-import { Confirm, discountWords, lineRuleWords, PortalBadge, payStatusLabel, statusLabel, timeOf, typeLabel, type OrderDetail, type OrderRow } from "./shared";
+import { Confirm, discountWords, lineRuleWords, otherReasons, PortalBadge, payStatusLabel, splitDiscount, statusLabel, timeOf, typeLabel, type OrderDetail, type OrderRow } from "./shared";
+import { isGiftLine } from "../../lib/promos";
 import { G } from "../../components/Glyph";
 
 interface DueRow {
@@ -21,6 +22,9 @@ interface DueRow {
   lines: { productId: string; qty: number }[];
   orderedToday: boolean;
 }
+
+/** The order got gift pieces from an automatic offer. */
+const hasGift = (o: OrderRow) => o.discountReason.split(",").includes("offer:gift");
 
 function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const { tr, pick, lang, err, fmtDate } = useI18n();
@@ -36,6 +40,7 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const [busy, setBusy] = useState(false);
   const reasons = useData<{ items: Lookup[] }>(confirmCancel ? "/lookups?type=cancel_reason" : null);
   const o = data?.order;
+  const split = o ? splitDiscount(o) : { gifts: 0, items: 0, rest: 0 };
 
   const act = async (fn: () => Promise<unknown>, okText: string) => {
     setBusy(true);
@@ -120,7 +125,26 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
           </div>
           <table className="w-full">
             <tbody>
-              {o.lines.map((l) => (
+              {o.lines.map((l) =>
+                isGiftLine(l) ? (
+                  <tr key={l.id} className="bg-good/5">
+                    <td className="td num w-12">×{l.qty}</td>
+                    <td className="td">
+                      <div className="font-semibold">
+                        {pick(l)}
+                        <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-good/15 px-2 py-0.5 align-middle text-[11px] font-bold text-good">
+                          <G n="gift" /> {tr("هدية", "Gift")}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="td text-end">
+                      <span className="num ltr">
+                        <s className="block text-xs text-faint">{money(l.lineTotal, o.currency, lang)}</s>
+                        <span className="font-semibold text-good">{money(0, o.currency, lang)}</span>
+                      </span>
+                    </td>
+                  </tr>
+                ) : (
                 <tr key={l.id}>
                   <td className="td num w-12">×{l.qty}</td>
                   <td className="td">
@@ -148,22 +172,48 @@ function OrderDialog({ id, onClose, onChanged }: { id: string; onClose: () => vo
                     )}
                   </td>
                 </tr>
-              ))}
+                ),
+              )}
             </tbody>
           </table>
+          {(o.promotions?.length ?? 0) > 0 && (
+            <div className="grid gap-1.5 rounded-xl border border-good/30 bg-good/5 p-3">
+              <div className="text-xs font-semibold text-muted">{tr("العروض", "Offers")}</div>
+              {o.promotions!.map((p) => (
+                <div key={p.ruleId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <G n={p.kind === "gift" ? "gift" : "tag"} className="text-good" />
+                  <span className="min-w-0 flex-1 font-semibold">{pick(p)}</span>
+                  {p.kind === "gift" ? (
+                    <span className="text-good">
+                      {tr(`${p.giftQty} قطعة هدية`, `${p.giftQty} free ${p.giftQty === 1 ? "piece" : "pieces"}`)}
+                      {p.giftValue > 0 && <span className="num ltr ms-1 text-xs text-muted">({money(p.giftValue, o.currency, lang)})</span>}
+                    </span>
+                  ) : (
+                    <span className="num ltr font-semibold text-good">−{money(p.amount, o.currency, lang)}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           <dl className="ms-auto grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-4 gap-y-1">
             <dt className="text-muted">{tr("المجموع", "Subtotal")}</dt>
             <dd className="num ltr text-end">{money(o.subtotal, o.currency, lang)}</dd>
-            {(o.lineDiscount ?? 0) > 0 && (
+            {split.items > 0 && (
               <>
                 <dt className="text-muted"><G n="tag" /> {tr("خصم على الأصناف", "Item discounts")}</dt>
-                <dd className="num ltr text-end">−{money(o.lineDiscount ?? 0, o.currency, lang)}</dd>
+                <dd className="num ltr text-end">−{money(split.items, o.currency, lang)}</dd>
               </>
             )}
-            {o.discount - (o.lineDiscount ?? 0) > 0.0001 && (
+            {split.gifts > 0.0001 && (
               <>
-                <dt className="text-muted">{discountWords(o.discountReason.split(",").filter((x) => x !== "items").join(","), tr) || tr("خصم", "Discount")}</dt>
-                <dd className="num ltr text-end">−{money(o.discount - (o.lineDiscount ?? 0), o.currency, lang)}</dd>
+                <dt className="text-muted"><G n="gift" /> {tr("هدايا", "Gifts")}</dt>
+                <dd className="num ltr text-end">−{money(split.gifts, o.currency, lang)}</dd>
+              </>
+            )}
+            {split.rest > 0.0001 && (
+              <>
+                <dt className="text-muted">{discountWords(otherReasons(o.discountReason), tr) || tr("خصم", "Discount")}</dt>
+                <dd className="num ltr text-end">−{money(split.rest, o.currency, lang)}</dd>
               </>
             )}
             {o.taxes.map((x) => (
@@ -402,7 +452,8 @@ export function OrdersPage() {
                     {o.source === "portal" && <PortalBadge label={tr("من التطبيق", "Portal")} />}
                   </span>
                   <span className="block text-sm text-muted">
-                    {timeOf(o.createdAt, lang)} · {o.itemsCount} {tr("قطعة", "items")} ·{" "}
+                    {timeOf(o.createdAt, lang)} · {o.itemsCount} {tr("قطعة", "items")}
+                    {hasGift(o) && <G n="gift" className="ms-1 text-good" title={tr("فيه هدية", "Has a gift")} />} ·{" "}
                     {o.status === "cancelled" ? statusLabel(o.status, tr) : payStatusLabel(o.paymentStatus, tr)}
                     {o.fulfilment === "delivery" && ` · ${tr("توصيل", "Delivery")}`}
                   </span>
@@ -442,6 +493,7 @@ export function OrdersPage() {
                             (+{o.freeItems} {tr("مجاني", "free")})
                           </span>
                         )}
+                        {hasGift(o) && <G n="gift" className="ms-1 text-good" title={tr("فيه هدية", "Has a gift")} />}
                       </td>
                       <td className="td">
                         {o.fulfilment === "delivery" ? (

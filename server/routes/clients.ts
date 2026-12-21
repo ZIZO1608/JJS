@@ -21,21 +21,114 @@ import { accountOf } from "../services/portal.js";
 export const clientsRouter = Router();
 const names = { nameAr: z.string().trim().min(1).max(60), nameEn: z.string().trim().min(1).max(60) };
 
-/* ---------- automatic volume discounts ("20 pieces or more → 1,000 off each") ---------- */
+/* ---------- automatic offers: per piece, off the order, gift pieces (see services/promotions.ts) ---------- */
+const idList = z.array(z.string().min(1).max(64)).max(200).default([]);
+const hhmm = z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 14:30.")]).default("");
+const day = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.")]).default("");
+const ruleSchema = z
+  .object({
+    ...names,
+    kind: z.enum(["per_piece", "order_off", "gift"]).default("per_piece"),
+    trigger: z.enum(["pieces", "amount"]).default("pieces"),
+    minQty: z.number().int().min(0).max(100000).default(0),
+    minAmount: z.number().min(0).max(1e10).default(0),
+    amountPerPiece: z.number().min(0).max(100000000).default(0),
+    pct: z.number().min(0).max(100).default(0),
+    amountOff: z.number().min(0).max(1e10).default(0),
+    currency: z.enum(["USD", "SYP"]),
+    productIds: idList,
+    categoryIds: idList,
+    giftQty: z.number().int().min(0).max(1000).default(0),
+    giftMode: z.enum(["client", "staff", "fixed"]).default("client"),
+    giftProductIds: idList,
+    repeat: z.boolean().default(false),
+    startDate: day,
+    endDate: day,
+    days: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    fromTime: hhmm,
+    toTime: hhmm,
+    audience: z.enum(["all", "first_order", "tags", "tiers"]).default("all"),
+    audienceIds: idList,
+    limitPer: z.enum(["none", "once", "day", "week", "month"]).default("none"),
+    maxUses: z.number().int().min(0).max(1000000).default(0),
+    stacks: z.boolean().default(true),
+    appliesTo: z.enum(["all", "portal", "staff"]).default("all"),
+    active: z.boolean().default(true),
+  })
+  .superRefine((b, ctx) => {
+    const bad = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (b.trigger === "pieces" && b.minQty < (b.kind === "per_piece" ? 2 : 1)) bad("minQty", b.kind === "per_piece" ? "At least 2 pieces." : "At least 1 piece.");
+    if (b.trigger === "amount" && !(b.minAmount > 0)) bad("minAmount", "Type the order amount.");
+    if (b.kind === "per_piece" && !(b.amountPerPiece > 0)) bad("amountPerPiece", "Type the discount on each piece.");
+    if (b.kind === "order_off" && !(b.pct > 0) && !(b.amountOff > 0)) bad("pct", "Type a percentage or an amount.");
+    if (b.kind === "gift") {
+      if (b.giftQty < 1) bad("giftQty", "How many free pieces?");
+      if (!b.giftProductIds.length) bad("giftProductIds", "Choose the gift products.");
+      if (b.giftMode === "fixed" && b.giftProductIds.length !== 1) bad("giftProductIds", "A fixed gift is one product.");
+    }
+    if (b.startDate && b.endDate && b.endDate < b.startDate) bad("endDate", "The end is before the start.");
+    if ((b.audience === "tags" || b.audience === "tiers") && !b.audienceIds.length) bad("audienceIds", "Choose who gets it.");
+  })
+  .transform(({ productIds, categoryIds, giftProductIds, days, audienceIds, ...b }) => ({
+    ...b,
+    productIdsJson: JSON.stringify(productIds),
+    categoryIdsJson: JSON.stringify(categoryIds),
+    giftProductIdsJson: JSON.stringify(b.kind === "gift" ? giftProductIds : []),
+    daysJson: JSON.stringify([...new Set(days)].sort()),
+    audienceIdsJson: JSON.stringify(b.audience === "tags" || b.audience === "tiers" ? audienceIds : []),
+  }));
+const jsonList = (v: string) => {
+  try {
+    const x = JSON.parse(v);
+    return Array.isArray(x) ? x : [];
+  } catch {
+    return [];
+  }
+};
+/** A rule as the settings page uses it: lists instead of the stored JSON. */
+const ruleOut = ({ productIdsJson, categoryIdsJson, giftProductIdsJson, daysJson, audienceIdsJson, ...r }: typeof discountRules.$inferSelect) => ({
+  ...r,
+  productIds: jsonList(productIdsJson),
+  categoryIds: jsonList(categoryIdsJson),
+  giftProductIds: jsonList(giftProductIdsJson),
+  days: jsonList(daysJson),
+  audienceIds: jsonList(audienceIdsJson),
+});
+
+/** How each offer did between two dates: orders, money off, gift pieces and what they cost. */
+clientsRouter.get(
+  "/discount-rules/report",
+  requirePerm("clients", "view"),
+  h((req, res) => {
+    const q = parse(z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }), req.query);
+    const rows = db.all<{ ruleId: string; nameAr: string; nameEn: string; kind: string; orders: number; clients: number; amountUsd: number; giftQty: number; giftValueUsd: number; salesUsd: number }>(sql`
+      select p.rule_id as ruleId, max(p.name_ar) as nameAr, max(p.name_en) as nameEn, max(p.kind) as kind,
+        count(distinct p.order_id) as orders, count(distinct p.client_id) as clients,
+        coalesce(sum(p.amount_usd), 0) as amountUsd, coalesce(sum(p.gift_qty), 0) as giftQty,
+        coalesce(sum(case when o.currency = 'USD' then p.gift_value else p.gift_value / nullif(o.fx_rate, 0) end), 0) as giftValueUsd,
+        coalesce(sum(o.total_usd), 0) as salesUsd
+      from order_promotions p join orders o on o.id = p.order_id
+      where p.deleted_at is null and o.deleted_at is null and o.status != 'cancelled' and p.business_date between ${q.from} and ${q.to}
+      group by p.rule_id order by orders desc`);
+    // What the gift pieces cost the shop to make (recipe cost at the time of the order).
+    const costs = db.all<{ ruleId: string; costUsd: number }>(sql`
+      select substr(l.discount_rule, 6) as ruleId, coalesce(sum(l.unit_cost_usd * l.qty), 0) as costUsd
+      from order_lines l join orders o on o.id = l.order_id
+      where l.discount_rule like 'gift:%' and o.deleted_at is null and o.status != 'cancelled' and o.business_date between ${q.from} and ${q.to}
+      group by l.discount_rule`);
+    const costOf = new Map(costs.map((c) => [c.ruleId, c.costUsd]));
+    res.json({ rows: rows.map((r) => ({ ...r, giftCostUsd: costOf.get(r.ruleId) ?? 0 })) });
+  }),
+);
+
 clientsRouter.use(
   "/discount-rules",
   crudRouter({
     table: discountRules,
     module: "clients",
     entity: "discount_rule",
-    schema: z.object({
-      ...names,
-      minQty: z.number().int().min(2).max(100000),
-      amountPerPiece: z.number().positive().max(100000000),
-      currency: z.enum(["USD", "SYP"]),
-      appliesTo: z.enum(["all", "portal", "staff"]).default("all"),
-      active: z.boolean().default(true),
-    }),
+    schema: ruleSchema,
+    map: ruleOut,
     orderBy: [asc(discountRules.minQty)],
   }),
 );

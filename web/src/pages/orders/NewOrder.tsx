@@ -15,6 +15,8 @@ import { DiscountInput, discountLabel, type DiscountMode } from "../../component
 import { discountWords, type AppliedTax } from "./shared";
 import { DiscountTag, LineDiscountDialog, type LineDiscount } from "./LineDiscount";
 import { G } from "../../components/Glyph";
+import { isGiftLine, keepValidPicks, type GiftPick, type Promos } from "../../lib/promos";
+import { GiftPickerDialog, OfferHints, OffersBox } from "./GiftPicker";
 
 type WhoKind = "walkin" | "client" | "trial" | "staff" | "internal";
 interface CartLine {
@@ -60,7 +62,15 @@ export interface Quote {
   itemsCount: number;
   loyalty: { enabled: boolean; buyQty: number; freeQty: number; count: number; progress: number; available: number } | null;
   subscription: { planNameAr: string; planNameEn: string; availableIncluded: number; endDate: string } | null;
+  /** Automatic offers: the ones reached (money off, gifts to pick) and the ones close. */
+  promos?: Promos;
+  giftFree?: number;
+  giftValue?: number;
 }
+/** Gift picks that only change when something actually changed (so a quote doesn't trigger another quote). */
+export const samePicks = (a: GiftPick[], b: GiftPick[]) => a.length === b.length && a.every((p, i) => p.ruleId === b[i]!.ruleId && p.productId === b[i]!.productId && p.qty === b[i]!.qty);
+/** A reached gift offer that staff can pick for and that still has pieces left to pick. */
+export const missingGift = (q: Quote | null) => q?.promos?.applied.find((a) => a.kind === "gift" && a.giftMode !== "fixed" && a.giftMissing > 0) ?? null;
 interface DueRow {
   id: string;
   clientId: string;
@@ -317,6 +327,10 @@ export function NewOrderPage() {
   const [clientSearch, setClientSearch] = useState("");
   const [newClient, setNewClient] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [gifts, setGifts] = useState<GiftPick[]>([]);
+  /** The gift offer whose picker is open from the "you didn't pick the gift" question. */
+  const [giftFor, setGiftFor] = useState<string | null>(null);
+  const [giftAsk, setGiftAsk] = useState(false);
   const [cat, setCat] = useState<string>("all");
   const [scan, setScan] = useState("");
   const [addonsFor, setAddonsFor] = useState<CatalogProduct | null>(null);
@@ -406,8 +420,9 @@ export function NewOrderPage() {
       useLoyalty,
       note: note.trim() || undefined,
       lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds, ...(canDiscount && l.discount ? { discount: l.discount } : {}) })),
+      gifts,
     }),
-    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, useLoyalty, note, cart, can, noPay, paidValue, canDiscount, orderCur],
+    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, useLoyalty, note, cart, gifts, can, noPay, paidValue, canDiscount, orderCur],
   );
   const quoteSeq = useRef(0);
   useEffect(() => {
@@ -415,6 +430,7 @@ export function NewOrderPage() {
       quoteSeq.current++;
       setQuote(null);
       setQuoteErr("");
+      setGifts((g) => (g.length ? [] : g));
       return;
     }
     if (who === "staff" && !employeeId) return;
@@ -426,6 +442,11 @@ export function NewOrderPage() {
         if (ask !== quoteSeq.current) return;
         setQuote(q.empty ? null : q);
         setQuoteErr("");
+        // picks for offers the order no longer reaches go away (only when something changed: no quote loop)
+        if (!q.empty) setGifts((g) => {
+          const kept = keepValidPicks(g, q.promos?.applied ?? []);
+          return samePicks(g, kept) ? g : kept;
+        });
       } catch (e) {
         if (ask !== quoteSeq.current) return;
         setQuoteErr(err(e));
@@ -459,7 +480,9 @@ export function NewOrderPage() {
   }, [step, simple]);
 
   /* ----- confirm ----- */
-  const confirm = async () => {
+  const confirm = async (withoutGift = false) => {
+    if (!withoutGift && missingGift(quote)) return setGiftAsk(true);
+    setGiftAsk(false);
     setSaving(true);
     try {
       const r = await post<{ id: string; number: number; receipt: { order: { total: number; currency: Currency; paymentStatus: string } } }>("/orders", payload);
@@ -478,6 +501,7 @@ export function NewOrderPage() {
     setClientId(null);
     setEmployeeId(null);
     setCart([]);
+    setGifts([]);
     setFulfilment("pickup");
     setFee("");
     setAssignedTo("");
@@ -536,6 +560,8 @@ export function NewOrderPage() {
   const whoReady = who === "walkin" || who === "internal" || ((who === "client" || who === "trial") && !!clientId) || (who === "staff" && !!employeeId);
   const cartCount = cart.reduce((s, l) => s + l.qty, 0);
   const cur = quote?.currency ?? settings?.defaultCurrency ?? "USD";
+  const fmtCur = (n: number) => money(n, cur, lang);
+  const giftLines = (quote?.lines ?? []).filter(isGiftLine);
 
   /* ----- credit warning ----- */
   const method = methods.find((m) => m.id === methodId);
@@ -647,7 +673,27 @@ export function NewOrderPage() {
               </li>
             );
           })}
+          {giftLines.map((g, i) => (
+            <li key={`gift-${i}`} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">
+                  {pick(g)} <GiftChip />
+                </div>
+              </div>
+              <span className="num">×{g.qty}</span>
+              <span className="num ltr w-24 text-end">
+                <s className="block text-xs text-faint">{money(g.lineTotal, cur, lang)}</s>
+                <b className="text-good">{money(0, cur, lang)}</b>
+              </span>
+            </li>
+          ))}
         </ul>
+      )}
+      {quote?.promos && (quote.promos.applied.length > 0 || (editable && quote.promos.next.length > 0)) && (
+        <div className="mt-3 grid gap-2">
+          <OffersBox applied={quote.promos.applied} picks={gifts} onPicks={setGifts} fmt={fmtCur} />
+          {editable && <OfferHints next={quote.promos.next} fmt={fmtCur} />}
+        </div>
       )}
       {quote && (
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3 text-sm">
@@ -1142,7 +1188,7 @@ export function NewOrderPage() {
                   (!!creditWarn && !!quote?.client?.creditBlock) ||
                   (paidShort && !(clientId && who === "client"))
                 }
-                onClick={confirm}
+                onClick={() => void confirm()}
               >
                 {saving ? tr("جارٍ الحفظ…", "Saving…") : who === "internal" ? tr("تسجيل الاستهلاك", "Record internal use") : tr("تأكيد الطلب", "Confirm order")}
               </button>
@@ -1154,6 +1200,21 @@ export function NewOrderPage() {
         </div>
       )}
 
+      {giftAsk && (
+        <GiftMissingDialog
+          onPick={() => {
+            setGiftAsk(false);
+            setGiftFor(missingGift(quote)?.id ?? null);
+          }}
+          onSkip={() => void confirm(true)}
+          onClose={() => setGiftAsk(false)}
+        />
+      )}
+      {giftFor &&
+        (() => {
+          const offer = quote?.promos?.applied.find((a) => a.id === giftFor);
+          return offer ? <GiftPickerDialog offer={offer} picks={gifts} onChange={setGifts} onClose={() => setGiftFor(null)} fmt={fmtCur} /> : null;
+        })()}
       {discountFor &&
         (() => {
           const idx = cart.findIndex((l) => l.key === discountFor);
@@ -1201,5 +1262,39 @@ export function NewOrderPage() {
         />
       )}
     </div>
+  );
+}
+
+/** The small "free" chip on a gift line. */
+export function GiftChip() {
+  const { tr } = useI18n();
+  return (
+    <span className="ms-1 inline-flex items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 align-middle text-xs font-semibold text-good">
+      <G n="gift" /> {tr("هدية", "Gift")}
+    </span>
+  );
+}
+
+/** Asked once on save/sell when a reached gift wasn't picked: pick it (the main action) or go on without it. */
+export function GiftMissingDialog({ onPick, onSkip, onClose }: { onPick: () => void; onSkip: () => void; onClose: () => void }) {
+  const { tr } = useI18n();
+  return (
+    <Modal
+      title={tr("ما اخترت الهدية — بدك تكمّل بدونها؟", "The gift isn't picked — go on without it?")}
+      onClose={onClose}
+      footer={
+        <>
+          {/* first in the window, so it gets the focus and Enter picks the gift */}
+          <button type="button" className="btn btn-primary min-h-[44px] px-6" onClick={onPick}>
+            <G n="gift" /> {tr("اختار الهدية", "Pick the gift")}
+          </button>
+          <button type="button" className="btn min-h-[44px]" onClick={onSkip}>
+            {tr("كمّل بدونها", "Go on without it")}
+          </button>
+        </>
+      }
+    >
+      <p className="text-sm text-muted">{tr("الطلب واصل لعرض فيه قطع هدية لسا ما انختارت.", "This order reached an offer with free pieces that aren't picked yet.")}</p>
+    </Modal>
   );
 }

@@ -8,19 +8,40 @@ import { getSetting } from "../lib/settings.js";
 import { HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
 import { startSubscription, subscriptionStatus } from "./clients.js";
 import { notifyClient, notifyStaff } from "./notifications.js";
-import { cancelOrder, createOrder, priceOrder, type OrderInput, type OrderOptions } from "./orders.js";
+import { cancelOrder, createOrder, priceOrder, type OrderInput, type OrderOptions, type PricedOrder } from "./orders.js";
+import type { GiftInput } from "./promotions.js";
 
 export type RequestLine = { productId: string; qty: number; optionIds: string[] };
+type RequestBody = { fulfilment: "pickup" | "delivery"; lines: RequestLine[]; gifts?: GiftInput[] };
+
+/** The gift pieces an order really got from a choice (client or staff picked), to keep with the request. */
+const picksOf = (q: Pick<PricedOrder, "promos">): GiftInput[] =>
+  q.promos.applied.flatMap((p) => (p.kind === "gift" && p.giftMode !== "fixed" ? p.giftPicked.map((g) => ({ ruleId: p.id, productId: g.productId, qty: g.qty })) : []));
+export const giftsOf = (r: { giftsJson: string }): GiftInput[] => {
+  try {
+    const v = JSON.parse(r.giftsJson);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+/** What the client sees of an offer: never other rules' settings, just names, amounts and the gift choice. */
+const promosOut = (q: PricedOrder) => ({
+  applied: q.promos.applied.map((p) => ({ id: p.id, kind: p.kind, nameAr: p.nameAr, nameEn: p.nameEn, amount: p.amount, perPiece: p.perPiece, pct: p.pct, giftQty: p.giftQty, giftMode: p.giftMode, giftChoices: p.giftChoices, giftPicked: p.giftPicked, giftMissing: p.giftMissing })),
+  next: q.promos.next,
+});
 
 /** The client's view of a price: never cost, never other clients' data. */
-export function portalQuote(tx: Q, clientId: string, p: { fulfilment: "pickup" | "delivery"; lines: RequestLine[] }) {
-  const q = priceOrder(tx, toOrderInput(clientId, p), localDate(), { source: "portal" });
+export function portalQuote(tx: Q, clientId: string, p: RequestBody) {
+  const q = priceOrder(tx, { ...toOrderInput(clientId, p), gifts: p.gifts ?? [] }, localDate(), { source: "portal", giftsByClient: true });
   return {
     currency: q.currency,
-    lines: q.lines.map((l) => ({ productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, options: l.options, unitPrice: l.unitPrice, listPrice: l.listPrice, lineTotal: l.lineTotal })),
+    lines: q.lines.map((l) => ({ productId: l.productId, nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, options: l.options, unitPrice: l.unitPrice, listPrice: l.listPrice, lineTotal: l.lineTotal, gift: l.discountRule.startsWith("gift:") ? l.discountRule.slice(5) : null })),
     /** What the shop took off for this client: their own price per piece, their tier, and volume rules. */
     discountReason: q.discountReason,
     volume: q.volume,
+    promos: promosOut(q),
+    gifts: picksOf(q),
     subtotal: q.subtotal,
     discount: q.discount,
     discountPct: q.discountPct,
@@ -46,7 +67,7 @@ const clientName = (tx: Q, clientId: string) => tx.select({ n: clients.name }).f
 /** Off when the shop prices this client's orders by hand: the portal then shows no prices at all. */
 export const showsPrices = (tx: Q, clientId: string) => accountOf(tx, clientId)?.showPrices !== false;
 
-export function createOrderRequest(tx: Q, clientId: string, p: { fulfilment: "pickup" | "delivery"; paymentChoice: "on_account" | "on_delivery"; note: string; lines: RequestLine[] }) {
+export function createOrderRequest(tx: Q, clientId: string, p: RequestBody & { paymentChoice: "on_account" | "on_delivery"; note: string }) {
   if (!p.lines.length) throw new HttpError(400, "empty_order", "Add at least one item.");
   // Priced either way: this also checks the products and add-ons are still available.
   const q = portalQuote(tx, clientId, p);
@@ -54,7 +75,7 @@ export function createOrderRequest(tx: Q, clientId: string, p: { fulfilment: "pi
   const id = newId();
   const number = nextNumber(tx, orderRequests, orderRequests.number);
   tx.insert(orderRequests)
-    .values({ id, number, clientId, fulfilment: p.fulfilment, paymentChoice: p.paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice })
+    .values({ id, number, clientId, fulfilment: p.fulfilment, paymentChoice: p.paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), giftsJson: JSON.stringify(q.gifts), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice })
     .run();
   const name = clientName(tx, clientId);
   notifyStaff(
@@ -178,7 +199,7 @@ const orderInputOf = (tx: Q, r: RequestRow): OrderInput => {
   if (!creditMethod) throw new HttpError(409, "no_credit_method", "Add an active “On credit” payment method first (Settings → Money).");
   const payNote = r.paymentChoice === "on_delivery" ? "الدفع عند الاستلام / Pay on delivery" : "";
   const note = [payNote, r.note].filter(Boolean).join(" · ").slice(0, 300);
-  return { ...toOrderInput(r.clientId, { fulfilment: r.fulfilment, lines: linesOf(r), note }), methodId: creditMethod.id, paidAmount: 0 };
+  return { ...toOrderInput(r.clientId, { fulfilment: r.fulfilment, lines: linesOf(r), note }), gifts: giftsOf(r), methodId: creditMethod.id, paidAmount: 0 };
 };
 
 /**
@@ -188,6 +209,9 @@ const orderInputOf = (tx: Q, r: RequestRow): OrderInput => {
  */
 function placeOrder(tx: Q, r: RequestRow, userId: string, opts: OrderOptions = {}, extra: Partial<OrderInput> = {}) {
   const input: OrderInput = { ...orderInputOf(tx, r), ...extra };
+  if (!extra.gifts) input.gifts = giftsOf(r);
+  // The offers the client saw when asking (dates, days, hours) still hold when the shop answers later.
+  opts = { promoAt: new Date(r.editedAt ?? r.createdAt), ...opts };
   let replaced: typeof orders.$inferSelect | null = null;
   if (r.editOfOrderId) {
     const old = tx.select().from(orders).where(and(eq(orders.id, r.editOfOrderId), isNull(orders.deletedAt))).get();
@@ -277,7 +301,7 @@ export function rejectQuote(tx: Q, clientId: string, id: string, reason: string)
  * `asSold`: the cashier loaded the request into the basket and may have changed items, discount and payment.
  * Only for a plain new request (not priced by the shop, not a change of an invoice); the client stays the request's client.
  */
-export function acceptOrderRequest(tx: Q, id: string, userId: string, asSold?: OrderInput) {
+export function acceptOrderRequest(tx: Q, id: string, userId: string, asSold?: OrderInput, staffGifts: GiftInput[] = []) {
   const r = requestRow(tx, id);
   let placed: ReturnType<typeof placeOrder>;
   if (asSold) {
@@ -288,7 +312,7 @@ export function acceptOrderRequest(tx: Q, id: string, userId: string, asSold?: O
   } else if (r.status === "approved") placed = placeQuotedOrder(tx, r, userId);
   else if (r.status !== "pending") throw answered();
   else if (r.needsPrice) throw new HttpError(409, "needs_price", "Send this client the prices first: they approve them before it becomes an order.");
-  else placed = placeOrder(tx, r, userId);
+  else placed = placeOrder(tx, r, userId, {}, staffGifts.length ? { gifts: [...giftsOf(r), ...staffGifts] } : {});
   const { order, replaced } = placed;
   const total = (lang: "ar" | "en") => formatMoney(order.priced.total, order.priced.currency, lang);
   notifyClient(
@@ -351,7 +375,17 @@ export function declineOrderRequest(tx: Q, id: string, userId: string, reason: s
 }
 
 /* ---------- the client changes an order ---------- */
-export type EditInput = { fulfilment: "pickup" | "delivery"; paymentChoice: "on_account" | "on_delivery"; note: string; lines: RequestLine[] };
+export type EditInput = RequestBody & { paymentChoice: "on_account" | "on_delivery"; note: string };
+
+/** The gift pieces an invoice got from a choice, for the client to start from when changing it. */
+export const orderGifts = (tx: Q, orderId: string): GiftInput[] =>
+  tx
+    .select({ productId: orderLines.productId, qty: orderLines.qty, discountRule: orderLines.discountRule })
+    .from(orderLines)
+    .where(eq(orderLines.orderId, orderId))
+    .all()
+    .filter((l) => l.discountRule.startsWith("gift:"))
+    .map((l) => ({ ruleId: l.discountRule.slice(5), productId: l.productId, qty: l.qty }));
 
 /** Requests still waiting on someone: the client may change them, and staff may still answer them. */
 export const OPEN_REQUEST_STATUSES = ["pending", "quoted", "approved"] as const;
@@ -381,15 +415,16 @@ function editableOrder(tx: Q, clientId: string, orderId: string, exceptRequestId
   return o;
 }
 
-const snapshotOf = (r: RequestRow) => ({ fulfilment: r.fulfilment, paymentChoice: r.paymentChoice, note: r.note, lines: linesOf(r) });
+const snapshotOf = (r: RequestRow) => ({ fulfilment: r.fulfilment, paymentChoice: r.paymentChoice, note: r.note, lines: linesOf(r), gifts: giftsOf(r) });
 
 /** The lines of an invoice as a cart: what the client starts from when changing it. */
 export const orderAsLines = (tx: Q, orderId: string): RequestLine[] =>
   tx
-    .select({ productId: orderLines.productId, qty: orderLines.qty, optionsJson: orderLines.optionsJson })
+    .select({ productId: orderLines.productId, qty: orderLines.qty, optionsJson: orderLines.optionsJson, discountRule: orderLines.discountRule })
     .from(orderLines)
     .where(eq(orderLines.orderId, orderId))
     .all()
+    .filter((l) => !l.discountRule.startsWith("gift:"))
     .map((l) => ({ productId: l.productId, qty: l.qty, optionIds: (JSON.parse(l.optionsJson) as { id?: string }[]).map((o) => o.id ?? "").filter(Boolean) }));
 
 /**
@@ -414,7 +449,7 @@ function editWaitingRequest(tx: Q, r: RequestRow, p: EditInput) {
   const needsPrice = !showsPrices(tx, r.clientId);
   const at = nowIso();
   tx.update(orderRequests)
-    .set({ status: "pending", fulfilment: p.fulfilment, paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice, quoteJson: "", quotedBy: null, quotedAt: null, approvedAt: null, clientReply: "", editedAt: at, updatedAt: at, syncedAt: null })
+    .set({ status: "pending", fulfilment: p.fulfilment, paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), giftsJson: JSON.stringify(q.gifts), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice, quoteJson: "", quotedBy: null, quotedAt: null, approvedAt: null, clientReply: "", editedAt: at, updatedAt: at, syncedAt: null })
     .where(eq(orderRequests.id, r.id))
     .run();
   // The version staff saw before is kept here: the requests page shows what changed.
@@ -439,7 +474,7 @@ function requestOrderEdit(tx: Q, r: RequestRow, orderId: string, p: EditInput) {
   const id = newId();
   const number = nextNumber(tx, orderRequests, orderRequests.number);
   tx.insert(orderRequests)
-    .values({ id, number, clientId: r.clientId, fulfilment: p.fulfilment, paymentChoice: r.paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice, editOfOrderId: o.id })
+    .values({ id, number, clientId: r.clientId, fulfilment: p.fulfilment, paymentChoice: r.paymentChoice, note: p.note, linesJson: JSON.stringify(p.lines), giftsJson: JSON.stringify(q.gifts), quotedTotal: needsPrice ? 0 : q.total, currency: q.currency, itemsCount: q.itemsCount, needsPrice, editOfOrderId: o.id })
     .run();
   writeAudit(tx, { userId: null, action: "create", entity: "order_request", entityId: id, before: { order: o.number, fulfilment: o.fulfilment, lines: orderAsLines(tx, o.id), byClient: true }, after: { fulfilment: p.fulfilment, note: p.note, lines: p.lines, byClient: true } });
   const name = clientName(tx, r.clientId);

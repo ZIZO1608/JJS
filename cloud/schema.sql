@@ -465,7 +465,28 @@ create table if not exists public."discount_rules" (
   "amount_per_piece" double precision,
   "currency" text,
   "applies_to" text,
-  "active" boolean
+  "active" boolean,
+  "kind" text,
+  "trigger" text,
+  "min_amount" double precision,
+  "product_ids_json" text,
+  "category_ids_json" text,
+  "pct" double precision,
+  "amount_off" double precision,
+  "gift_qty" bigint,
+  "gift_mode" text,
+  "gift_product_ids_json" text,
+  "repeat" boolean,
+  "start_date" text,
+  "end_date" text,
+  "days_json" text,
+  "from_time" text,
+  "to_time" text,
+  "audience" text,
+  "audience_ids_json" text,
+  "limit_per" text,
+  "max_uses" bigint,
+  "stacks" boolean
 );
 alter table public."discount_rules" add column if not exists "created_at" text;
 alter table public."discount_rules" add column if not exists "updated_at" text;
@@ -478,6 +499,27 @@ alter table public."discount_rules" add column if not exists "amount_per_piece" 
 alter table public."discount_rules" add column if not exists "currency" text;
 alter table public."discount_rules" add column if not exists "applies_to" text;
 alter table public."discount_rules" add column if not exists "active" boolean;
+alter table public."discount_rules" add column if not exists "kind" text;
+alter table public."discount_rules" add column if not exists "trigger" text;
+alter table public."discount_rules" add column if not exists "min_amount" double precision;
+alter table public."discount_rules" add column if not exists "product_ids_json" text;
+alter table public."discount_rules" add column if not exists "category_ids_json" text;
+alter table public."discount_rules" add column if not exists "pct" double precision;
+alter table public."discount_rules" add column if not exists "amount_off" double precision;
+alter table public."discount_rules" add column if not exists "gift_qty" bigint;
+alter table public."discount_rules" add column if not exists "gift_mode" text;
+alter table public."discount_rules" add column if not exists "gift_product_ids_json" text;
+alter table public."discount_rules" add column if not exists "repeat" boolean;
+alter table public."discount_rules" add column if not exists "start_date" text;
+alter table public."discount_rules" add column if not exists "end_date" text;
+alter table public."discount_rules" add column if not exists "days_json" text;
+alter table public."discount_rules" add column if not exists "from_time" text;
+alter table public."discount_rules" add column if not exists "to_time" text;
+alter table public."discount_rules" add column if not exists "audience" text;
+alter table public."discount_rules" add column if not exists "audience_ids_json" text;
+alter table public."discount_rules" add column if not exists "limit_per" text;
+alter table public."discount_rules" add column if not exists "max_uses" bigint;
+alter table public."discount_rules" add column if not exists "stacks" boolean;
 alter table public."discount_rules" enable row level security;
 
 create table if not exists public."employees" (
@@ -775,6 +817,43 @@ alter table public."order_lines" add column if not exists "discount" double prec
 alter table public."order_lines" add column if not exists "discount_rule" text;
 alter table public."order_lines" add column if not exists "unit_cost_usd" double precision;
 alter table public."order_lines" enable row level security;
+
+create table if not exists public."order_promotions" (
+  "id" text primary key,
+  "created_at" text,
+  "updated_at" text,
+  "deleted_at" text,
+  "synced_at" text,
+  "order_id" text,
+  "rule_id" text,
+  "client_id" text,
+  "business_date" text,
+  "kind" text,
+  "name_ar" text,
+  "name_en" text,
+  "amount" double precision,
+  "currency" text,
+  "amount_usd" double precision,
+  "gift_qty" bigint,
+  "gift_value" double precision
+);
+alter table public."order_promotions" add column if not exists "created_at" text;
+alter table public."order_promotions" add column if not exists "updated_at" text;
+alter table public."order_promotions" add column if not exists "deleted_at" text;
+alter table public."order_promotions" add column if not exists "synced_at" text;
+alter table public."order_promotions" add column if not exists "order_id" text;
+alter table public."order_promotions" add column if not exists "rule_id" text;
+alter table public."order_promotions" add column if not exists "client_id" text;
+alter table public."order_promotions" add column if not exists "business_date" text;
+alter table public."order_promotions" add column if not exists "kind" text;
+alter table public."order_promotions" add column if not exists "name_ar" text;
+alter table public."order_promotions" add column if not exists "name_en" text;
+alter table public."order_promotions" add column if not exists "amount" double precision;
+alter table public."order_promotions" add column if not exists "currency" text;
+alter table public."order_promotions" add column if not exists "amount_usd" double precision;
+alter table public."order_promotions" add column if not exists "gift_qty" bigint;
+alter table public."order_promotions" add column if not exists "gift_value" double precision;
+alter table public."order_promotions" enable row level security;
 
 create table if not exists public."orders" (
   "id" text primary key,

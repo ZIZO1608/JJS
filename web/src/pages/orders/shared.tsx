@@ -72,12 +72,42 @@ export interface AppliedTax {
   value: number;
   amount: number;
 }
+/** An automatic offer the order got (names as they were then). */
+export interface OrderPromotion {
+  ruleId: string;
+  kind: "per_piece" | "order_off" | "gift";
+  nameAr: string;
+  nameEn: string;
+  /** Money off, in the order currency (0 for gifts). */
+  amount: number;
+  giftQty: number;
+  giftValue: number;
+}
 export interface OrderDetail extends OrderRow {
   canCancel: boolean;
   lines: OrderLine[];
   payments: { id: string; amount: number; currency: Currency; amountUsd: number; methodId: string; boxId: string }[];
   taxes: AppliedTax[];
+  promotions?: OrderPromotion[];
 }
+
+/**
+ * The order discount split for totals blocks: the gift pieces' value (gift lines are on the order at their price
+ * and taken off again in `discount`) and the rest of the order-wide discount (not items, not gifts).
+ */
+export function splitDiscount(o: { discount: number; lineDiscount?: number; lines: { discountRule?: string | null; lineTotal: number }[] }) {
+  const gifts = o.lines.filter((l) => !!l.discountRule?.startsWith("gift:")).reduce((s, l) => s + l.lineTotal, 0);
+  const items = o.lineDiscount ?? 0;
+  const rest = Math.max(0, o.discount - items - gifts);
+  return { gifts, items, rest };
+}
+
+/** The discount reason without the parts that get their own line (item discounts, gifts). */
+export const otherReasons = (reason: string) =>
+  reason
+    .split(",")
+    .filter((x) => x && x !== "items" && x !== "offer:gift")
+    .join(",");
 
 type Tr = (ar: string, en: string) => string;
 
@@ -111,6 +141,12 @@ export function discountWords(reason: string, tr: Tr) {
         if (k === "loyalty") return `${tr("مجاني (ولاء)", "Free (loyalty)")} ×${v}`;
       }
       if (k === "volume" && v) return `${tr("حسم الكميات", "Bulk discount")} (${v.replace("+", "")}+ ${tr("قطعة", "pcs")})`;
+      if (k === "offer") {
+        if (v === "gift") return tr("هدية (عرض تلقائي)", "Gift (automatic offer)");
+        if (v === "order_off") return tr("حسم العرض", "Offer discount");
+        if (v === "per_piece") return tr("حسم الكميات", "Bulk discount");
+        return tr("عرض تلقائي", "Automatic offer");
+      }
       const n = names[k ?? ""];
       return n ? `${tr(n[0], n[1])}${v ? ` ${v}` : ""}` : part;
     })
@@ -121,6 +157,7 @@ export function discountWords(reason: string, tr: Tr) {
 export function lineRuleWords(rule: string | undefined, fmt: (n: number) => string, tr: Tr) {
   if (!rule) return "";
   const [kind, raw] = rule.split(":");
+  if (kind === "gift") return tr("هدية", "Gift");
   const v = Number(raw);
   if (!Number.isFinite(v)) return "";
   if (kind === "pct") return v >= 100 ? tr("هدية", "Gift") : `${v}%`;

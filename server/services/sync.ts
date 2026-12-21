@@ -21,7 +21,7 @@ export const SYNC_TABLES = [
   "client_tiers", "clients", "client_moves", "client_prices", "subscription_plans", "subscriptions",
   "cash_boxes", "payment_methods", "box_moves", "business_days", "orders", "order_lines", "payments", "recurring_orders",
   "expenses", "assets", "employees", "advances", "payroll_runs", "payslips", "sales_calls",
-  "price_lists", "price_list_items", "production_runs", "consignments", "consignment_lines", "returns", "return_lines", "recurring_expenses", "price_changes", "discount_rules",
+  "price_lists", "price_list_items", "production_runs", "consignments", "consignment_lines", "returns", "return_lines", "recurring_expenses", "price_changes", "discount_rules", "order_promotions",
 ] as const;
 
 /** Columns never sent to the cloud. */

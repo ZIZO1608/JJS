@@ -15,7 +15,9 @@ import { useToast } from "../../lib/toast";
 import { useData } from "../../lib/useData";
 import type { Catalog, CatalogProduct, ClientSummary, PaymentMethod } from "../../lib/types";
 import { DiscountTag, LineDiscountDialog, type LineDiscount } from "../orders/LineDiscount";
-import { AddonsDialog, keyOf, NewClientDialog, type Quote } from "../orders/NewOrder";
+import { AddonsDialog, GiftChip, GiftMissingDialog, keyOf, missingGift, NewClientDialog, samePicks, type Quote } from "../orders/NewOrder";
+import { GiftPickerDialog, OfferHints, OffersBox } from "../orders/GiftPicker";
+import { isGiftLine, keepValidPicks, type GiftPick } from "../../lib/promos";
 import { discountWords } from "../orders/shared";
 import { useReceiptPrinter } from "./printer";
 
@@ -41,6 +43,8 @@ interface Basket {
   paidNow: string;
   note: string;
   lines: Line[];
+  /** Gift pieces picked for the automatic offers the basket reached (kept when it's put on hold). */
+  gifts: GiftPick[];
 }
 type StoredBasket = Omit<Basket, "lines"> & { lines: Omit<Line, "key">[] };
 
@@ -76,6 +80,8 @@ interface RequestRow {
   itemsCount: number;
   createdAt: string;
   lines: { productId: string; qty: number; nameAr: string; nameEn: string; options: { id: string; nameAr: string; nameEn: string }[] }[];
+  /** The gift pieces the client picked on the portal. */
+  gifts?: { ruleId: string; productId: string; qty: number; nameAr: string; nameEn: string }[];
   editOf: { id: string; number: number } | null;
 }
 
@@ -94,7 +100,7 @@ interface SoldRow {
   type: string;
 }
 
-const EMPTY: Basket = { clientId: null, fulfilment: "pickup", methodId: null, discountMode: "pct", discountValue: "", paidNow: "", note: "", lines: [] };
+const EMPTY: Basket = { clientId: null, fulfilment: "pickup", methodId: null, discountMode: "pct", discountValue: "", paidNow: "", note: "", lines: [], gifts: [] };
 
 const AUTO_PRINT_KEY = "jjs.cashier.autoPrint";
 const readAutoPrint = () => {
@@ -130,6 +136,7 @@ function orderPayload(b: Basket | StoredBasket, methods: PaymentMethod[], canDis
     useLoyalty: true,
     note: b.note.trim() || undefined,
     lines: b.lines.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds, ...(canDiscount && l.discount ? { discount: l.discount } : {}) })),
+    gifts: b.gifts ?? [],
   };
 }
 
@@ -311,6 +318,9 @@ export function CashierPage() {
   const [holdAsk, setHoldAsk] = useState<string | null>(null);
   const [replaceAsk, setReplaceAsk] = useState<(() => void) | null>(null);
   const [removeAsk, setRemoveAsk] = useState<HeldRow | null>(null);
+  const [giftAsk, setGiftAsk] = useState(false);
+  /** The gift offer whose picker is open from the "you didn't pick the gift" question. */
+  const [giftFor, setGiftFor] = useState<string | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteErr, setQuoteErr] = useState("");
   const [quoting, setQuoting] = useState(false);
@@ -368,6 +378,7 @@ export function CashierPage() {
       setQuote(null);
       setQuoteErr("");
       setQuoting(false);
+      setB((x) => (x.gifts.length ? { ...x, gifts: [] } : x));
       return;
     }
     const ask = ++quoteSeq.current;
@@ -378,6 +389,12 @@ export function CashierPage() {
         if (ask !== quoteSeq.current) return;
         setQuote(q.empty ? null : q);
         setQuoteErr("");
+        // picks for offers the basket no longer reaches go away (only when something changed: no quote loop)
+        if (!q.empty)
+          setB((x) => {
+            const kept = keepValidPicks(x.gifts, q.promos?.applied ?? []);
+            return samePicks(x.gifts, kept) ? x : { ...x, gifts: kept };
+          });
       } catch (e) {
         if (ask !== quoteSeq.current) return;
         setQuoteErr(err(e));
@@ -421,7 +438,7 @@ export function CashierPage() {
 
   const loadHeld = (h: HeldRow) =>
     intoBasket(() => {
-      setB({ ...EMPTY, ...h.basket, lines: withKeys(h.basket.lines) });
+      setB({ ...EMPTY, ...h.basket, lines: withKeys(h.basket.lines), gifts: h.basket.gifts ?? [] });
       setSource({ kind: "held", id: h.id, number: h.number });
       setShowDiscount(!!h.basket.discountValue);
       setShowNote(!!h.basket.note);
@@ -439,6 +456,8 @@ export function CashierPage() {
         methodId: (r.paymentChoice === "on_account" || r.fulfilment === "delivery" ? credit?.id : cash?.id) ?? null,
         note: [payNote, r.note].filter(Boolean).join(" · ").slice(0, 300),
         lines: withKeys(r.lines.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.options.map((o) => o.id) }))),
+        // the client's own gift picks start as the basket's (sent back on sale, so they aren't lost)
+        gifts: (r.gifts ?? []).map((g) => ({ ruleId: g.ruleId, productId: g.productId, qty: g.qty })),
       });
       setSource({ kind: "request", id: r.id, number: r.number, clientName: r.clientName });
       setShowNote(!!r.note || !!payNote);
@@ -505,8 +524,12 @@ export function CashierPage() {
     reloadLists();
     return true;
   };
-  const sell = async () => {
-    if (!canSell || !start("sell")) return;
+  const sell = async (withoutGift = false) => {
+    if (!canSell) return;
+    // a reached gift nobody picked: ask once (pick it, or sell without it)
+    if (!withoutGift && missingGift(quote)) return setGiftAsk(true);
+    setGiftAsk(false);
+    if (!start("sell")) return;
     try {
       const r = await post<{ id: string; number: number; total: number; currency: Currency }>("/cashier/sell", {
         order: payload,
@@ -882,6 +905,8 @@ export function CashierPage() {
   /* right: the basket                                                */
   /* ================================================================ */
   const fromRequest = source.kind === "request";
+  const fmtCur = (n: number) => money(n, cur, lang);
+  const giftLines = (quote?.lines ?? []).filter(isGiftLine);
   const right = (
     <aside dir={dir} className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-surface shadow-sm" style={fillStyle}>
       {/* header */}
@@ -1010,9 +1035,34 @@ export function CashierPage() {
                 </li>
               );
             })}
+            {giftLines.map((g, i) => (
+              <li key={`gift-${i}`} className="-mx-3 bg-good/5 px-3 py-2">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold leading-tight">
+                      {pick(g)} <GiftChip />
+                    </div>
+                    <div className="num ltr mt-0.5 text-xs text-faint">
+                      {money(g.unitPrice, cur, lang)} × {g.qty}
+                    </div>
+                  </div>
+                  <span className="num ltr shrink-0 text-end font-semibold">
+                    <s className="block text-xs font-normal text-faint">{money(g.lineTotal, cur, lang)}</s>
+                    <span className="text-good">{money(0, cur, lang)}</span>
+                  </span>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
       </div>
+
+      {/* offers the basket is close to */}
+      {b.lines.length > 0 && !!quote?.promos?.next.length && (
+        <div className="shrink-0 px-3 pb-2">
+          <OfferHints next={quote.promos.next} fmt={fmtCur} max={1} />
+        </div>
+      )}
 
       {/* choices */}
       <div className="grid shrink-0 gap-2 border-t border-line px-3 py-2.5">
@@ -1170,6 +1220,11 @@ export function CashierPage() {
 
       {/* totals */}
       <div className="shrink-0 border-t border-line bg-sunken/50 px-3 py-2.5">
+        {!!quote?.promos?.applied.length && (
+          <div className="mb-2">
+            <OffersBox applied={quote.promos.applied} picks={b.gifts} onPicks={(gifts) => setB((x) => ({ ...x, gifts }))} fmt={fmtCur} compact />
+          </div>
+        )}
         {quote ? (
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 text-sm">
             {(quote.discount > 0 || quote.taxTotal > 0 || quote.deliveryFee > 0) && (
@@ -1336,6 +1391,21 @@ export function CashierPage() {
           }}
         />
       )}
+      {giftAsk && (
+        <GiftMissingDialog
+          onPick={() => {
+            setGiftAsk(false);
+            setGiftFor(missingGift(quote)?.id ?? null);
+          }}
+          onSkip={() => void sell(true)}
+          onClose={() => setGiftAsk(false)}
+        />
+      )}
+      {giftFor &&
+        (() => {
+          const offer = quote?.promos?.applied.find((a) => a.id === giftFor);
+          return offer ? <GiftPickerDialog offer={offer} picks={b.gifts} onChange={(gifts) => setB((x) => ({ ...x, gifts }))} onClose={() => setGiftFor(null)} fmt={fmtCur} /> : null;
+        })()}
       {holdAsk !== null && (
         <Modal
           title={tr("حط الطلب بالانتظار", "Put this order on hold")}

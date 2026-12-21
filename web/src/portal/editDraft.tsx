@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { G } from "../components/Glyph";
 import { get } from "../lib/api";
+import type { GiftPick } from "../lib/promos";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 
@@ -15,6 +16,8 @@ export interface EditDraft {
   paymentChoice: "on_account" | "on_delivery";
   note: string;
   lines: { productId: string; qty: number; optionIds: string[] }[];
+  /** Gift picks the request/invoice already has, to start the change from. */
+  gifts?: GiftPick[];
 }
 
 /** Loads the cart to change once per request; sends the client back to the order if it can't be changed. */

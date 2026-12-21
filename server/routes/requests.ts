@@ -8,7 +8,9 @@ import { requireAuth, requirePerm } from "../lib/auth.js";
 import { h, HttpError, parse } from "../lib/util.js";
 import { clientBalanceUsd } from "../services/money.js";
 import { listNotifications, markRead, unreadCount } from "../services/notifications.js";
-import { acceptOrderRequest, acceptSubscriptionRequest, buildQuote, declineOrderRequest, declineSubscriptionRequest, OPEN_REQUEST_STATUSES, quotableRequest, quoteOf, resolveOrderReport, sendQuote, suggestedQuote, type RequestLine } from "../services/portal.js";
+import { priceOrder } from "../services/orders.js";
+import { acceptOrderRequest, acceptSubscriptionRequest, buildQuote, declineOrderRequest, declineSubscriptionRequest, giftsOf, OPEN_REQUEST_STATUSES, quotableRequest, quoteOf, resolveOrderReport, sendQuote, suggestedQuote, type RequestLine } from "../services/portal.js";
+import { giftsSchema } from "./orders.js";
 
 /** Staff side of the client portal: the requests inbox. */
 export const requestsRouter = Router();
@@ -62,6 +64,21 @@ requestsRouter.get(
       .limit(200)
       .all();
     const lines = rows.map((x) => JSON.parse(x.r.linesJson) as RequestLine[]);
+    const giftIds = [...new Set(rows.flatMap((x) => giftsOf(x.r).map((g) => g.productId)))];
+    const giftNames = new Map((giftIds.length ? db.select({ id: products.id, nameAr: products.nameAr, nameEn: products.nameEn }).from(products).where(inArray(products.id, giftIds)).all() : []).map((p) => [p.id, p]));
+    const giftsNamed = (r: (typeof rows)[number]["r"]) => giftsOf(r).map((g) => ({ ...g, nameAr: giftNames.get(g.productId)?.nameAr ?? "—", nameEn: giftNames.get(g.productId)?.nameEn ?? "—" }));
+    // Offers with gift pieces this request reaches, and how many are still to pick (staff pick them on accept).
+    const giftOffersOf = (r: (typeof rows)[number]["r"]) => {
+      if (!(OPEN_ORDER_STATUSES as readonly string[]).includes(r.status) || r.needsPrice || r.status !== "pending") return [];
+      try {
+        const q = priceOrder(db, { clientId: r.clientId, type: "normal", fulfilment: r.fulfilment, lines: JSON.parse(r.linesJson), gifts: giftsOf(r) }, undefined, { source: "portal", promoAt: new Date(r.editedAt ?? r.createdAt) });
+        return q.promos.applied
+          .filter((p) => p.kind === "gift" && p.giftMode !== "fixed")
+          .map((p) => ({ id: p.id, nameAr: p.nameAr, nameEn: p.nameEn, giftQty: p.giftQty, giftMode: p.giftMode, giftMissing: p.giftMissing, giftChoices: p.giftChoices }));
+      } catch {
+        return []; // a product left the menu: accepting will say so
+      }
+    };
     const previous = previousVersions(rows.filter((x) => x.r.editedAt).map((x) => x.r.id));
     const allLines = [...lines.flat(), ...[...previous.values()].flatMap((p) => p.lines)];
     const productIds = [...new Set(allLines.map((l) => l.productId))];
@@ -105,6 +122,8 @@ requestsRouter.get(
         quoteJson: undefined,
         order: x.r.orderId ? (linked.get(x.r.orderId) ?? null) : null,
         lines: named(lines[i]!),
+        gifts: giftsNamed(x.r),
+        giftOffers: giftOffersOf(x.r),
         editOf: x.r.editOfOrderId ? editOf(x.r.editOfOrderId) : null,
         previous: previous.has(x.r.id) ? { ...previous.get(x.r.id)!, lines: named(previous.get(x.r.id)!.lines) } : null,
       })),
@@ -118,7 +137,9 @@ requestsRouter.post(
   h((req, res) => {
     const id = String(req.params.id);
     const out = db.transaction((tx) => {
-      const r = acceptOrderRequest(tx, id, req.user!.id);
+      // Gift pieces the shop picks for this order's offers (when the offer leaves the choice to staff).
+      const body = parse(z.object({ gifts: giftsSchema }), req.body ?? {});
+      const r = acceptOrderRequest(tx, id, req.user!.id, undefined, body.gifts ?? []);
       if (r.replaced) writeAudit(tx, { userId: req.user!.id, action: "delete", entity: "order", entityId: r.replaced.id, before: { number: r.replaced.number, total: r.replaced.total }, after: { reason: `Replaced by #${r.order.number} (client's change, request #${r.request.number})` } });
       writeAudit(tx, { userId: req.user!.id, action: "create", entity: "order", entityId: r.order.id, after: { fromRequest: r.request.number, number: r.order.number, total: r.order.priced.total, currency: r.order.priced.currency, source: "portal", replaces: r.replaced?.number } });
       return r;

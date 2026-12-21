@@ -13,8 +13,9 @@ import { loyaltyStatus, subscriptionStatus } from "../services/clients.js";
 import { clientBalanceUsd, payToQrs } from "../services/money.js";
 import { listNotifications, markRead, markReadFor, notifyStaff, unreadCount } from "../services/notifications.js";
 import { assertOrderQtys } from "../services/orders.js";
-import { approveQuote, createOrderReport, createOrderRequest, createSubscriptionRequest, deliveryPersonOf, editOrderRequest, editStateOf, orderAsLines, portalQuote, quoteOf, rejectQuote, showsPrices } from "../services/portal.js";
-import { receiptOf } from "./orders.js";
+import { openRules } from "../services/promotions.js";
+import { approveQuote, createOrderReport, createOrderRequest, createSubscriptionRequest, deliveryPersonOf, editOrderRequest, editStateOf, giftsOf, orderAsLines, orderGifts, portalQuote, quoteOf, rejectQuote, showsPrices } from "../services/portal.js";
+import { giftsSchema, receiptOf } from "./orders.js";
 
 /**
  * The client portal API. Every query is scoped by req.portalClient.clientId taken from the
@@ -202,6 +203,58 @@ const subscriptionOut = (clientId: string) => {
   return { planId: s.planId, nameAr: s.plan.nameAr, nameEn: s.plan.nameEn, monthlyFee: s.plan.monthlyFee, currency: s.plan.currency, discountPct: s.plan.discountPct, discountAmount: s.plan.discountAmount, includedItems: s.plan.includedItems, usedIncluded: s.usedIncluded, availableIncluded: s.availableIncluded, startDate: s.startDate, endDate: s.endDate, autoRenew: s.autoRenew };
 };
 
+/** The automatic offers open for this client right now, in plain numbers: the "today's offers" card and the menu. */
+portalRouter.get(
+  "/offers",
+  h((req, res) => {
+    const clientId = req.portalClient!.clientId;
+    if (!showsPrices(db, clientId)) return res.json({ rows: [] });
+    const c = db.select({ id: clients.id, tagId: clients.tagId, tierId: clients.tierId }).from(clients).where(eq(clients.id, clientId)).get();
+    const rules = openRules(db, { client: c ? { id: c.id, tagId: c.tagId ?? null, tierId: c.tierId ?? null } : null, channel: "portal", at: new Date() });
+    const ids = (v: string): string[] => {
+      try {
+        const x = JSON.parse(v);
+        return Array.isArray(x) ? x : [];
+      } catch {
+        return [];
+      }
+    };
+    const want = [...new Set(rules.flatMap((r) => [...ids(r.giftProductIdsJson), ...ids(r.productIdsJson)]))];
+    const names = new Map((want.length ? db.select({ id: products.id, nameAr: products.nameAr, nameEn: products.nameEn, active: products.active }).from(products).where(and(inArray(products.id, want), isNull(products.deletedAt))).all() : []).filter((p) => p.active).map((p) => [p.id, { id: p.id, nameAr: p.nameAr, nameEn: p.nameEn }]));
+    const catIds = [...new Set(rules.flatMap((r) => ids(r.categoryIdsJson)))];
+    const cats = new Map((catIds.length ? db.select({ id: categories.id, nameAr: categories.nameAr, nameEn: categories.nameEn }).from(categories).where(inArray(categories.id, catIds)).all() : []).map((x) => [x.id, x]));
+    res.json({
+      rows: rules
+        .map((r) => ({
+          id: r.id,
+          kind: r.kind,
+          nameAr: r.nameAr,
+          nameEn: r.nameEn,
+          trigger: r.trigger,
+          minQty: r.minQty,
+          minAmount: r.minAmount,
+          currency: r.currency,
+          amountPerPiece: r.amountPerPiece,
+          pct: r.pct,
+          amountOff: r.amountOff,
+          repeat: r.repeat,
+          giftQty: r.giftQty,
+          giftMode: r.giftMode,
+          gifts: ids(r.giftProductIdsJson).map((id) => names.get(id)).filter(Boolean),
+          products: ids(r.productIdsJson).map((id) => names.get(id)).filter(Boolean),
+          categories: ids(r.categoryIdsJson).map((id) => cats.get(id)).filter(Boolean),
+          endDate: r.endDate,
+          days: ids(r.daysJson),
+          fromTime: r.fromTime,
+          toTime: r.toTime,
+          firstOrder: r.audience === "first_order",
+          once: r.limitPer,
+        }))
+        .filter((r) => r.kind !== "gift" || r.gifts.length),
+    });
+  }),
+);
+
 portalRouter.get(
   "/home",
   h((req, res) => {
@@ -296,7 +349,7 @@ portalRouter.get(
 );
 
 const linesSchema = z.array(z.object({ productId: z.string(), qty: z.number().int().min(1).max(1000), optionIds: z.array(z.string()).max(20).default([]) })).max(80);
-const quoteSchema = z.object({ fulfilment: z.enum(["pickup", "delivery"]).default("pickup"), lines: linesSchema });
+const quoteSchema = z.object({ fulfilment: z.enum(["pickup", "delivery"]).default("pickup"), lines: linesSchema, gifts: giftsSchema });
 
 portalRouter.post(
   "/quote",
@@ -338,10 +391,10 @@ portalRouter.get(
     markReadFor(db, { clientId: req.portalClient!.clientId }, r.id);
     const order = r.orderId ? (db.select().from(orders).where(eq(orders.id, r.orderId)).get() ?? null) : null;
     // Accepted → the real invoice lines; otherwise price the request as it would be now.
-    let lines: { nameAr: string; nameEn: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; options: { nameAr: string; nameEn: string }[] }[] = [];
+    let lines: { nameAr: string; nameEn: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; options: { nameAr: string; nameEn: string }[]; gift?: boolean }[] = [];
     let totals: { subtotal: number; discount: number; taxTotal: number; deliveryFee: number; total: number; currency: string } | null = null;
     if (order) {
-      lines = db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).all().map((l) => ({ nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, lineTotal: l.lineTotal, options: JSON.parse(l.optionsJson) }));
+      lines = db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).all().map((l) => ({ nameAr: l.nameAr, nameEn: l.nameEn, qty: l.qty, freeQty: l.freeQty, unitPrice: l.unitPrice, lineTotal: l.lineTotal, options: JSON.parse(l.optionsJson), gift: l.discountRule.startsWith("gift:") }));
       totals = { subtotal: order.subtotal, discount: order.discount, taxTotal: order.taxTotal, deliveryFee: order.deliveryFee, total: order.total, currency: order.currency };
     } else if (quoteOf(r) && (r.status === "quoted" || r.status === "approved")) {
       const q = quoteOf(r)!;
@@ -352,6 +405,10 @@ portalRouter.get(
       const names = new Map(db.select({ id: products.id, nameAr: products.nameAr, nameEn: products.nameEn }).from(products).where(inArray(products.id, raw.map((l) => l.productId).concat(["-"]))).all().map((p) => [p.id, p]));
       const optNames = new Map(db.select({ id: options.id, nameAr: options.nameAr, nameEn: options.nameEn }).from(options).where(inArray(options.id, raw.flatMap((l) => l.optionIds).concat(["-"]))).all().map((o) => [o.id, o]));
       lines = raw.map((l) => ({ nameAr: names.get(l.productId)?.nameAr ?? "—", nameEn: names.get(l.productId)?.nameEn ?? "—", qty: l.qty, freeQty: 0, unitPrice: 0, lineTotal: 0, options: l.optionIds.map((o) => optNames.get(o) ?? { nameAr: "", nameEn: "" }) }));
+      // Gift pieces the client picked: shown as free lines.
+      const gifts = giftsOf(r);
+      const giftNames = new Map(db.select({ id: products.id, nameAr: products.nameAr, nameEn: products.nameEn }).from(products).where(inArray(products.id, gifts.map((g) => g.productId).concat(["-"]))).all().map((p) => [p.id, p]));
+      for (const g of gifts) lines.push({ nameAr: giftNames.get(g.productId)?.nameAr ?? "—", nameEn: giftNames.get(g.productId)?.nameEn ?? "—", qty: g.qty, freeQty: g.qty, unitPrice: 0, lineTotal: 0, options: [], gift: true });
     }
     const reports = db
       .select({ id: orderReports.id, category: orderReports.category, message: orderReports.message, status: orderReports.status, reply: orderReports.reply, createdAt: orderReports.createdAt, resolvedAt: orderReports.resolvedAt })
@@ -381,6 +438,7 @@ portalRouter.get(
       paymentChoice: r.paymentChoice,
       note: r.note,
       lines: order ? orderAsLines(db, order.id) : JSON.parse(r.linesJson),
+      gifts: order ? orderGifts(db, order.id) : giftsOf(r),
     });
   }),
 );
