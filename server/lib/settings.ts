@@ -21,13 +21,6 @@ export interface FxConfig {
   jsonPath: string;
 }
 
-export interface LoyaltySettings {
-  enabled: boolean;
-  /** Buy this many items in a calendar month… */
-  buyQty: number;
-  /** …and get this many free. */
-  freeQty: number;
-}
 export interface OrderSettings {
   defaultDeliveryFee: number;
   /** When false, only the single best automatic discount applies. */
@@ -121,7 +114,6 @@ export interface SettingsShape {
   "fx.manualRate": number | null;
   "fx.lastCheckedAt": string | null;
   "fx.lastError": string | null;
-  loyalty: LoyaltySettings;
   orders: OrderSettings;
   costing: CostingSettings;
   printing: PrintSettings;
@@ -149,7 +141,6 @@ export const SETTING_DEFAULTS: SettingsShape = {
   "fx.manualRate": null,
   "fx.lastCheckedAt": null,
   "fx.lastError": null,
-  loyalty: { enabled: true, buyQty: 100, freeQty: 5 },
   orders: { defaultDeliveryFee: 0, allowStacking: false, defaultPaymentTermsDays: 7, defaultReturnAction: "waste" },
   costing: { targetMarginPct: 40, priceAlertPct: 5 },
   printing: { receiptWidthMm: 80, labelWidthMm: 50, labelHeightMm: 30, receiptFooterAr: "شكراً لكم", receiptFooterEn: "Thank you", invoiceSize: "thermal", labelOffsetXMm: 0, labelOffsetYMm: 0, labelPaddingMm: 1.2, receiptSideMm: 4, receiptOffsetXMm: 0, receiptWhatsapp: "", receiptSocial: "", receiptQr: true, receiptLinkQr: true, receiptLinkBase: "" },

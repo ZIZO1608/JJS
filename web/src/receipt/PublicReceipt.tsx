@@ -46,7 +46,6 @@ interface PublicReceipt {
   payQrs?: (Named & { id: string; qrImage: string })[];
   client: { name: string; language: Lang } | null;
   payment: { paid: number; remaining: number };
-  loyalty: { enabled: boolean; buyQty: number; progress: number; available: number } | null;
 }
 
 type State = { kind: "loading" } | { kind: "ok"; rc: PublicReceipt } | { kind: "test" } | { kind: "invalid" } | { kind: "offline" };
@@ -335,22 +334,6 @@ function Receipt({ rc, lang, linkKey }: { rc: PublicReceipt; lang: Lang; linkKey
             </div>
           )}
         </section>
-
-        {/* Loyalty */}
-        {rc.loyalty?.enabled && rc.loyalty.buyQty > 0 && (
-          <section className="mx-5 mt-4 rounded-2xl border border-[#eee6dc] p-3">
-            <div className="flex items-baseline justify-between text-sm">
-              <span className="font-semibold"><G n="star" className="text-[#d2561a]" /> {t("نقاط الولاء", "Loyalty")}</span>
-              <span className="tabular-nums text-[#8c857e]" dir="ltr">
-                {Math.min(rc.loyalty.progress, rc.loyalty.buyQty)} / {rc.loyalty.buyQty}
-              </span>
-            </div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#f0e9e1]" role="progressbar" aria-valuemin={0} aria-valuemax={rc.loyalty.buyQty} aria-valuenow={Math.min(rc.loyalty.progress, rc.loyalty.buyQty)}>
-              <div className="h-full rounded-full bg-gradient-to-r from-[#d2561a] to-[#f0a24b] transition-[width] duration-700" style={{ width: `${Math.min(100, (rc.loyalty.progress / rc.loyalty.buyQty) * 100)}%` }} />
-            </div>
-            {rc.loyalty.available > 0 && <p className="mt-2 text-sm font-bold text-[#17663a]"><G n="gift" /> {t(`لك ${rc.loyalty.available} قطع مجاناً بطلبك الجاي`, `${rc.loyalty.available} free items waiting for you`)}</p>}
-          </section>
-        )}
 
         {/* What happened to the order, step by step */}
         <section className="mx-5 mt-4 rounded-2xl border border-[#eee6dc] p-3 text-sm">

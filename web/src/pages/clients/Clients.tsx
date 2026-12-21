@@ -23,25 +23,6 @@ export function LateBadge({ c }: { c: { aging?: ClientSummary["aging"] } }) {
   return <span className="chip !bg-bad/10 !text-bad">{tr(`متأخر ${d} يوم`, `late ${d} days`)}</span>;
 }
 
-function LoyaltyCell({ c }: { c: ClientSummary }) {
-  const { tr } = useI18n();
-  if (!c.loyalty.enabled) return <span className="text-faint">—</span>;
-  const pctDone = Math.min(100, (c.loyalty.progress / Math.max(1, c.loyalty.buyQty)) * 100);
-  return (
-    <div className="min-w-[110px]">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="num ltr">
-          {c.loyalty.progress}/{c.loyalty.buyQty}
-        </span>
-        {c.loyalty.available > 0 && <span className="chip">{tr(`${c.loyalty.available} مجاناً`, `${c.loyalty.available} free`)}</span>}
-      </div>
-      <div className="mt-1 h-1.5 rounded-full bg-sunken">
-        <div className="h-1.5 rounded-full bg-ink" style={{ width: `${pctDone}%` }} />
-      </div>
-    </div>
-  );
-}
-
 /** Big-button list for the manager: find the client, tap, record the payment. */
 function SimpleClients({ rows, onPay }: { rows: ClientSummary[]; onPay: (c: ClientSummary) => void }) {
   const { tr } = useI18n();
@@ -180,7 +161,6 @@ export function ClientsPage() {
           <span className="text-faint">{tr("بلا حد", "none")}</span>
         ),
     },
-    { key: "loyalty", header: tr("الولاء (هذا الشهر)", "Loyalty (this month)"), render: (c) => <LoyaltyCell c={c} /> },
     {
       key: "sub",
       header: tr("الاشتراك", "Subscription"),
@@ -213,7 +193,7 @@ export function ClientsPage() {
         subtitle={
           simple
             ? tr("اختر الزبون لتسجيل دفعة أو لرؤية حسابه.", "Pick a client to record a payment or see their account.")
-            : tr("حساب كل زبون (صندوقه)، الدين، الولاء والاشتراكات.", "Each client's box: balance, credit, loyalty and subscriptions.")
+            : tr("حساب كل زبون (صندوقه)، الدين والاشتراكات.", "Each client's box: balance, credit and subscriptions.")
         }
         actions={
           can("clients", "create") && (

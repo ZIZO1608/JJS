@@ -55,7 +55,6 @@ export interface ClientSummary {
   active: boolean;
   convertedAt: string | null;
   balanceUsd: number;
-  loyalty: { count: number; progress: number; buyQty: number; available: number; enabled: boolean };
   subscription: { planNameAr: string; planNameEn: string; endDate: string; availableIncluded: number } | null;
   lastOrderDate: string | null;
   areaId: string | null;

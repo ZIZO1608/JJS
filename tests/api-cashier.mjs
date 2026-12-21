@@ -42,7 +42,7 @@ const basket = (over = {}) => ({
   ...over,
 });
 const held = (b, rest = {}) => ({ basket: b, order: order({ clientId: b.clientId, lines: b.lines }), ...rest });
-const order = (over = {}) => ({ clientId: null, type: "normal", fulfilment: "pickup", deliveryFee: null, methodId: S.cash.id, useLoyalty: true, lines: [{ productId: S.p.TC.id, qty: 2, optionIds: [] }], ...over });
+const order = (over = {}) => ({ clientId: null, type: "normal", fulfilment: "pickup", deliveryFee: null, methodId: S.cash.id, lines: [{ productId: S.p.TC.id, qty: 2, optionIds: [] }], ...over });
 const orderCount = async () => ok(await admin("GET", "/orders")).rows.length;
 
 await step("setup, demo data, a member, a client with a portal login", async () => {

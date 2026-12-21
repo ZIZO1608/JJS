@@ -133,7 +133,6 @@ function orderPayload(b: Basket | StoredBasket, methods: PaymentMethod[], canDis
     methodId: b.methodId,
     ...(d > 0 ? (b.discountMode === "pct" ? { manualDiscountPct: Math.min(100, d) } : { manualDiscountAmount: fromTyped(d, currency) }) : {}),
     ...(paid !== null ? { paidAmount: paid } : {}),
-    useLoyalty: true,
     note: b.note.trim() || undefined,
     lines: b.lines.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds, ...(canDiscount && l.discount ? { discount: l.discount } : {}) })),
     gifts: b.gifts ?? [],

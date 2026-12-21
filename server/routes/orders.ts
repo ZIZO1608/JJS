@@ -9,7 +9,6 @@ import { localDate, round4 } from "../lib/biz.js";
 import { receiptLinkKey } from "../lib/receiptLink.js";
 import { getSetting } from "../lib/settings.js";
 import { h, HttpError, notFound, nowIso, parse } from "../lib/util.js";
-import { loyaltyStatus } from "../services/clients.js";
 import { clientBalanceUsd, payToQrs } from "../services/money.js";
 import { assertOrderQtys, assignDelivery, cancelOrder, createOrder, deliverOrder, owedLookup, priceOrder } from "../services/orders.js";
 import { notifyDeliveryAssigned, notifyOrderStatus } from "../services/portal.js";
@@ -30,7 +29,6 @@ export const orderInputSchema = z.object({
   methodId: z.string().nullable().optional(),
   manualDiscountPct: z.number().min(0).max(100).optional(),
   manualDiscountAmount: z.number().min(0).max(1_000_000_000).optional(),
-  useLoyalty: z.boolean().optional(),
   paidAmount: z.number().min(0).nullable().optional(),
   note: z.string().max(300).optional(),
   lines: z
@@ -330,7 +328,6 @@ export function receiptOf(orderId: string) {
           customTemplate: !!client.invoiceTemplate,
         }
       : null,
-    loyalty: client && o.type === "normal" ? loyaltyStatus(db, client.id, o.businessDate) : null,
     /** For the "digital receipt" QR: the page at /r/<link> shows this receipt to whoever scans it. */
     link: receiptLinkKey(o.id),
   };
@@ -389,6 +386,5 @@ export function publicReceiptOf(orderId: string) {
     payment: rc.payment,
     mapUrl: getSetting("publicMenu").mapUrl,
     payQrs: o.status === "cancelled" ? [] : payToQrs(db),
-    loyalty: rc.loyalty ? { enabled: rc.loyalty.enabled, buyQty: rc.loyalty.buyQty, progress: rc.loyalty.progress, available: rc.loyalty.available } : null,
   };
 }

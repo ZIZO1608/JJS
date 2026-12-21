@@ -42,7 +42,7 @@ On first open you see **Set up JJ's ERP**: enter the business name and create th
 | --- | --- |
 | Orders | 3-step order screen (who → items → pay) with big buttons, add-ons like double filling, barcode scanner for product codes, live price check, receipt printing (58/80 mm). Walk-in, client, free trial and staff purchases. Pickup or delivery with the delivery person. Cash, Sham Cash, on credit, deduct from salary — all editable. Cancel puts stock, money and debt back. Standing orders due today show on top. |
 | Daily close | Receive cash from the delivery person, count the cash box, see the difference, close the day (locks it), print the day report. Only Admin reopens a day. |
-| Clients | Each client has a box (balance): orders on credit charge it, payments and top-ups add to it. Credit limit with optional block. Tiers (e.g. Favourite 10%), special prices, monthly subscriptions with included items, loyalty (buy 100 → 5 free, editable), standing orders by weekday, statement print, analytics. |
+| Clients | Each client has a box (balance): orders on credit charge it, payments and top-ups add to it. Credit limit with optional block. Tiers (e.g. Favourite 10%), special prices, monthly subscriptions with included items, standing orders by weekday, statement print, analytics. |
 | Menu | Categories, products (code, price, allergens, photo), add-on groups with min/max and their own recipes, product recipes (ingredients + packaging). |
 | Materials | Ingredients and packaging in kg, box or piece: list with the quantity on hand and cost, add / edit, and **Receive** (quantity + total price or cost per unit). No places, batches or expiry dates: each sale takes its recipe's materials out of stock in the background. |
 | Purchasing | Suppliers, purchase invoices (each line priced as a total or per unit), paid now or later, weighted average cost. |
@@ -52,7 +52,7 @@ On first open you see **Set up JJ's ERP**: enter the business name and create th
 | People | Employees, pay model chosen by the admin (fixed, commission, both: % of delivered sales + $ per converted client), advances (سلف), monthly payroll that settles advances and staff purchases, sales-call log with free trials and follow-ups. |
 | Reports | Any date range: sales, discounts, tax, delivery, cost, gross profit, expenses, waste, depreciation, salaries, net; by payment method, product, category, client; trials and conversions; unpaid balances. CSV export (opens in Excel with Arabic). |
 | Dashboard | Today, last 7 days, alerts (near credit limit, late payers, cash with the delivery person), cash boxes, who owes money. |
-| Settings | Business, lists, currency and rate API, taxes (% or fixed), cash boxes and payment methods, loyalty and order rules, tiers and subscription plans, printing sizes, LAN access, cloud copy, backups. |
+| Settings | Business, lists, currency and rate API, taxes (% or fixed), cash boxes and payment methods, order rules, tiers and subscription plans, printing sizes, LAN access, cloud copy, backups. |
 | Users & roles | Admin, Manager, Member plus custom roles with a permission grid. Anyone without **see costs** gets the simple big-button screens. Every change is in the audit log. |
 
 ## Wholesale & distribution (from JJ's requirements document)
@@ -131,7 +131,7 @@ JJS_DATA_DIR=/tmp/jjs-flows PORT=4394 npm start &
 python3 tests/ui-flows.py http://127.0.0.1:4394 /tmp/flows    # clicks through: part-paid invoice, production, return, sale, day close
 ```
 
-`tests/api-wholesale.mjs` covers the wholesale pack (price lists, partial payment, consignment, returns, production runs, tracing, suppliers, due/recurring expenses, withdrawals, the new reports, restore). `tests/api-full.mjs` walks one full business day: production, fridge-first sales, add-ons, tier discount, credit and the credit-limit block, free trial and conversion, subscriptions, loyalty, taxes, staff purchase, payments and statement, cancel, purchase and average cost, expenses, waste, counts, prep list, advances and payroll, delivery cash handover, manager/member permissions, daily close and lock, reports, depreciation, and sync. `tests/api-sync.mjs` checks the cloud copy against a fake Supabase.
+`tests/api-wholesale.mjs` covers the wholesale pack (price lists, partial payment, consignment, returns, production runs, tracing, suppliers, due/recurring expenses, withdrawals, the new reports, restore). `tests/api-full.mjs` walks one full business day: production, fridge-first sales, add-ons, tier discount, credit and the credit-limit block, free trial and conversion, subscriptions, taxes, staff purchase, payments and statement, cancel, purchase and average cost, expenses, waste, counts, prep list, advances and payroll, delivery cash handover, manager/member permissions, daily close and lock, reports, depreciation, and sync. `tests/api-sync.mjs` checks the cloud copy against a fake Supabase.
 
 ## Backups
 

@@ -100,13 +100,13 @@ await step("gift offer: 9 pieces get the hint, 10 get 2 free pieces to pick; pic
   assert.equal(wrong.promos.applied.find((p) => p.id === S.gift.id).giftMissing, 2, "wrong pick");
 });
 
-await step("the order keeps the gift lines and the offer is logged; gifts don't earn loyalty", async () => {
+await step("the order keeps the gift lines and the offer is logged; gifts are counted as free pieces", async () => {
   const o = ok(await admin("POST", "/orders", { clientId: S.sara, methodId: S.cash.id, lines: lines(10), gifts: [{ ruleId: S.gift.id, productId: S.a.id, qty: 2 }] }), 201);
   const d = ok(await admin("GET", `/orders/${o.id}`)).order;
   const gl = d.lines.find((l) => l.discountRule === `gift:${S.gift.id}`);
   assert.equal(gl.qty, 2);
   assert.equal(gl.freeQty, 2);
-  assert.equal(d.itemsCount - d.freeItems, 10, "only the paid pieces count for loyalty");
+  assert.equal(d.itemsCount - d.freeItems, 10, "gift pieces are counted as free");
   S.firstOrder = o.id;
 });
 

@@ -363,7 +363,6 @@ interface Receipt {
   order: OrderRow & { taxes: AppliedTax[] };
   lines: { id: string; nameAr: string; nameEn: string; qty: number; freeQty: number; unitPrice: number; lineTotal: number; discount?: number; discountRule?: string; options: LineOption[] }[];
   client: { id: string; name: string; phone: string; address: string; contactPerson: string; language: Lang; balanceUsd: number; template: InvoiceTemplate; customTemplate: boolean } | null;
-  loyalty: { enabled: boolean; buyQty: number; progress: number; available: number } | null;
   payment: { paid: number; remaining: number };
   account: { beforeUsd: number; afterUsd: number; nowUsd: number } | null;
   /** Signed key for the digital receipt page at /r/<link>. */
@@ -619,7 +618,6 @@ export function PrintInvoiceDesign() {
         { id: "b", nameAr: "سندويشة حلوم", nameEn: "Halloumi sandwich", qty: 5, freeQty: 0, unitPrice: p, lineTotal: p * 5, options: [] },
       ],
       client: { id: c.id, name: c.name, phone: c.phone, address: c.address, contactPerson: c.contactPerson, language: lang, balanceUsd: 0, template: tpl, customTemplate: !!c.invoiceTemplate },
-      loyalty: null,
       payment: { paid: 0, remaining: p * 15 },
       account: { beforeUsd: 0, afterUsd: -(cur === "USD" ? p * 15 : 0), nowUsd: 0 },
     };

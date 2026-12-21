@@ -31,7 +31,6 @@ export interface OrderRow {
   costUsd: number;
   itemsCount: number;
   freeItems: number;
-  loyaltyFree: number;
   subFree: number;
   note: string;
   cancelledAt: string | null;

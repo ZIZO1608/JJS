@@ -1,35 +1,8 @@
 import { and, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { clients, orders, subscriptionPlans, subscriptions } from "../db/schema.js";
-import { getSetting } from "../lib/settings.js";
-import { addMonths, monthEnd, monthStart, type Q } from "../lib/biz.js";
+import { addMonths, type Q } from "../lib/biz.js";
 import { newId, nowIso } from "../lib/util.js";
 import { addClientMove } from "./money.js";
-
-/** Items a client bought this calendar month (free items not counted) and loyalty rewards. */
-export function loyaltyStatus(tx: Q, clientId: string, date: string) {
-  const cfg = getSetting("loyalty");
-  const row = tx
-    .select({
-      items: sql<number>`coalesce(sum(${orders.itemsCount} - ${orders.freeItems}),0)`,
-      redeemed: sql<number>`coalesce(sum(${orders.loyaltyFree}),0)`,
-    })
-    .from(orders)
-    .where(and(eq(orders.clientId, clientId), ne(orders.status, "cancelled"), eq(orders.type, "normal"), gte(orders.businessDate, monthStart(date)), lte(orders.businessDate, monthEnd(date)), isNull(orders.deletedAt)))
-    .get();
-  const count = Math.max(0, row?.items ?? 0);
-  const earned = cfg.enabled && cfg.buyQty > 0 ? Math.floor(count / cfg.buyQty) * cfg.freeQty : 0;
-  const redeemed = row?.redeemed ?? 0;
-  return {
-    enabled: cfg.enabled,
-    buyQty: cfg.buyQty,
-    freeQty: cfg.freeQty,
-    count,
-    progress: cfg.buyQty > 0 ? count % cfg.buyQty : 0,
-    earned,
-    redeemed,
-    available: Math.max(0, earned - redeemed),
-  };
-}
 
 /** The client's subscription covering `date`, with how many included items are left this month. */
 export function subscriptionStatus(tx: Q, clientId: string, date: string) {

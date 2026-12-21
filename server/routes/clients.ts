@@ -11,7 +11,7 @@ import { generatePassword, suggestUsername } from "../lib/clientAuth.js";
 import { addMonths, assertDayOpen, localDate, monthStart, rateFor, round4, toUsd, type Q } from "../lib/biz.js";
 import { crudRouter } from "../lib/crud.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
-import { loyaltyStatus, startSubscription, subscriptionStatus } from "../services/clients.js";
+import { startSubscription, subscriptionStatus } from "../services/clients.js";
 import { addBoxMove, addClientMove, clientBalanceUsd, getMethod } from "../services/money.js";
 import { assertOrderQtys } from "../services/orders.js";
 import { clientAging } from "../services/wholesale.js";
@@ -366,12 +366,10 @@ const lastOrderDate = (clientId: string) => db.select({ d: max(orders.businessDa
 
 function summary(c: typeof clients.$inferSelect) {
   const today = localDate();
-  const loy = loyaltyStatus(db, c.id, today);
   const sub = subscriptionStatus(db, c.id, today);
   return {
     ...c,
     balanceUsd: clientBalanceUsd(db, c.id),
-    loyalty: { count: loy.count, progress: loy.progress, buyQty: loy.buyQty, available: loy.available, enabled: loy.enabled },
     subscription: sub ? { planNameAr: sub.plan.nameAr, planNameEn: sub.plan.nameEn, endDate: sub.endDate, availableIncluded: sub.availableIncluded } : null,
     lastOrderDate: lastOrderDate(c.id),
     aging: clientAging(db, c.id, today),
@@ -533,7 +531,6 @@ clientsRouter.get(
       returns: db.select().from(returns).where(and(eq(returns.clientId, id), isNull(returns.deletedAt))).orderBy(desc(returns.number)).limit(30).all(),
       consignments: db.select().from(consignments).where(and(eq(consignments.clientId, id), isNull(consignments.deletedAt))).orderBy(desc(consignments.number)).limit(30).all(),
       client: summary(c),
-      loyalty: loyaltyStatus(db, id, today),
       analytics: { byCategory, topProducts, monthly, ordersCount: totals.n, avgOrderUsd: totals.n ? round4(totals.sum / totals.n) : 0, lastOrderDate: lastOrderDate(id), trials, converted: !!c.convertedAt },
       moves: moves.map((m) => ({ ...m.m, userName: m.userName })),
       subscriptions: subs.map((x) => ({ ...x.s, plan: x.p })),

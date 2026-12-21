@@ -63,7 +63,6 @@ interface Recurring {
 }
 interface Detail {
   client: ClientSummary;
-  loyalty: { enabled: boolean; buyQty: number; freeQty: number; count: number; progress: number; earned: number; redeemed: number; available: number };
   analytics: {
     byCategory: { categoryId: string; nameAr: string; nameEn: string; qty: number }[];
     topProducts: { productId: string; nameAr: string; nameEn: string; qty: number }[];
@@ -180,7 +179,6 @@ function Overview({ d }: { d: Detail }) {
   const a = d.analytics;
   const maxMonth = Math.max(0, ...a.monthly.map((m) => m.totalUsd));
   const maxCat = Math.max(0, ...a.byCategory.map((c) => c.qty));
-  const L = d.loyalty;
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -211,26 +209,6 @@ function Overview({ d }: { d: Detail }) {
                 </div>
               ))}
             </div>
-          )}
-        </div>
-        <div className="card">
-          <h3 className="mb-3 font-semibold">{tr("برنامج الولاء (هذا الشهر)", "Loyalty (this month)")}</h3>
-          {L.enabled ? (
-            <>
-              <p className="mb-2 text-sm text-muted">{tr(`كل ${L.buyQty} قطعة = ${L.freeQty} مجاناً`, `Every ${L.buyQty} items = ${L.freeQty} free`)}</p>
-              <div className="flex items-center gap-3">
-                <Bar value={L.progress} max={L.buyQty} />
-                <span className="num ltr text-sm">
-                  {L.progress}/{L.buyQty}
-                </span>
-              </div>
-              <p className="mt-2 text-sm">
-                {tr("اشترى هذا الشهر:", "Bought this month:")} <b className="num">{L.count}</b> · {tr("مجاني متاح:", "Free available:")} <b className="num">{L.available}</b> ·{" "}
-                {tr("استخدم:", "Used:")} <b className="num">{L.redeemed}</b>
-              </p>
-            </>
-          ) : (
-            <p className="text-faint">{tr("برنامج الولاء متوقف من الإعدادات", "Loyalty is turned off in Settings")}</p>
           )}
         </div>
         <div className="card">
@@ -1007,13 +985,12 @@ export function ClientDetailPage() {
           {c.creditBlock && <div className="text-xs text-faint">{tr("يُمنع الدين فوق الحد", "Credit blocked above the limit")}</div>}
           {overLimit && <div className="text-xs text-bad">{tr("متجاوز الحد", "Over the limit")}</div>}
         </div>
-        <div className="card">
-          <div className="text-sm text-muted">{tr("مجاني متاح", "Free items available")}</div>
-          <div className="text-xl font-bold num">{c.loyalty.available + (c.subscription?.availableIncluded ?? 0)}</div>
-          <div className="text-xs text-faint">
-            {tr("ولاء", "loyalty")} {c.loyalty.available} · {tr("اشتراك", "subscription")} {c.subscription?.availableIncluded ?? 0}
+        {c.subscription && (
+          <div className="card">
+            <div className="text-sm text-muted">{tr("مجاني من الاشتراك", "Free items from the plan")}</div>
+            <div className="text-xl font-bold num">{c.subscription.availableIncluded}</div>
           </div>
-        </div>
+        )}
       </div>
       <Tabs tabs={tabs} value={current} onChange={setTab} />
       {current === "overview" && <Overview d={data} />}

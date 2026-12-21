@@ -184,17 +184,16 @@ await step("subscription: plan charged to the box, included items free", async (
   assert.ok(near(d.client.balanceUsd, 0));
 });
 
-await step("loyalty: buy 100 in a month → 5 free on the next order", async () => {
-  ok(await admin("PUT", "/system/settings/loyalty", { enabled: true, buyQty: 10, freeQty: 1 }));
+await step("no loyalty: buying a lot never makes later pieces free", async () => {
+  assert.equal((await admin("PUT", "/system/settings/loyalty", { enabled: true, buyQty: 10, freeQty: 1 })).status, 404);
   const corner = S.clients["Corner Market"];
-  ok(await admin("POST", "/orders", { clientId: corner.id, methodId: S.methods.cash.id, useLoyalty: false, lines: [{ productId: S.products.HAL.id, qty: 10, optionIds: [] }] }), 201);
+  ok(await admin("POST", "/orders", { clientId: corner.id, methodId: S.methods.cash.id, lines: [{ productId: S.products.HAL.id, qty: 10, optionIds: [] }] }), 201);
   const q = ok(await admin("POST", "/orders/quote", { clientId: corner.id, methodId: S.methods.cash.id, lines: [{ productId: S.products.HAL.id, qty: 5, optionIds: [] }] }));
-  assert.equal(q.loyaltyFree, 1);
-  assert.equal(q.total, 9);
+  assert.equal(q.freeItems, 0);
+  assert.equal(q.loyalty, undefined);
   const r = ok(await admin("POST", "/orders", { clientId: corner.id, methodId: S.methods.cash.id, lines: [{ productId: S.products.HAL.id, qty: 5, optionIds: [] }] }), 201);
-  assert.equal(r.receipt.loyalty.redeemed, 1);
-  assert.equal(r.receipt.loyalty.available, 0);
-  ok(await admin("PUT", "/system/settings/loyalty", { enabled: true, buyQty: 100, freeQty: 5 }));
+  assert.equal(r.receipt.loyalty, undefined);
+  assert.equal(r.receipt.order.freeItems, 0);
 });
 
 await step("taxes: 5% added after discount", async () => {
@@ -320,7 +319,7 @@ await step("manager (simple mode): can sell and close, cannot see costs or setti
   ok(await member("POST", "/auth/login", { username: "sami", password: "pass1234" }));
   assert.equal((await manager("GET", "/costing/products")).status, 403);
   assert.equal((await manager("GET", "/reports/dashboard")).status, 403);
-  assert.equal((await manager("PUT", "/system/settings/loyalty", { enabled: false, buyQty: 1, freeQty: 1 })).status, 403);
+  assert.equal((await manager("PUT", "/system/settings/costing", { targetMarginPct: 10, priceAlertPct: 5 })).status, 403);
   ok(await manager("POST", "/orders", { methodId: S.methods.cash.id, lines: [{ productId: S.products.LEMON.id, qty: 5, optionIds: [] }] }), 201);
   const rep = ok(await manager("GET", "/reports/range"));
   assert.equal(rep.hiddenCosts, true);

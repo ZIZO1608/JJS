@@ -34,7 +34,6 @@ interface HomeData {
   balanceUsd: number;
   subscription: PortalSubscription | null;
   pendingSubscriptionRequest: boolean;
-  loyalty: { enabled: boolean; buyQty: number; freeQty: number; progress: number; available: number };
   month: { orders: number; items: number };
   requests: PortalRequest[];
   showPrices: boolean;
@@ -96,7 +95,6 @@ export function HomePage() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? tr("صباح الخير", "Good morning") : hour < 18 ? tr("نهارك سعيد", "Good afternoon") : tr("مساء الخير", "Good evening");
   const sub = data.subscription;
-  const loy = data.loyalty;
 
   return (
     <div className="grid gap-4">
@@ -153,7 +151,7 @@ export function HomePage() {
       <PayQrCard qrs={data.payQrs} note={owes ? tr("عليك رصيد: فيك تدفعو من هون وبعدين خبّرنا.", "You have a balance to pay: pay it here, then let us know.") : undefined} />
       <PushCard as="client" guideHref="/portal/install" hideWhenOn className="!rounded-3xl" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         {/* subscription */}
         {sub ? (
           <Link to="/portal/subscription" className="flex items-center gap-4 rounded-3xl bg-ink p-5 text-bg">
@@ -177,34 +175,6 @@ export function HomePage() {
           </Link>
         )}
 
-        {/* loyalty stamps */}
-        {loy.enabled && loy.buyQty > 0 && (
-          <div className="card rounded-3xl p-5">
-            <div className="flex items-center justify-between">
-              <div className="font-bold">{tr("بطاقة الولاء", "Loyalty card")}</div>
-              {loy.available > 0 && <span className="rounded-full bg-good/15 px-2.5 py-0.5 text-xs font-bold text-good"><G n="gift" /> {tr(`${loy.available} مجاناً`, `${loy.available} free`)}</span>}
-            </div>
-            {loy.buyQty <= 12 ? (
-              <div className="mt-3 flex flex-wrap gap-1.5" aria-label={`${loy.progress}/${loy.buyQty}`}>
-                {Array.from({ length: loy.buyQty }, (_, i) => (
-                  <span key={i} className={`grid h-7 w-7 place-items-center rounded-full text-xs ${i < loy.progress ? "bg-brand text-white" : "border-2 border-dashed border-line text-faint"}`} aria-hidden>
-                    {i < loy.progress ? <G n="check" /> : ""}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-3">
-                <div className="h-3 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuenow={loy.progress} aria-valuemax={loy.buyQty}>
-                  <div className="h-full rounded-full bg-brand transition-[width] duration-700" style={{ width: `${(loy.progress / loy.buyQty) * 100}%` }} />
-                </div>
-                <div className="mt-1 text-xs text-faint num">
-                  {loy.progress} / {loy.buyQty}
-                </div>
-              </div>
-            )}
-            <div className="mt-2 text-sm text-muted">{tr(`${loy.buyQty - loy.progress} قطع أخرى وتحصل على ${loy.freeQty} مجاناً`, `${loy.buyQty - loy.progress} more and you get ${loy.freeQty} free`)}</div>
-          </div>
-        )}
       </div>
 
       {/* latest orders */}

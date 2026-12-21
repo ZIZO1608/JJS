@@ -9,7 +9,7 @@ import { localDate, saleCurrency } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
 import { moneyDisplay } from "../services/fx.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
-import { loyaltyStatus, subscriptionStatus } from "../services/clients.js";
+import { subscriptionStatus } from "../services/clients.js";
 import { clientBalanceUsd, payToQrs } from "../services/money.js";
 import { listNotifications, markRead, markReadFor, notifyStaff, unreadCount } from "../services/notifications.js";
 import { assertOrderQtys } from "../services/orders.js";
@@ -259,7 +259,6 @@ portalRouter.get(
   "/home",
   h((req, res) => {
     const clientId = req.portalClient!.clientId;
-    const loy = loyaltyStatus(db, clientId, localDate());
     const month = localDate().slice(0, 7);
     const monthOrders = db
       .select({ n: orders.id, items: orders.itemsCount, totalUsd: orders.totalUsd, status: orders.status, date: orders.businessDate })
@@ -273,7 +272,6 @@ portalRouter.get(
       currency: saleCurrency(),
       subscription: subscriptionOut(clientId),
       pendingSubscriptionRequest: !!db.select({ id: subscriptionRequests.id }).from(subscriptionRequests).where(and(eq(subscriptionRequests.clientId, clientId), eq(subscriptionRequests.status, "pending"))).get(),
-      loyalty: { enabled: loy.enabled, buyQty: loy.buyQty, freeQty: loy.freeQty, progress: loy.progress, available: loy.available },
       month: { orders: monthOrders.length, items: monthOrders.reduce((s, o) => s + o.items, 0) },
       requests: myRequests(clientId, 5),
       unread: unreadCount(db, { clientId }),

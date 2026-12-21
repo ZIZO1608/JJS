@@ -31,7 +31,6 @@ interface Plan {
 }
 interface Full {
   defaultCurrency: Currency;
-  loyalty: { enabled: boolean; buyQty: number; freeQty: number };
   orders: { defaultDeliveryFee: number; allowStacking: boolean; defaultPaymentTermsDays?: number; defaultReturnAction?: "restock" | "waste" };
   costing?: { targetMarginPct: number; priceAlertPct: number };
 }
@@ -129,10 +128,8 @@ export function SalesTab() {
   const tiers = useData<{ rows: Tier[] }>("/clients/tiers");
   const plans = useData<{ rows: Plan[] }>("/clients/plans");
   const edit = can("settings", "edit");
-  const loy = useSaver();
   const ord = useSaver();
   const cost = useSaver();
-  const [l, setL] = useState({ enabled: true, buyQty: "100", freeQty: "5" });
   const [o, setO] = useState({ defaultDeliveryFee: "0", allowStacking: false, defaultPaymentTermsDays: "7", defaultReturnAction: "waste" as "restock" | "waste" });
   const [c, setC] = useState({ targetMarginPct: "40", priceAlertPct: "5" });
   const [tierDlg, setTierDlg] = useState<Tier | "new" | null>(null);
@@ -142,7 +139,6 @@ export function SalesTab() {
   useEffect(() => {
     const d = full.data;
     if (!d) return;
-    setL({ enabled: d.loyalty.enabled, buyQty: String(d.loyalty.buyQty), freeQty: String(d.loyalty.freeQty) });
     setO({ defaultDeliveryFee: String(toTyped(d.orders.defaultDeliveryFee, d.defaultCurrency)), allowStacking: d.orders.allowStacking, defaultPaymentTermsDays: String(d.orders.defaultPaymentTermsDays ?? 7), defaultReturnAction: d.orders.defaultReturnAction ?? "waste" });
     if (d.costing) setC({ targetMarginPct: String(d.costing.targetMarginPct), priceAlertPct: String(d.costing.priceAlertPct) });
   }, [full.data]);
@@ -194,26 +190,6 @@ export function SalesTab() {
         <Field label={tr("نبّهني إذا تغيّر سعر مادة أكتر من %", "Alert me when an ingredient price moves more than %")} htmlFor="c-a">
           <NumInput id="c-a" value={c.priceAlertPct} onChange={(v) => setC({ ...c, priceAlertPct: v })} />
         </Field>
-      </Section>
-
-      <Section
-        title={tr("برنامج الولاء", "Loyalty")}
-        hint={tr("مثلاً: كل 100 قطعة بالشهر → 5 مجاناً.", "e.g. every 100 items in a month → 5 free.")}
-        can={edit}
-        busy={loy.busy}
-        onSave={async () => after(await loy.run(() => put("/system/settings/loyalty", { enabled: l.enabled, buyQty: Math.max(1, Math.round(num(l.buyQty) || 1)), freeQty: Math.max(1, Math.round(num(l.freeQty) || 1)) })))}
-      >
-        <Check checked={l.enabled} onChange={(v) => setL({ ...l, enabled: v })}>
-          {tr("مفعّل", "On")}
-        </Check>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={tr("كل كم قطعة", "Every … items")} htmlFor="l-b">
-            <NumInput id="l-b" step="1" value={l.buyQty} onChange={(v) => setL({ ...l, buyQty: v })} />
-          </Field>
-          <Field label={tr("كم مجاناً", "… free")} htmlFor="l-f">
-            <NumInput id="l-f" step="1" value={l.freeQty} onChange={(v) => setL({ ...l, freeQty: v })} />
-          </Field>
-        </div>
       </Section>
 
       <section className="card">

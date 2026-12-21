@@ -15,14 +15,13 @@ import { pendingCount, syncNow } from "../services/sync.js";
 
 export const systemRouter = Router();
 
-/** Settings every screen needs: currency, loyalty rule, delivery fee, printing sizes. */
+/** Settings every screen needs: currency, delivery fee, printing sizes. */
 systemRouter.get(
   "/app-settings",
   requireAuth,
-  h((_req, res) => res.json({ display: moneyDisplay(), defaultCurrency: getSetting("currency.default"), loyalty: getSetting("loyalty"), orders: getSetting("orders"), costing: getSetting("costing"), printing: getSetting("printing"), business: getSetting("business") })),
+  h((_req, res) => res.json({ display: moneyDisplay(), defaultCurrency: getSetting("currency.default"), orders: getSetting("orders"), costing: getSetting("costing"), printing: getSetting("printing"), business: getSetting("business") })),
 );
 
-const loyaltySchema = z.object({ enabled: z.boolean(), buyQty: z.number().int().min(1).max(10_000), freeQty: z.number().int().min(1).max(1000) });
 const ordersSchema = z.object({
   defaultDeliveryFee: z.number().min(0),
   allowStacking: z.boolean(),
@@ -55,7 +54,6 @@ const printingSchema = z.object({
 });
 
 for (const [key, schema] of [
-  ["loyalty", loyaltySchema],
   ["orders", ordersSchema],
   ["printing", printingSchema],
   ["costing", costingSchema],

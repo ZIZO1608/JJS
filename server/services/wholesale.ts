@@ -76,7 +76,7 @@ export function createReturn(tx: Q, input: ReturnInput, userId: string) {
     currency = o.currency;
     rate = o.fxRate;
     clientId = clientId ?? o.clientId;
-    // Credit what the client really paid: free units (loyalty, subscription) are worth nothing,
+    // Credit what the client really paid: free units (subscription, gifts) are worth nothing,
     // and the % or amount discount is shared over the paid units only.
     const oLines = tx.select().from(orderLines).where(eq(orderLines.orderId, o.id)).all();
     // Discounts given on single items stay on their own line.
@@ -109,7 +109,7 @@ export function createReturn(tx: Q, input: ReturnInput, userId: string) {
       priceOf.set(l.productId, { unit: l.unitPrice, costUsd: l.unitCostUsd, nameAr: l.nameAr, nameEn: l.nameEn });
   } else {
     // A return with no invoice: priced at what this client pays today.
-    const q = priceOrder(tx, { clientId, type: "normal", fulfilment: "pickup", useLoyalty: false, lines: input.lines.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: [] })) });
+    const q = priceOrder(tx, { clientId, type: "normal", fulfilment: "pickup", lines: input.lines.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: [] })) });
     currency = q.currency;
     rate = q.rate;
     q.lines.forEach((l) => priceOf.set(l.productId, { unit: roundMoney(l.unitPrice * (1 - q.discountPct / 100), currency), costUsd: recipeCostUsd(tx, { productId: l.productId }), nameAr: l.nameAr, nameEn: l.nameEn }));
@@ -157,7 +157,7 @@ export function deliverConsignment(tx: Q, input: { clientId: string; repId?: str
   const client = tx.select().from(clients).where(and(eq(clients.id, input.clientId), isNull(clients.deletedAt))).get();
   if (!client) throw new HttpError(400, "client_unavailable", "Choose an active client.");
   // Agreed price = what this client pays today, after their discount.
-  const q = priceOrder(tx, { clientId: client.id, type: "normal", fulfilment: "delivery", useLoyalty: false, lines: input.lines.map((l) => ({ ...l, optionIds: [] })) });
+  const q = priceOrder(tx, { clientId: client.id, type: "normal", fulfilment: "delivery", lines: input.lines.map((l) => ({ ...l, optionIds: [] })) });
   const id = newId();
   const number = nextNumber(tx, consignments, consignments.number);
   const ctx = { userId, date, refType: "consignment", refId: id };

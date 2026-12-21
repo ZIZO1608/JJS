@@ -53,14 +53,12 @@ export interface Quote {
   orderDiscount: number;
   freeItems: number;
   subFree: number;
-  loyaltyFree: number;
   taxes: AppliedTax[];
   taxTotal: number;
   deliveryFee: number;
   total: number;
   totalUsd: number;
   itemsCount: number;
-  loyalty: { enabled: boolean; buyQty: number; freeQty: number; count: number; progress: number; available: number } | null;
   subscription: { planNameAr: string; planNameEn: string; availableIncluded: number; endDate: string } | null;
   /** Automatic offers: the ones reached (money off, gifts to pick) and the ones close. */
   promos?: Promos;
@@ -341,7 +339,6 @@ export function NewOrderPage() {
   const [methodId, setMethodId] = useState<string | null>(null);
   const [manualPct, setManualPct] = useState("");
   const [manualMode, setManualMode] = useState<DiscountMode>("pct");
-  const [useLoyalty, setUseLoyalty] = useState(true);
   const [note, setNote] = useState("");
   const [paidNow, setPaidNow] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -417,12 +414,11 @@ export function NewOrderPage() {
       methodId: noPay ? null : methodId,
       ...(can("orders", "edit") && !noPay && manualPct !== "" && num(manualPct) > 0 ? (manualMode === "pct" ? { manualDiscountPct: Math.min(100, num(manualPct)) } : { manualDiscountAmount: fromTyped(num(manualPct), orderCur) }) : {}),
       ...(paidValue !== null ? { paidAmount: paidValue } : {}),
-      useLoyalty,
       note: note.trim() || undefined,
       lines: cart.map((l) => ({ productId: l.productId, qty: l.qty, optionIds: l.optionIds, ...(canDiscount && l.discount ? { discount: l.discount } : {}) })),
       gifts,
     }),
-    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, useLoyalty, note, cart, gifts, can, noPay, paidValue, canDiscount, orderCur],
+    [who, clientId, employeeId, fulfilment, fee, assignedTo, methodId, manualPct, manualMode, note, cart, gifts, can, noPay, paidValue, canDiscount, orderCur],
   );
   const quoteSeq = useRef(0);
   useEffect(() => {
@@ -506,7 +502,6 @@ export function NewOrderPage() {
     setFee("");
     setAssignedTo("");
     setManualPct("");
-    setUseLoyalty(true);
     setNote("");
     setPaidNow("");
     setQuote(null);
@@ -762,17 +757,6 @@ export function NewOrderPage() {
         <p className="mt-1 text-sm text-muted">
           {pick({ nameAr: quote.subscription.planNameAr, nameEn: quote.subscription.planNameEn })}: {tr("باقي", "left")}{" "}
           <span className="num">{quote.subscription.availableIncluded}</span> {tr("قطعة ضمن الاشتراك", "included items")}
-        </p>
-      )}
-      {quote?.loyalty?.enabled && who === "client" && (
-        <p className="mt-1 text-sm text-muted">
-          {tr("الولاء", "Loyalty")}: <span className="num">{quote.loyalty.progress}</span>/<span className="num">{quote.loyalty.buyQty}</span>
-          {quote.loyalty.available > 0 && (
-            <span className="text-good">
-              {" "}
-              · {tr("متاح مجاناً", "free available")}: <span className="num">{quote.loyalty.available}</span>
-            </span>
-          )}
         </p>
       )}
       {quoteErr && <p className="mt-2 text-sm text-bad">{quoteErr}</p>}
@@ -1091,14 +1075,8 @@ export function NewOrderPage() {
               </div>
             )}
 
-            {(can("orders", "edit") || (quote?.loyalty?.enabled && (quote.loyalty.available > 0 || quote.loyaltyFree > 0))) && !noPay && (
+            {can("orders", "edit") && !noPay && (
               <div className="card grid gap-3">
-                {quote?.loyalty?.enabled && (quote.loyalty.available > 0 || quote.loyaltyFree > 0) && (
-                  <label className="inline-flex items-center gap-2">
-                    <input type="checkbox" className="h-5 w-5 accent-ink" checked={useLoyalty} onChange={(e) => setUseLoyalty(e.target.checked)} />
-                    {tr("استعمل القطع المجانية من الولاء", "Use free items from loyalty")} (<span className="num">{quote.loyalty.available + quote.loyaltyFree}</span>)
-                  </label>
-                )}
                 {can("orders", "edit") && (
                   <Field
                     label={tr("خصم على كامل الطلب", "Discount on the whole order")}

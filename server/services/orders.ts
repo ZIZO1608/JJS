@@ -24,7 +24,7 @@ import {
 import { getSetting } from "../lib/settings.js";
 import { assertDayOpen, saleCurrency, convert, localDate, nextNumber, rateFor, roundMoney, round4, toUsd, type Q } from "../lib/biz.js";
 import { HttpError, newId, nowIso } from "../lib/util.js";
-import { loyaltyStatus, subscriptionStatus } from "./clients.js";
+import { subscriptionStatus } from "./clients.js";
 import { addBoxMove, addClientMove, boxBalance, clientBalanceUsd, getMethod, openClientCharges, systemBox } from "./money.js";
 import { notifyStaff } from "./notifications.js";
 import { evaluatePromotions, type GiftChoice, type GiftInput, type Promotions } from "./promotions.js";
@@ -42,7 +42,6 @@ export interface OrderInput {
   manualDiscountPct?: number;
   /** A fixed amount off, in the order currency. Used instead of the percentage when above 0. */
   manualDiscountAmount?: number;
-  useLoyalty?: boolean;
   note?: string;
   /** Paid now, in the order currency. Less than the total → the rest goes on the client's account. */
   paidAmount?: number | null;
@@ -173,28 +172,20 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
   let itemsCount = lines.reduce((s, l) => s + l.qty, 0);
   const reasons: string[] = [];
 
-  // Free items: subscription allowance first, then loyalty rewards, on the cheapest units.
+  // Free items from the subscription allowance, on the cheapest units.
   let subFree = 0;
-  let loyaltyFree = 0;
   const agreed = !!opts.presetPrices;
   const sub = client && input.type === "normal" && !agreed ? subscriptionStatus(tx, client.id, date) : null;
-  const loyalty = client && input.type === "normal" && !agreed ? loyaltyStatus(tx, client.id, date) : null;
   if (input.type === "normal" && !agreed) {
     let subLeft = sub?.availableIncluded ?? 0;
-    let loyLeft = input.useLoyalty === false ? 0 : (loyalty?.available ?? 0);
     const units = lines.flatMap((l, idx) => Array.from({ length: l.qty }, () => ({ idx, price: l.unitPrice }))).sort((a, b) => a.price - b.price);
     for (const u of units) {
-      if (subLeft > 0) {
-        subLeft--;
-        subFree++;
-      } else if (loyLeft > 0) {
-        loyLeft--;
-        loyaltyFree++;
-      } else break;
+      if (subLeft <= 0) break;
+      subLeft--;
+      subFree++;
       lines[u.idx]!.freeQty++;
     }
     if (subFree) reasons.push(`subscription:${subFree}`);
-    if (loyaltyFree) reasons.push(`loyalty:${loyaltyFree}`);
   }
   const freeValue = roundMoney(lines.reduce((s, l) => s + l.freeQty * l.unitPrice, 0), currency);
 
@@ -358,9 +349,8 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     lineDiscount,
     /** Off the whole order (not items, not free pieces). */
     orderDiscount: offDiscountable,
-    freeItems: subFree + loyaltyFree + giftFree,
+    freeItems: subFree + giftFree,
     subFree,
-    loyaltyFree,
     giftFree,
     giftValue,
     taxes: appliedTaxes,
@@ -371,7 +361,6 @@ export function priceOrder(tx: Q, input: OrderInput, date = localDate(), opts: O
     itemsCount,
     volume,
     promos,
-    loyalty,
     subscription: sub ? { planNameAr: sub.plan.nameAr, planNameEn: sub.plan.nameEn, availableIncluded: sub.availableIncluded, endDate: sub.endDate } : null,
   };
 }
@@ -457,7 +446,6 @@ export function createOrder(tx: Q, input: OrderInput, userId: string, opts: Orde
       costUsd: round4(costUsd),
       itemsCount: priced.itemsCount,
       freeItems: priced.freeItems,
-      loyaltyFree: priced.loyaltyFree,
       subFree: priced.subFree,
       note: input.note ?? "",
       userId,
