@@ -72,7 +72,7 @@ function InstallCard() {
       <button onClick={() => void install()} className="flex items-center gap-4 rounded-3xl bg-ink p-4 text-start text-bg transition-transform active:scale-[0.98]">
         <img src="/icon-192.png" alt="" className="h-14 w-14 shrink-0 rounded-2xl bg-white p-1" />
         <span className="min-w-0 flex-1">
-          <span className="block font-bold"><G n="install" className="text-brand" /> {tr("ثبّت تطبيق JJ's", "Install the JJ's app")}</span>
+          <span className="block font-bold">{tr("ثبّت تطبيق JJ's", "Install the JJ's app")}</span>
           <span className="block text-sm opacity-75">{tr("أيقونة على هاتفك أو الكمبيوتر، واطلب بضغطة واحدة", "An icon on your phone or computer — order in one tap")}</span>
         </span>
         <span className="rounded-full bg-brand px-3.5 py-2 text-sm font-bold text-white">{tr("تثبيت", "Install")}</span>
@@ -117,7 +117,7 @@ export function HomePage() {
 
       {/* greeting + balance */}
       <section className="portal-hero relative overflow-hidden rounded-3xl p-5 text-white shadow-lg shadow-brand/20">
-        <div className="text-sm text-white/80">{greet} <G n="wave" /></div>
+        <div className="text-sm text-white/90">{greet} <G n="wave" /></div>
         <div className="mt-0.5 truncate text-2xl font-bold">{data.client.name}</div>
         <div className="mt-5 flex items-end justify-between gap-3">
           <div>
