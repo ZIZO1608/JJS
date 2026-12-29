@@ -136,10 +136,22 @@ const lineSchema = z.object({
   locationId: z.string().min(1).optional(),
   expiresAt: z.string().nullable().optional(),
 });
+/** Bought by value only ("lettuce, 50,000"): nothing enters stock. Either a listed material or a typed name. */
+const extraSchema = z
+  .object({
+    itemId: z.string().min(1).nullable().default(null),
+    name: z.string().trim().max(80).default(""),
+    /** Free text such as "13 bags"; only shown, never counted. */
+    qtyNote: z.string().trim().max(40).default(""),
+    amount: z.number().positive().max(10_000_000_000),
+  })
+  .refine((x) => x.itemId || x.name, { message: "Write what was bought.", path: ["name"] });
+type Extra = z.infer<typeof extraSchema>;
 const purchaseSchema = z.object({
   supplierId: z.string().nullable().optional(),
   currency: z.enum(["USD", "SYP"]),
-  lines: z.array(lineSchema).min(1).max(100),
+  lines: z.array(lineSchema).max(100).default([]),
+  extras: z.array(extraSchema).max(100).default([]),
   paid: z.number().min(0).default(0),
   boxId: z.string().nullable().optional(),
   note: z.string().max(300).default(""),
@@ -149,7 +161,7 @@ const purchaseSchema = z.object({
   transport: z.number().min(0).default(0),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   photo: z.string().max(1_500_000).default(""),
-});
+}).refine((p) => p.lines.length + p.extras.length > 0, { message: "Add at least one item.", path: ["lines"] });
 
 const outOf = (id: string) => {
   const p = db.select({ p: purchases, supplierName: suppliers.name }).from(purchases).leftJoin(suppliers, eq(purchases.supplierId, suppliers.id)).where(eq(purchases.id, id)).get();
@@ -161,7 +173,8 @@ const outOf = (id: string) => {
     .innerJoin(locations, eq(purchaseLines.locationId, locations.id))
     .where(eq(purchaseLines.purchaseId, id))
     .all();
-  return { ...p.p, supplierName: p.supplierName, due: round4(p.p.total - p.p.paid), lines: lines.map((l) => ({ ...l.line, nameAr: l.nameAr, nameEn: l.nameEn, unitCode: l.unitCode, location: { nameAr: l.locAr, nameEn: l.locEn } })) };
+  const { extrasJson, ...purchase } = p.p;
+  return { ...purchase, extras: JSON.parse(extrasJson) as Extra[], supplierName: p.supplierName, due: round4(p.p.total - p.p.paid), lines: lines.map((l) => ({ ...l.line, nameAr: l.nameAr, nameEn: l.nameEn, unitCode: l.unitCode, location: { nameAr: l.locAr, nameEn: l.locEn } })) };
 };
 
 purchasingRouter.get(
@@ -178,7 +191,7 @@ purchasingRouter.get(
       .limit(500)
       .all();
     const today = localDate();
-    res.json({ rows: rows.map((r) => ({ ...r.p, photo: r.p.photo ? "yes" : "", supplierName: r.supplierName, due: round4(r.p.total - r.p.paid), late: r.p.total - r.p.paid > 0.001 && !!r.p.dueDate && r.p.dueDate < today })) });
+    res.json({ rows: rows.map(({ p: { extrasJson, ...p }, supplierName }) => ({ p, supplierName, extraNames: (JSON.parse(extrasJson) as Extra[]).map((x) => x.name) })).map((r) => ({ ...r.p, extraNames: r.extraNames, photo: r.p.photo ? "yes" : "", supplierName: r.supplierName, due: round4(r.p.total - r.p.paid), late: r.p.total - r.p.paid > 0.001 && !!r.p.dueDate && r.p.dueDate < today })) });
   }),
 );
 
@@ -213,7 +226,7 @@ purchasingRouter.post(
       const date = localDate();
       assertDayOpen(tx, date);
       const rate = rateFor(body.currency);
-      const linesValue = body.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+      const linesValue = body.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0) + body.extras.reduce((s, x) => s + x.amount, 0);
       if (body.discount > linesValue + 0.001) throw new HttpError(400, "discount_too_big", "The discount is more than the invoice.");
       const total = roundMoney(linesValue - body.discount + body.transport, body.currency);
       if (body.paid > total + 0.001) throw new HttpError(400, "overpaid", "The paid amount is more than the total.");
@@ -221,12 +234,20 @@ purchasingRouter.post(
       const supplier = body.supplierId ? tx.select().from(suppliers).where(eq(suppliers.id, body.supplierId)).get() : null;
       const dueDate = body.dueDate ?? (supplier?.paymentTermsDays ? (() => { const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + supplier.paymentTermsDays); return localDate(d); })() : null);
       const number = nextNumber(tx, purchases, purchases.number);
-      tx.insert(purchases)
-        .values({ id, number, supplierId: body.supplierId ?? null, date, currency: body.currency, fxRate: rate, total, totalUsd: round4(toUsd(total, body.currency, rate)), paid: body.paid, paidFromBoxId: body.boxId ?? null, note: body.note, userId: req.user!.id, supplierRef: body.supplierRef, discount: body.discount, transport: body.transport, dueDate, photo: body.photo })
-        .run();
-      const ctx = { userId: req.user!.id, date, refType: "purchase", refId: id };
       // Real cost of each line: its share of the discount and of the transport.
       const factor = linesValue > 0 ? (linesValue - body.discount + body.transport) / linesValue : 1;
+      let directUsd = 0;
+      const extras = body.extras.map((x): Extra => {
+        const item = x.itemId ? tx.select().from(items).where(and(eq(items.id, x.itemId), isNull(items.deletedAt))).get() : null;
+        if (x.itemId && !item) throw new HttpError(400, "item_not_found", "A line uses an item that does not exist.");
+        // A material with a known cost is already charged by the recipes when it sells: counting it here too would double it.
+        if (!item || !(item.avgCostUsd > 0)) directUsd += toUsd(x.amount * factor, body.currency, rate);
+        return { ...x, name: item ? item.nameAr || item.nameEn : x.name };
+      });
+      tx.insert(purchases)
+        .values({ id, number, supplierId: body.supplierId ?? null, date, currency: body.currency, fxRate: rate, total, totalUsd: round4(toUsd(total, body.currency, rate)), paid: body.paid, paidFromBoxId: body.boxId ?? null, note: body.note, userId: req.user!.id, supplierRef: body.supplierRef, discount: body.discount, transport: body.transport, dueDate, photo: body.photo, extrasJson: JSON.stringify(extras), directUsd: round4(directUsd) })
+        .run();
+      const ctx = { userId: req.user!.id, date, refType: "purchase", refId: id };
       const alertPct = getSetting("costing").priceAlertPct;
       for (const l of body.lines) {
         const item = tx.select().from(items).where(and(eq(items.id, l.itemId), isNull(items.deletedAt))).get();
@@ -246,7 +267,7 @@ purchasingRouter.post(
         if (body.supplierId && !item.supplierId) tx.update(items).set({ supplierId: body.supplierId }).where(eq(items.id, item.id)).run();
       }
       if (body.paid > 0 && body.boxId) payFromBox(tx, { boxId: body.boxId, type: "purchase", amount: -body.paid, currency: body.currency, rate, refType: "purchase", refId: id, note: `Purchase #${number}`, userId: req.user!.id, date });
-      writeAudit(tx, { userId: req.user!.id, action: "create", entity: "purchase", entityId: id, after: { number, total, currency: body.currency, lines: body.lines.length, paid: body.paid } });
+      writeAudit(tx, { userId: req.user!.id, action: "create", entity: "purchase", entityId: id, after: { number, total, currency: body.currency, lines: body.lines.length + body.extras.length, paid: body.paid } });
     });
     res.status(201).json({ purchase: outOf(id) });
   }),

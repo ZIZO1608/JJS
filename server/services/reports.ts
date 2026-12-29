@@ -159,6 +159,9 @@ export function periodReport(tx: Q, from: string, to: string) {
     .where(and(gte(expenses.date, from), lte(expenses.date, to), isNull(expenses.deletedAt)))
     .groupBy(expenses.categoryId)
     .all();
+  // Things bought by value only never enter stock, so no sale charges them: they are a cost of the day they were bought.
+  const direct = tx.select({ n: count(), usd: sql<number>`coalesce(sum(${purchases.directUsd}),0)` }).from(purchases).where(and(isNull(purchases.deletedAt), sql`${purchases.directUsd} > 0`, gte(purchases.date, from), lte(purchases.date, to))).get()!;
+  if (direct.n) exp.push({ categoryId: "direct_purchases", nameAr: "مشتريات بلا مخزون", nameEn: "Purchases not kept in stock", usd: direct.usd, n: direct.n });
   const expensesUsd = round4(exp.reduce((s, e) => s + e.usd, 0));
 
   const wasteRows = tx

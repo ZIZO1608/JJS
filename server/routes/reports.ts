@@ -192,8 +192,8 @@ reportsRouter.get(
       for (const r of list) rows.push([`R${r.r.number}`, r.r.businessDate, r.client ?? "", r.r.total, r.r.currency, r.r.totalUsd, r.r.settlement, r.r.note]);
     } else if (kind === "purchases") {
       const list = db.select({ p: purchases, sup: suppliers.name }).from(purchases).leftJoin(suppliers, eq(purchases.supplierId, suppliers.id)).where(and(gte(purchases.date, q.from), lte(purchases.date, q.to), isNull(purchases.deletedAt))).orderBy(asc(purchases.number)).all();
-      rows = [["Number", "Date", "Supplier", "Supplier invoice", "Discount", "Transport", "Total", "Currency", "Total USD", "Paid", "Remaining", "Due date"]];
-      for (const r of list) rows.push([r.p.number, r.p.date, r.sup ?? "", r.p.supplierRef, r.p.discount, r.p.transport, r.p.total, r.p.currency, r.p.totalUsd, r.p.paid, Math.round((r.p.total - r.p.paid) * 100) / 100, r.p.dueDate]);
+      rows = [["Number", "Date", "Supplier", "Supplier invoice", "Discount", "Transport", "Total", "Currency", "Total USD", "Paid", "Remaining", "Due date", "Bought without stock", "Counted as expense USD"]];
+      for (const r of list) rows.push([r.p.number, r.p.date, r.sup ?? "", r.p.supplierRef, r.p.discount, r.p.transport, r.p.total, r.p.currency, r.p.totalUsd, r.p.paid, Math.round((r.p.total - r.p.paid) * 100) / 100, r.p.dueDate, (JSON.parse(r.p.extrasJson) as { name: string }[]).map((x) => x.name).join(" / "), r.p.directUsd]);
     } else if (kind === "supplier-debts") {
       rows = [["Supplier", "Owed USD", "Overdue USD", "Open invoices"]];
       for (const s of db.select().from(suppliers).where(isNull(suppliers.deletedAt)).all()) {

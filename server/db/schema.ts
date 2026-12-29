@@ -323,6 +323,10 @@ export const purchases = sqliteTable(
     photo: text("photo").notNull().default(""),
     note: text("note").notNull().default(""),
     userId: text("user_id").references(() => users.id),
+    /** Things bought by value only (no stock): [{ itemId, name, qtyNote, amount }], in the invoice currency. */
+    extrasJson: text("extras_json").notNull().default("[]"),
+    /** The part of `extrasJson` that is a cost of the day, because no sale will ever charge it. */
+    directUsd: real("direct_usd").notNull().default(0),
   },
   (t) => [uniqueIndex("purchases_number_uq").on(t.number), index("purchases_date_idx").on(t.date)],
 );

@@ -47,9 +47,11 @@ interface PurchaseRow {
   discount: number;
   transport: number;
   note: string;
+  extraNames?: string[];
 }
 interface PurchaseDetail extends PurchaseRow {
   lines: { id: string; itemId: string; nameAr: string; nameEn: string; unitCode: string; qty: number; unitPrice: number }[];
+  extras: { itemId: string | null; name: string; qtyNote: string; amount: number }[];
 }
 
 /** Shrink a photo of an invoice to a JPEG data URL (≤1600 px, ≲1 MB). */
@@ -228,6 +230,16 @@ function DetailDialog({ id, onClose, onPay }: { id: string; onClose: () => void;
                   <td className="td num ltr">× {money(l.unitPrice, p.currency, lang)}</td>
                 </tr>
               ))}
+              {p.extras.map((x, i) => (
+                <tr key={`x${i}`}>
+                  <td className="td">
+                    {x.name}
+                    <span className="block text-xs text-faint">{tr("ما دخلت المخزون", "Not added to stock")}</span>
+                  </td>
+                  <td className="td">{x.qtyNote || "—"}</td>
+                  <td className="td num ltr">{money(x.amount, p.currency, lang)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
           <div className="grid justify-end gap-1 text-end">
@@ -293,7 +305,7 @@ function ListTab() {
         rows={list.data.rows}
         rowKey={(r) => r.id}
         onRowClick={(r) => setOpen(r.id)}
-        searchText={(r) => `${r.number} ${r.supplierName ?? ""} ${r.supplierRef}`}
+        searchText={(r) => `${r.number} ${r.supplierName ?? ""} ${r.supplierRef} ${(r.extraNames ?? []).join(" ")}`}
         columns={[
           { key: "n", header: "#", render: (r) => <span className="num">{r.number}</span>, sortValue: (r) => r.number },
           { key: "d", header: tr("التاريخ", "Date"), render: (r) => fmtDate(r.date), sortValue: (r) => r.date },
@@ -333,17 +345,26 @@ function ListTab() {
 }
 
 /* ---------- new purchase ---------- */
+/** The picker's choice for something that is not in the materials list. */
+const FREE = "__free__";
 interface Line {
+  /** A material, or FREE when its name is typed. */
   itemId: string;
+  name: string;
+  /** Free lines only: "13 bags", or nothing. */
+  qtyNote: string;
   qty: string;
   inPacks: boolean;
   /** What was typed: the price of one unit (or pack), or the line's total, as `priceMode` says. */
   unitPrice: string;
   priceMode: CostMode;
 }
-const emptyLine = (): Line => ({ itemId: "", qty: "", inPacks: false, unitPrice: "", priceMode: "unit" });
+const emptyLine = (): Line => ({ itemId: "", name: "", qtyNote: "", qty: "", inPacks: false, unitPrice: "", priceMode: "unit" });
 /** The line's price per unit (or per pack when bought in packs). */
 const lineUnitPrice = (l: Line) => unitCostFrom(l.priceMode, l.unitPrice, num(l.qty) || 0);
+/** Bought by value only: a typed name, or a material with a total price and no quantity. Stays out of stock. */
+const isExtra = (l: Line) => l.itemId === FREE || (!!l.itemId && l.priceMode === "total" && l.qty.trim() === "");
+const extraReady = (l: Line) => isExtra(l) && num(l.unitPrice) > 0 && (l.itemId !== FREE || !!l.name.trim());
 
 function NewTab() {
   const { tr, pick, lang, err } = useI18n();
@@ -364,7 +385,11 @@ function NewTab() {
   // The server keeps the amount, so a percentage becomes money here.
   const discountValue = discountRead.pct > 0 ? Math.round(sub * discountRead.pct) / 100 : discountRead.amount;
   const total = Math.max(0, sub - discountValue + (num(f.transport) || 0));
-  const valid = lines.filter((l) => l.itemId && num(l.qty) > 0 && l.unitPrice !== "" && !Number.isNaN(lineUnitPrice(l)));
+  const extras = lines.filter(extraReady);
+  const valid = lines.filter((l) => l.itemId && !isExtra(l) && num(l.qty) > 0 && l.unitPrice !== "" && !Number.isNaN(lineUnitPrice(l)));
+  const ready = valid.length + extras.length;
+  /** A line somebody started but did not finish: saving would drop it silently, so the button waits. */
+  const unfinished = lines.some((l) => (l.itemId || l.name || l.qty || l.unitPrice) && !valid.includes(l) && !extras.includes(l));
   const setLine = (i: number, p: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const fx = useData<{ rate: number | null }>("/fx/current");
   /** The material's current cost as a starting price, per unit or per pack, in this invoice's currency. */
@@ -393,6 +418,7 @@ function NewTab() {
         note: f.note,
         photo: f.photo,
         lines: valid.map((l) => ({ itemId: l.itemId, qty: num(l.qty), inPacks: l.inPacks, unitPrice: lineUnitPrice(l) })),
+        extras: extras.map((l) => (l.itemId === FREE ? { name: l.name.trim(), qtyNote: l.qtyNote.trim(), amount: num(l.unitPrice) } : { itemId: l.itemId, amount: num(l.unitPrice) })),
       });
       toast(tr(`انحفظت فاتورة الشراء #${r.purchase.number}`, `Purchase #${r.purchase.number} saved`));
       nav("/purchasing/list");
@@ -431,21 +457,39 @@ function NewTab() {
         {lines.map((l, i) => {
           const it = byId.get(l.itemId);
           const pack = it?.packSize && it.packSize > 0 ? it : null;
+          const free = l.itemId === FREE;
           return (
             <div key={i} className="grid gap-2 rounded-xl border border-line p-3 md:grid-cols-[2fr_1fr_2fr_auto] md:items-end">
               <Field label={tr("المادة", "Item")} htmlFor={`np-i${i}`}>
-                <Select id={`np-i${i}`} value={l.itemId} onChange={(e) => setLine(i, { itemId: e.target.value, inPacks: false, unitPrice: repriced(l, byId.get(e.target.value), false) })}>
+                <Select id={`np-i${i}`} value={l.itemId} onChange={(e) => {
+                    const id = e.target.value;
+                    if (id === FREE) setLine(i, { itemId: id, inPacks: false, qty: "", priceMode: "total", unitPrice: l.priceMode === "total" ? l.unitPrice : "" });
+                    else setLine(i, { itemId: id, name: "", qtyNote: "", inPacks: false, unitPrice: repriced(l, byId.get(id), false) });
+                  }}>
                   <option value="">—</option>
+                  <option value={FREE} data-always>{tr("+ مادة مش بالقائمة (اكتب اسمها)", "+ Not in the list (type its name)")}</option>
                   {itemList.map((x) => (
                     <option key={x.id} value={x.id}>
                       {pick(x)}
                     </option>
                   ))}
                 </Select>
+                {free && <TextInput id={`np-x${i}`} className="mt-2" maxLength={80} autoFocus aria-label={tr("اسم المادة", "Item name")} placeholder={tr("شو اشتريت؟ مثلاً: خس", "What did you buy? e.g. lettuce")} value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} />}
               </Field>
-              <Field label={tr("الكمية", "Qty")} htmlFor={`np-q${i}`} hint={pack ? undefined : it ? unitOf(it.unitCode, lang) : undefined}>
-                <NumInput id={`np-q${i}`} value={l.qty} onChange={(v) => setLine(i, { qty: v })} />
-              </Field>
+              {free ? (
+                <Field label={tr("الكمية (اختياري)", "Qty (optional)")} htmlFor={`np-q${i}`}>
+                  <TextInput id={`np-q${i}`} maxLength={40} placeholder={tr("مثلاً: 13 كيس", "e.g. 13 bags")} value={l.qtyNote} onChange={(e) => setLine(i, { qtyNote: e.target.value })} />
+                </Field>
+              ) : (
+                <Field label={tr("الكمية", "Qty")} htmlFor={`np-q${i}`} hint={it && !pack ? unitOf(it.unitCode, lang) : undefined}>
+                  <NumInput id={`np-q${i}`} value={l.qty} onChange={(v) => setLine(i, { qty: v })} />
+                </Field>
+              )}
+              {free ? (
+                <Field label={tr("المبلغ", "Amount")} htmlFor={`np-p${i}`}>
+                  <NumInput id={`np-p${i}`} value={l.unitPrice} onChange={(v) => setLine(i, { unitPrice: v })} placeholder="0" />
+                </Field>
+              ) : (
               <Field label={tr("السعر", "Price")} htmlFor={`np-p${i}`}>
                 <CostInput
                   id={`np-p${i}`}
@@ -457,9 +501,11 @@ function NewTab() {
                   onChange={(m, v) => setLine(i, { priceMode: m, unitPrice: v })}
                 />
               </Field>
+              )}
               <button className="btn btn-ghost btn-danger px-2 py-2" aria-label={tr("حذف السطر", "Remove line")} onClick={() => setLines(lines.length > 1 ? lines.filter((_, j) => j !== i) : [emptyLine()])}>
                 <G n="x" />
               </button>
+              {extraReady(l) && <p className="text-xs text-muted md:col-span-4">{tr("بتنحسب بالفاتورة بالمبلغ بس، وما بتدخل المخزون.", "Counted on the invoice by its amount only. It does not enter stock.")}</p>}
               {pack && (
                 <div className="md:col-span-4">
                   <Check checked={l.inPacks} onChange={(v) => setLine(i, { inPacks: v, unitPrice: repriced(l, it, v) })}>
@@ -517,10 +563,11 @@ function NewTab() {
         </div>
       </section>
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn btn-primary px-6 py-3 text-lg" disabled={busy || !valid.length || num(f.paid) > total + 0.001 || (num(f.paid) > 0 && !f.boxId)} onClick={save}>
+        <button className="btn btn-primary px-6 py-3 text-lg" disabled={busy || !ready || unfinished || num(f.paid) > total + 0.001 || (num(f.paid) > 0 && !f.boxId)} onClick={save}>
           {tr("حفظ فاتورة الشراء", "Save purchase")}
         </button>
-        {num(f.paid) < total && valid.length > 0 && <span className="text-sm text-muted">{tr(`الباقي ${money(total - (num(f.paid) || 0), f.currency, lang)} بيصير دين للمورّد`, `The remaining ${money(total - (num(f.paid) || 0), f.currency, lang)} is owed to the supplier`)}</span>}
+        {unfinished && <span className="text-sm text-warn">{tr("في سطر ناقص: كمّله أو احذفه. بلا كمية؟ اختار «السعر الإجمالي».", "A line is incomplete: finish it or remove it. No quantity? Choose “Total price”.")}</span>}
+        {(num(f.paid) || 0) < total && ready > 0 && !unfinished && <span className="text-sm text-muted">{tr(`الباقي ${money(total - (num(f.paid) || 0), f.currency, lang)} بيصير دين للمورّد`, `The remaining ${money(total - (num(f.paid) || 0), f.currency, lang)} is owed to the supplier`)}</span>}
       </div>
     </div>
   );

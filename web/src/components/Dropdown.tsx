@@ -21,9 +21,10 @@ import { useI18n } from "../lib/i18n";
 
 /**
  * Branded dropdown with the same API as a native <select>: pass <option>/<optgroup> children,
- * read e.target.value in onChange. Native select lists can't be styled, so this draws its own.
+ * read e.target.value in onChange. An option with `data-always` stays in the list whatever is searched, after the matches.
+ * Native select lists can't be styled, so this draws its own.
  */
-type Opt = { kind: "option"; value: string; label: ReactNode; text: string; disabled: boolean } | { kind: "group"; label: string };
+type Opt = { kind: "option"; value: string; label: ReactNode; text: string; disabled: boolean; always: boolean } | { kind: "group"; label: string };
 
 const textOf = (n: ReactNode): string => {
   if (n == null || typeof n === "boolean") return "";
@@ -36,14 +37,14 @@ const textOf = (n: ReactNode): string => {
 function readOptions(children: ReactNode, out: Opt[] = []): Opt[] {
   Children.forEach(children, (c) => {
     if (!isValidElement(c)) return;
-    const el = c as ReactElement<{ children?: ReactNode; value?: string | number; disabled?: boolean; label?: string }>;
+    const el = c as ReactElement<{ children?: ReactNode; value?: string | number; disabled?: boolean; label?: string; "data-always"?: boolean }>;
     if (el.type === Fragment) readOptions(el.props.children, out);
     else if (el.type === "optgroup") {
       out.push({ kind: "group", label: el.props.label ?? "" });
       readOptions(el.props.children, out);
     } else if (el.type === "option") {
       const text = textOf(el.props.children);
-      out.push({ kind: "option", value: el.props.value === undefined ? text : String(el.props.value), label: el.props.children, text, disabled: !!el.props.disabled });
+      out.push({ kind: "option", value: el.props.value === undefined ? text : String(el.props.value), label: el.props.children, text, disabled: !!el.props.disabled, always: !!el.props["data-always"] });
     }
   });
   return out;
@@ -70,7 +71,7 @@ export function Dropdown({ children, value, onChange, id, className = "", disabl
 
   const withSearch = !noSearch && items.length >= SEARCH_FROM;
   const q = query.trim().toLowerCase();
-  const shown = q ? options.filter((o) => o.kind === "option" && o.text.toLowerCase().includes(q)) : options;
+  const shown = q ? [...options.filter((o) => o.kind === "option" && !o.always && o.text.toLowerCase().includes(q)), ...options.filter((o) => o.kind === "option" && o.always)] : options;
   const pickable = shown.filter((o): o is Extract<Opt, { kind: "option" }> => o.kind === "option" && !o.disabled);
 
   const place = useCallback(() => {

@@ -1260,7 +1260,9 @@ create table if not exists public."purchases" (
   "due_date" text,
   "photo" text,
   "note" text,
-  "user_id" text
+  "user_id" text,
+  "extras_json" text,
+  "direct_usd" double precision
 );
 alter table public."purchases" add column if not exists "created_at" text;
 alter table public."purchases" add column if not exists "updated_at" text;
@@ -1282,6 +1284,8 @@ alter table public."purchases" add column if not exists "due_date" text;
 alter table public."purchases" add column if not exists "photo" text;
 alter table public."purchases" add column if not exists "note" text;
 alter table public."purchases" add column if not exists "user_id" text;
+alter table public."purchases" add column if not exists "extras_json" text;
+alter table public."purchases" add column if not exists "direct_usd" double precision;
 alter table public."purchases" enable row level security;
 
 create table if not exists public."recipes" (

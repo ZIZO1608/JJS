@@ -45,7 +45,7 @@ On first open you see **Set up JJ's ERP**: enter the business name and create th
 | Clients | Each client has a box (balance): orders on credit charge it, payments and top-ups add to it. Credit limit with optional block. Tiers (e.g. Favourite 10%), special prices, monthly subscriptions with included items, standing orders by weekday, statement print, analytics. |
 | Menu | Categories, products (code, price, allergens, photo), add-on groups with min/max and their own recipes, product recipes (ingredients + packaging). |
 | Materials | Ingredients and packaging in kg, box or piece: list with the quantity on hand and cost, add / edit, and **Receive** (quantity + total price or cost per unit). No places, batches or expiry dates: each sale takes its recipe's materials out of stock in the background. |
-| Purchasing | Suppliers, purchase invoices (each line priced as a total or per unit), paid now or later, weighted average cost. |
+| Purchasing | Suppliers, purchase invoices (each line priced as a total or per unit, or just a name and an amount for things that are not kept in stock), paid now or later, weighted average cost. |
 | Costing | Real cost and margin of every product, packaging share, ingredient prices, monthly overheads per item, prep list for tomorrow from standing orders. |
 | Expenses | Category + item dropdowns with **+ Add new**, paid from a cash box. |
 | Assets | Equipment with price and useful life: monthly depreciation (استهلاك), book value. |
