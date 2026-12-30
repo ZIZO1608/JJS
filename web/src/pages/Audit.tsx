@@ -43,6 +43,7 @@ const ENTITY_LABEL: Record<string, { ar: string; en: string }> = {
   "stock.waste": { ar: "هدر", en: "Waste" },
   "stock.transfer": { ar: "نقل مخزون", en: "Stock moved" },
   "stock.count": { ar: "جرد", en: "Stock count" },
+  "system.reset": { ar: "تصفير البيانات", en: "Data reset" },
   supplier: { ar: "مورّد", en: "Supplier" },
   purchase: { ar: "فاتورة شراء", en: "Purchase" },
   client: { ar: "زبون", en: "Client" },

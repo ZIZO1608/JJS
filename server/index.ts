@@ -11,6 +11,7 @@ import { db } from "./db/client.js";
 import { currentRate, localDate } from "./lib/biz.js";
 import { getSetting } from "./lib/settings.js";
 import { renewSubscriptions } from "./services/clients.js";
+import { resetState, runResetIfDue, startResetScheduler } from "./services/reset.js";
 import { startSyncScheduler } from "./services/sync.js";
 import { generateRecurringExpenses } from "./routes/expenses.js";
 
@@ -19,7 +20,11 @@ export async function start(port = PORT, host?: string) {
   runMigrations();
   seed();
   seedUsersFromEnv();
-  seedStudyZoneLogin();
+  // The server may have been off at midnight: catch up before anything else runs.
+  await runResetIfDue();
+  startResetScheduler();
+  // after a reset the client list starts empty: do not put this one back on every restart
+  if (resetState().status !== "done") seedStudyZoneLogin();
   startFxScheduler();
   startBackupScheduler();
   startSyncScheduler();

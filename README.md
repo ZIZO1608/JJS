@@ -74,6 +74,7 @@ On first open you see **Set up JJ's ERP**: enter the business name and create th
 | Tasting and internal use | Order type **Internal** (no money, cost recorded). |
 | The 20 reports + 3 extra | Reports: daily/monthly, P&L, product cost and margin, purchases, expenses, waste, client and supplier debts, cash flow, per shop, best and least profitable, month comparison, withdrawals, delivery cost, profit by product/client/period, price changes, shop profitability, forecast. CSV export. |
 | "Five questions at the end of the day" | Home → Your day in five answers (also on the phone dashboard and as a WhatsApp message). |
+| Start the year from zero | Settings → Backups → Reset the data (admin): pick a day; at 00:00 a checked backup is made (never cleaned up), then orders, money, stock quantities and clients are emptied. Menu, materials, suppliers, employees, users and settings stay. Runs once; more than 12 hours late it does not run. |
 | Restore a backup | Settings → Backups → Restore: applied when the app is opened again; the replaced data is kept as a backup. |
 
 ## Money rules

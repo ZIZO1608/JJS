@@ -5,6 +5,7 @@ import { restartShop } from "../../lib/restart";
 import { useAuth } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { useToast } from "../../lib/toast";
+import { ResetCard } from "./ResetCard";
 
 interface BackupFile {
   name: string;
@@ -16,7 +17,7 @@ const size = (b: number) => (b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `
 
 export function BackupsTab() {
   const { t, err, fmtDate, tr } = useI18n();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const toast = useToast();
   const [data, setData] = useState<{ folder: string; backups: BackupFile[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,12 +100,12 @@ export function BackupsTab() {
         </div>
       )}
       <p className="mb-3 text-sm text-muted">
-        {t("backups.folder")}: <span className="ltr select-all rounded bg-sunken px-1.5 py-0.5 text-ink">{data.folder}</span>
+        {t("backups.folder")}: <span className="ltr select-all break-all rounded bg-sunken px-1.5 py-0.5 text-ink">{data.folder}</span>
       </p>
       {data.backups.length === 0 ? (
         <Empty text={t("common.none")} />
       ) : (
-        <div className="card p-0">
+        <div className="card overflow-x-auto p-0">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
@@ -139,6 +140,7 @@ export function BackupsTab() {
           </table>
         </div>
       )}
+      {me?.role.systemKey === "admin" && <ResetCard />}
       {restore && (
         <Modal
           title={tr("استرجاع هالنسخة؟", "Restore this backup?")}

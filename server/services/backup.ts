@@ -23,14 +23,23 @@ export function listBackups(): BackupFile[] {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+/** The copy made before a reset is the only one with the old year in it: it is never cleaned up. */
+const isKept = (b: BackupFile) => b.name.endsWith("-before-reset.db");
+
 function prune() {
-  for (const old of listBackups().slice(BACKUPS_TO_KEEP)) fs.rmSync(path.join(BACKUP_DIR, old.name), { force: true });
+  for (const old of listBackups().filter((b) => !isKept(b)).slice(BACKUPS_TO_KEEP)) fs.rmSync(path.join(BACKUP_DIR, old.name), { force: true });
 }
 
 /** Online backup of the live database (safe while the app is running). */
-export async function createBackup(): Promise<BackupFile> {
-  const name = `jjs-${stamp(new Date())}.db`;
-  await sqlite.backup(path.join(BACKUP_DIR, name));
+export async function createBackup(tag = ""): Promise<BackupFile> {
+  const name = `jjs-${stamp(new Date())}${tag && `-${tag}`}.db`;
+  try {
+    await sqlite.backup(path.join(BACKUP_DIR, name));
+  } catch (e) {
+    // a half-written file must not look like a good backup
+    fs.rmSync(path.join(BACKUP_DIR, name), { force: true });
+    throw e;
+  }
   prune();
   const st = fs.statSync(path.join(BACKUP_DIR, name));
   return { name, sizeBytes: st.size, createdAt: st.mtime.toISOString() };

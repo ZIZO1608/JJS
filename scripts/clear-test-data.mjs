@@ -24,12 +24,12 @@ import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 
 const WIPE = [
-  "held_orders", "order_lines", "orders", "payments", "order_requests", "order_reports",
+  "held_orders", "order_promotions", "order_lines", "orders", "payments", "order_requests", "order_reports",
   "box_moves", "client_moves", "subscriptions", "subscription_requests",
   "stock_moves", "batches", "purchase_lines", "purchases", "price_changes",
   "production_runs", "consignment_lines", "consignments", "return_lines", "returns",
   "expenses", "advances", "payslips", "payroll_runs", "sales_calls",
-  "notifications", "business_days", "audit_log",
+  "notifications", "business_days", "audit_log", "undo_steps",
 ];
 
 const args = process.argv.slice(2);

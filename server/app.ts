@@ -10,6 +10,7 @@ import { errorHandler, HttpError } from "./lib/util.js";
 import { auditRouter } from "./routes/audit.js";
 import { authRouter } from "./routes/auth.js";
 import { backupsRouter } from "./routes/backups.js";
+import { resetRouter } from "./routes/reset.js";
 import { fxRouter } from "./routes/fx.js";
 import { lookupsRouter } from "./routes/lookups.js";
 import { rolesRouter } from "./routes/roles.js";
@@ -122,6 +123,7 @@ export function createApp() {
   api.use("/fx", fxRouter);
   api.use("/taxes", taxesRouter);
   api.use("/backups", backupsRouter);
+  api.use("/reset", resetRouter);
   api.use("/menu", menuRouter);
   api.use("/stock", stockRouter);
   api.use("/purchases", purchasingRouter);
