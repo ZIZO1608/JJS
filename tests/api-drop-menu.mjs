@@ -137,6 +137,31 @@ await step("public menu: only products switched on, no costs, prices follow the 
   assert.equal((await visitor("GET", `/public/menu/photo/${S.p.CLUB.id}`)).status, 404);
 });
 
+await step("public menu: bread is the first choice, options reach visitors, prices only when shown", async () => {
+  const cfg = ok(await admin("GET", "/system/public-menu"));
+  const catId = S.p.TC.categoryId;
+  const linked = S.p.TC.groupIds;
+  const bread = ok(await admin("POST", "/menu/option-groups", { nameAr: "نوع الصمون", nameEn: "Bread", minSelect: 0, maxSelect: 1 }), 201).row;
+  ok(await admin("POST", "/menu/options", { groupId: bread.id, nameAr: "صمون أبيض", nameEn: "White", priceDelta: 0, currency: "USD", sort: 0 }), 201);
+  ok(await admin("POST", "/menu/options", { groupId: bread.id, nameAr: "صمون نخالة", nameEn: "Bran", priceDelta: 0.5, currency: "USD", sort: 1 }), 201);
+  ok(await admin("PUT", "/system/public-menu", { ...cfg, enabled: true, showPrices: true, entryGroupId: bread.id }));
+  // not linked to anything on the page yet: no first choice
+  let m = ok(await visitor("GET", "/public/menu"));
+  assert.equal(m.page.entryGroupId, "");
+  assert.ok(!m.groups.some((g) => g.id === bread.id));
+  ok(await admin("PUT", `/menu/categories/${catId}/groups`, { groupIds: [...linked, bread.id] }));
+  m = ok(await visitor("GET", "/public/menu"));
+  assert.equal(m.page.entryGroupId, bread.id);
+  const g = m.groups.find((x) => x.id === bread.id);
+  assert.deepEqual(g.options.map((o) => [o.nameEn, o.priceDelta]), [["White", 0], ["Bran", 0.5]]);
+  assert.ok(m.categories.flatMap((c) => c.products).find((p) => p.id === S.p.TC.id).groupIds.includes(bread.id));
+  // orders taken without a bread (counter, consignments) still go through
+  ok(await admin("POST", "/orders", { methodId: S.m.cash.id, lines: [{ productId: S.p.TC.id, qty: 1, optionIds: [] }] }), 201);
+  ok(await admin("PUT", "/system/public-menu", { ...cfg, enabled: true, showPrices: false, entryGroupId: bread.id }));
+  m = ok(await visitor("GET", "/public/menu"));
+  assert.ok(m.groups.every((x) => x.options.every((o) => !("priceDelta" in o))), "no add-on prices when prices are hidden");
+});
+
 await step("public menu settings are checked", async () => {
   const cfg = ok(await admin("GET", "/system/public-menu"));
   assert.equal((await admin("PUT", "/system/public-menu", { ...cfg, whatsapp: "12" })).status, 400);

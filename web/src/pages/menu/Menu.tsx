@@ -247,11 +247,11 @@ function ProductDialog({ product, categories, groups, items, catGroups, onClose,
           {tr("ظاهر بالمنيو العام (صفحة /menu للناس)", "Shown on the public menu (the /menu page for everyone)")}
         </Check>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Field label={tr("وصف قصير بالمنيو (عربي)", "Short line on the menu (Arabic)")} htmlFor="p-dar" error={errors.menuDescAr}>
-            <TextInput id="p-dar" dir="rtl" maxLength={200} value={f.menuDescAr} placeholder="دجاج مشوي، خس، صوص الثوم" onChange={(e) => setF({ ...f, menuDescAr: e.target.value })} />
+          <Field label={tr("وصف قصير بالمنيو (عربي)", "Short line on the menu (Arabic)")} htmlFor="p-dar" error={errors.menuDescAr} hint={tr("افصل المكوّنات بـ / ليقدر الزبون يشيل يلي ما بدو ياه (الأول هو الأساسي وما بينشال)", "Separate ingredients with / so clients can leave some out (the first is the main one and stays)")}>
+            <TextInput id="p-dar" dir="rtl" maxLength={200} value={f.menuDescAr} placeholder="دجاج مشوي / خس / صوص الثوم" onChange={(e) => setF({ ...f, menuDescAr: e.target.value })} />
           </Field>
           <Field label={tr("وصف قصير بالمنيو (إنكليزي)", "Short line on the menu (English)")} htmlFor="p-den" error={errors.menuDescEn}>
-            <TextInput id="p-den" dir="ltr" maxLength={200} value={f.menuDescEn} placeholder="Grilled chicken, lettuce, garlic sauce" onChange={(e) => setF({ ...f, menuDescEn: e.target.value })} />
+            <TextInput id="p-den" dir="ltr" maxLength={200} value={f.menuDescEn} placeholder="Grilled chicken / lettuce / garlic sauce" onChange={(e) => setF({ ...f, menuDescEn: e.target.value })} />
           </Field>
         </div>
       </div>

@@ -91,6 +91,7 @@ const publicMenuSchema = z.object({
   instagram: z.string().trim().max(200).refine((s) => s === "" || /^https:\/\//.test(s), "Paste the full link (https://…)"),
   facebook: z.string().trim().max(200).refine((s) => s === "" || /^https:\/\//.test(s), "Paste the full link (https://…)"),
   mapUrl: z.string().trim().max(500).refine((s) => s === "" || /^https:\/\//.test(s), "Paste the full link (https://…)"),
+  entryGroupId: z.string().trim().max(80).default(""),
 });
 systemRouter.get(
   "/public-menu",

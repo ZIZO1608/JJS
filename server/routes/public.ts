@@ -1,7 +1,7 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Router } from "express";
 import { db } from "../db/client.js";
-import { categories, products } from "../db/schema.js";
+import { categories, optionGroupLinks, optionGroups, options, products } from "../db/schema.js";
 import { getSetting } from "../lib/settings.js";
 import { moneyDisplay } from "../services/fx.js";
 import { h, HttpError, notFound } from "../lib/util.js";
@@ -27,6 +27,13 @@ publicRouter.get(
       .where(and(isNull(products.deletedAt), eq(products.active, true), eq(products.showOnMenu, true)))
       .orderBy(asc(products.sort), asc(products.nameEn))
       .all();
+    const links = db.select().from(optionGroupLinks).where(isNull(optionGroupLinks.deletedAt)).all();
+    const linkedIds = [...new Set(links.map((l) => l.groupId))];
+    const opts = linkedIds.length ? db.select().from(options).where(and(inArray(options.groupId, linkedIds), isNull(options.deletedAt), eq(options.active, true))).orderBy(asc(options.sort), asc(options.nameEn)).all() : [];
+    // a group whose options are all switched off has nothing to offer
+    const groups = (linkedIds.length ? db.select().from(optionGroups).where(and(inArray(optionGroups.id, linkedIds), isNull(optionGroups.deletedAt))).orderBy(asc(optionGroups.sort)).all() : []).filter((g) => opts.some((o) => o.groupId === g.id));
+    const groupIdsOf = (p: (typeof prods)[number]) => groups.filter((g) => links.some((l) => l.groupId === g.id && (l.productId === p.id || l.categoryId === p.categoryId))).map((g) => g.id);
+    const usedGroups = new Set(prods.flatMap(groupIdsOf));
     const shown = (p: (typeof prods)[number]) => ({
       id: p.id,
       nameAr: p.nameAr,
@@ -34,6 +41,7 @@ publicRouter.get(
       descAr: p.menuDescAr,
       descEn: p.menuDescEn,
       allergens: p.allergens,
+      groupIds: groupIdsOf(p),
       photo: p.photo ? `/api/public/menu/photo/${p.id}?v=${encodeURIComponent(p.updatedAt)}` : "",
       ...(cfg.showPrices ? { price: p.price, currency: p.currency } : {}),
     });
@@ -56,7 +64,18 @@ publicRouter.get(
         instagram: cfg.instagram,
         facebook: cfg.facebook,
         mapUrl: cfg.mapUrl,
+        entryGroupId: usedGroups.has(cfg.entryGroupId) ? cfg.entryGroupId : "",
       },
+      groups: groups
+        .filter((g) => usedGroups.has(g.id))
+        .map((g) => ({
+          id: g.id,
+          nameAr: g.nameAr,
+          nameEn: g.nameEn,
+          minSelect: g.minSelect,
+          maxSelect: g.maxSelect,
+          options: opts.filter((o) => o.groupId === g.id).map((o) => ({ id: o.id, nameAr: o.nameAr, nameEn: o.nameEn, ...(cfg.showPrices ? { priceDelta: o.priceDelta, currency: o.currency } : {}) })),
+        })),
       categories: cats
         .map((c) => ({ id: c.id, nameAr: c.nameAr, nameEn: c.nameEn, products: prods.filter((p) => p.categoryId === c.id).map(shown) }))
         .filter((c) => c.products.length > 0),

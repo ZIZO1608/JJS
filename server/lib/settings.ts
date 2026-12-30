@@ -91,6 +91,8 @@ export interface PublicMenuSettings {
   instagram: string;
   facebook: string;
   mapUrl: string;
+  /** The option group (bread) whose options are the first tiles of the menu. "" = none. */
+  entryGroupId: string;
 }
 export interface SyncSettings {
   enabled: boolean;
@@ -162,6 +164,7 @@ export const SETTING_DEFAULTS: SettingsShape = {
     instagram: "",
     facebook: "",
     mapUrl: "",
+    entryGroupId: "",
   },
   sync: { enabled: false, supabaseUrl: "", serviceKey: "" },
   "sync.status": { lastRunAt: null, lastOkAt: null, lastError: null, pushed: 0 },

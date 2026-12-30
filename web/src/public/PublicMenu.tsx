@@ -1,66 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { money, setMoneyDisplay, type Currency, type MoneyDisplay } from "../lib/format";
-import { useI18n, type Lang } from "../lib/i18n";
+import { setMoneyDisplay, type MoneyDisplay } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 import { G } from "../components/Glyph";
+import { Icon, ICON, Stepper, Thumb, WaIcon } from "./bits";
+import { amountText, by, customisable, lineAmounts, lineKey, MAX_QTY, readBasket, resolveLines, saveBasket, sumAmounts, type BasketLine, type MenuData, type MenuProduct } from "./menuModel";
+import { MenuTiles, tilesOf } from "./MenuTiles";
+import { ProductSheet } from "./ProductSheet";
 
-/** What /api/public/menu sends: only the products the admin switched on, never costs. */
-interface MenuProduct {
-  id: string;
-  nameAr: string;
-  nameEn: string;
-  descAr: string;
-  descEn: string;
-  allergens: string;
-  photo: string;
-  price?: number;
-  currency?: Currency;
-}
-interface MenuData {
-  business: { nameAr: string; nameEn: string; phone: string; address: string; logo: string };
-  page: {
-    showPrices: boolean;
-    whatsapp: string;
-    heroTitleAr: string;
-    heroTitleEn: string;
-    heroSubtitleAr: string;
-    heroSubtitleEn: string;
-    aboutAr: string;
-    aboutEn: string;
-    hoursAr: string;
-    hoursEn: string;
-    instagram: string;
-    facebook: string;
-    mapUrl: string;
-  };
-  categories: { id: string; nameAr: string; nameEn: string; products: MenuProduct[] }[];
-}
-
-type Basket = Record<string, number>;
-const BASKET_KEY = "jjs.menu.basket";
-
-const readBasket = (): Basket => {
-  try {
-    const v = JSON.parse(localStorage.getItem(BASKET_KEY) ?? "{}") as unknown;
-    return v && typeof v === "object" ? (v as Basket) : {};
-  } catch {
-    return {};
-  }
-};
-const saveBasket = (b: Basket) => {
-  try {
-    localStorage.setItem(BASKET_KEY, JSON.stringify(b));
-  } catch {
-    /* private window: the basket just isn't remembered */
-  }
-};
-
-/** "Ar" or "En" field of an object, falling back to the other language when one is empty. */
-const by = (lang: Lang) => (o: object, base: string) => {
-  const r = o as Record<string, unknown>;
-  const a = String(r[`${base}Ar`] ?? "");
-  const e = String(r[`${base}En`] ?? "");
-  return lang === "ar" ? a || e : e || a;
-};
 
 function useMenu() {
   const [data, setData] = useState<MenuData | null>(null);
@@ -91,7 +37,7 @@ function useActiveSection(ids: string[]) {
   const key = ids.join(",");
   useEffect(() => {
     if (!ids.length) return;
-    setActive((a) => a || ids[0] || "");
+    setActive((a) => (ids.includes(a) ? a : (ids[0] ?? "")));
     const seen = new Map<string, boolean>();
     const io = new IntersectionObserver(
       (entries) => {
@@ -109,62 +55,6 @@ function useActiveSection(ids: string[]) {
     return () => io.disconnect();
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return active;
-}
-
-const WaIcon = ({ className = "h-5 w-5" }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.8 14.13c-.24.68-1.42 1.3-1.95 1.34-.5.05-.97.23-3.27-.68-2.77-1.09-4.52-3.92-4.66-4.1-.13-.18-1.1-1.47-1.1-2.8 0-1.34.7-2 .95-2.27.25-.27.54-.34.72-.34h.52c.17 0 .4-.06.62.47.24.55.8 1.9.87 2.04.07.14.11.3.02.48-.09.18-.14.3-.27.46-.14.16-.29.36-.41.48-.14.14-.28.28-.12.56.16.27.7 1.16 1.51 1.88 1.04.93 1.92 1.21 2.19 1.35.27.14.43.11.59-.07.16-.18.68-.79.86-1.07.18-.27.36-.23.61-.14.25.09 1.59.75 1.86.89.27.14.45.2.52.32.07.11.07.66-.17 1.34Z" />
-  </svg>
-);
-
-/** Small line icons (stroke follows the text colour). */
-const Icon = ({ d, className = "h-4 w-4" }: { d: string; className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={d} />
-  </svg>
-);
-const ICON = {
-  phone:
-    "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z",
-  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4l3 2",
-  pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
-  insta: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm5.5-9.5h.01",
-  fb: "M15 3h-2.5A4.5 4.5 0 0 0 8 7.5V10H5.5v3.5H8V21h3.5v-7.5H14l.5-3.5h-3V7.8c0-.6.4-1 1-1H15V3Z",
-  bag: "M6 7h12l1 13H5L6 7Zm3 0V6a3 3 0 0 1 6 0v1",
-  close: "M6 6l12 12M18 6 6 18",
-  minus: "M5 12h14",
-  plus: "M12 5v14M5 12h14",
-  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
-};
-
-/** − qty + : big enough to tap, and the number bumps when it changes. */
-function Stepper({ qty, onChange, tr }: { qty: number; onChange: (d: number) => void; tr: (ar: string, en: string) => string }) {
-  const btn = "grid h-8 w-8 place-items-center rounded-full bg-surface shadow-sm ring-1 ring-line transition active:scale-90 hover:text-brand";
-  return (
-    <div className="flex items-center gap-1 rounded-full bg-sunken p-1">
-      <button className={btn} aria-label={tr("أنقص", "Less")} onClick={() => onChange(-1)}>
-        <Icon d={qty === 1 ? ICON.trash : ICON.minus} />
-      </button>
-      <span key={qty} className="pm-pop w-7 text-center font-bold num" aria-live="polite">
-        {qty}
-      </span>
-      <button className={btn} aria-label={tr("زيد", "More")} onClick={() => onChange(1)}>
-        <Icon d={ICON.plus} />
-      </button>
-    </div>
-  );
-}
-
-/** Photo, or a calm tile with the first letter when there is none. */
-function Thumb({ p, name, className }: { p: MenuProduct; name: string; className: string }) {
-  if (p.photo) return <img src={p.photo} alt="" loading="lazy" className={`${className} object-cover outline outline-1 -outline-offset-1 outline-black/5`} />;
-  return (
-    <div className={`${className} relative grid place-items-center overflow-hidden bg-brand/10 text-brand`}>
-      <div className="absolute -end-6 -top-6 h-20 w-20 rounded-full bg-brand/10" />
-      <div className="absolute -bottom-8 -start-4 h-16 w-16 rounded-full bg-brand/10" />
-      <span className="relative text-3xl font-bold">{name.slice(0, 1)}</span>
-    </div>
-  );
 }
 
 const FooterLink = ({ href, icon, children, external }: { href: string; icon: ReactNode; children: ReactNode; external?: boolean }) => (
@@ -196,10 +86,30 @@ function Skeleton() {
   );
 }
 
+/** The open tile lives in the address (?show=…), so the phone's back button returns to the tiles. */
+function useShown() {
+  const read = () => new URLSearchParams(window.location.search).get("show") ?? "";
+  const [shown, setShown] = useState(read);
+  useEffect(() => {
+    const onPop = () => setShown(read());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const go = (id: string) => {
+    window.history.pushState(null, "", `${window.location.pathname}${id ? `?show=${encodeURIComponent(id)}` : ""}`);
+    setShown(id);
+    window.scrollTo({ top: 0 });
+  };
+  return [shown, go] as const;
+}
+
 export function PublicMenu() {
   const { lang, setLang, tr } = useI18n();
   const { data, state } = useMenu();
-  const [basket, setBasket] = useState<Basket>(readBasket);
+  const [basket, setBasket] = useState<BasketLine[]>(readBasket);
+  const [shown, show] = useShown();
+  /** The product being made: a new one, or a basket line being changed. */
+  const [making, setMaking] = useState<{ p: MenuProduct; line?: BasketLine } | null>(null);
   const [open, setOpen] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [who, setWho] = useState({ name: "", address: "", note: "" });
@@ -211,9 +121,13 @@ export function PublicMenu() {
     if (data) document.title = `${pickT(data.business, "name")} · ${tr("المنيو", "Menu")}`;
   }, [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const products = useMemo(() => new Map((data?.categories ?? []).flatMap((c) => c.products.map((p) => [p.id, p] as const))), [data]);
-  const catIds = useMemo(() => (data?.categories ?? []).filter((c) => c.products.length).map((c) => c.id), [data]);
-  const active = useActiveSection(catIds);
+  const tiles = useMemo(() => (data ? tilesOf(data) : []), [data]);
+  // one tile is no choice: show the products straight away
+  const tiled = tiles.length > 1;
+  const tile = tiled ? tiles.find((t) => t.id === shown) : undefined;
+  const atTiles = tiled && !tile;
+  const cats = useMemo(() => (tile ? tile.sections : atTiles ? [] : (data?.categories ?? []).filter((c) => c.products.length)), [data, tile, atTiles]);
+  const active = useActiveSection(cats.map((c) => c.id));
 
   // keep the lit chip in view on phones, where the chip row scrolls sideways
   useEffect(() => {
@@ -235,19 +149,24 @@ export function PublicMenu() {
     };
   }, [open]);
 
-  // forget items the shop has since taken off the menu
-  const lines = Object.entries(basket)
-    .filter(([id, q]) => q > 0 && products.has(id))
-    .map(([id, qty]) => ({ p: products.get(id)!, qty }));
+  // items, breads and ingredients the shop has since taken off the menu are forgotten
+  const lines = data ? resolveLines(basket, data) : [];
   const count = lines.reduce((s, l) => s + l.qty, 0);
-  const totals = lines.reduce<Partial<Record<Currency, number>>>((t, l) => {
-    if (l.p.price === undefined || !l.p.currency) return t;
-    t[l.p.currency] = (t[l.p.currency] ?? 0) + l.p.price * l.qty;
-    return t;
-  }, {});
-  const totalText = (Object.entries(totals) as [Currency, number][]).map(([c, v]) => money(v, c, lang)).join(" + ");
+  const totalText = amountText(sumAmounts(lines.map((l) => l.amounts)), lang);
 
-  const add = (id: string, d: number) => setBasket((b) => ({ ...b, [id]: Math.max(0, Math.min(99, (b[id] ?? 0) + d)) }));
+  const setQty = (key: string, qty: number) => setBasket((b) => (qty <= 0 ? b.filter((l) => l.key !== key) : b.map((l) => (l.key === key ? { ...l, qty: Math.min(MAX_QTY, qty) } : l))));
+  /** Adds a line, or puts it in place of the one being changed; the same sandwich made the same way is one line. */
+  const put = (line: Omit<BasketLine, "key">, replaces?: string) =>
+    setBasket((b) => {
+      const key = lineKey(line);
+      const at = b.findIndex((l) => l.key === replaces);
+      const rest = b.filter((l) => l.key !== replaces);
+      const same = rest.find((l) => l.key === key);
+      if (same) return rest.map((l) => (l.key === key ? { ...l, qty: Math.min(MAX_QTY, l.qty + line.qty) } : l));
+      const next = { ...line, key };
+      return at < 0 ? [...rest, next] : [...rest.slice(0, at), next, ...rest.slice(at)];
+    });
+  const entryOption = tile?.optionId;
 
   // the sheet closes itself once the last item is taken out
   useEffect(() => {
@@ -282,10 +201,11 @@ export function PublicMenu() {
   const name = pickT(biz, "name");
   const wa = page.whatsapp.replace(/\D/g, "");
   const waUrl = (text: string) => `https://wa.me/${wa}?text=${encodeURIComponent(text)}`;
+  const detailOf = (l: (typeof lines)[number]) => [...l.options.map((o) => pickT(o, "name")), ...l.without.map((w) => tr(`بدون ${w.ar}`, `no ${w.en}`))].join(tr("، ", ", "));
   const orderText = () =>
     [
       tr(`مرحبا ${name}، بدي اطلب:`, `Hi ${name}, I'd like to order:`),
-      ...lines.map((l) => `• ${l.qty} × ${pickT(l.p, "name")}${l.p.price !== undefined && l.p.currency ? ` (${money(l.p.price * l.qty, l.p.currency, lang)})` : ""}`),
+      ...lines.map((l) => `• ${l.qty} × ${pickT(l.p, "name")}${detailOf(l) ? ` [${detailOf(l)}]` : ""}${amountText(l.amounts, lang) ? ` (${amountText(l.amounts, lang)})` : ""}`),
       totalText ? `${tr("المجموع", "Total")}: ${totalText}` : "",
       who.name.trim() ? `${tr("الاسم", "Name")}: ${who.name.trim()}` : "",
       who.address.trim() ? `${tr("العنوان", "Address")}: ${who.address.trim()}` : "",
@@ -294,7 +214,6 @@ export function PublicMenu() {
       .filter(Boolean)
       .join("\n");
   const hello = tr(`مرحبا ${name} 👋`, `Hi ${name} 👋`);
-  const cats = data.categories.filter((c) => c.products.length);
 
   return (
     <div className="min-h-screen bg-bg">
@@ -328,11 +247,12 @@ export function PublicMenu() {
         </div>
       </header>
 
-      {/* hero */}
+      {/* hero: gone once a tile is open, shorter when the tiles follow it */}
+      {!tile && (
       <section id="top" className="relative scroll-mt-20 overflow-hidden">
         <div className="pointer-events-none absolute -end-24 -top-24 h-80 w-80 rounded-full bg-brand/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 start-1/4 h-64 w-64 rounded-full bg-brand/5 blur-3xl" />
-        <div className="pm-up relative mx-auto grid max-w-5xl items-center gap-8 px-4 py-12 sm:grid-cols-[1fr_auto] sm:py-20">
+        <div className={`pm-up relative mx-auto grid max-w-5xl items-center gap-8 px-4 sm:grid-cols-[1fr_auto] ${tiled ? "py-7 sm:py-12" : "py-12 sm:py-20"}`}>
           <div>
             {pickT(page, "hours") && (
               <span className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/70 px-3 py-1 text-xs font-semibold text-muted">
@@ -342,6 +262,7 @@ export function PublicMenu() {
             )}
             <h1 className="text-balance text-4xl font-bold leading-[1.15] tracking-tight sm:text-5xl">{pickT(page, "heroTitle") || name}</h1>
             {pickT(page, "heroSubtitle") && <p className="mt-4 max-w-xl text-pretty text-lg text-muted">{pickT(page, "heroSubtitle")}</p>}
+            {!tiled && (
             <div className="mt-7 flex flex-wrap gap-3">
               <a href="#menu" className="rounded-full bg-brand px-6 py-3 font-semibold text-white shadow-lg shadow-brand/25 transition hover:brightness-95 active:scale-95">
                 {tr("شوف المنيو", "See the menu")}
@@ -358,10 +279,24 @@ export function PublicMenu() {
                 </a>
               )}
             </div>
+            )}
           </div>
           <img src={biz.logo || "/logo.png"} alt="" className="hidden h-48 w-auto rotate-3 drop-shadow-xl transition duration-500 hover:rotate-0 sm:block" />
         </div>
       </section>
+      )}
+
+      {atTiles && <MenuTiles tiles={tiles} onOpen={show} />}
+
+      {tile && (
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 pb-4 pt-5">
+          <button className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface pe-4 ps-3 text-sm font-semibold transition hover:border-ink/30 active:scale-95" onClick={() => show("")}>
+            <Icon d={ICON.back} className="h-4 w-4 ltr:rotate-180" />
+            {tr("كل المنيو", "All")}
+          </button>
+          <h1 className="min-w-0 text-balance text-xl font-bold leading-tight sm:text-2xl">{pickT(tile, "name")}</h1>
+        </div>
+      )}
 
       {/* category chips */}
       {cats.length > 1 && (
@@ -390,7 +325,7 @@ export function PublicMenu() {
 
       {/* products */}
       <main id={cats.length > 1 ? undefined : "menu"} className="mx-auto max-w-5xl scroll-mt-16 px-4">
-        {cats.length === 0 && (
+        {cats.length === 0 && !atTiles && (
           <div className="py-20 text-center">
             <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-sunken text-faint">
               <Icon d={ICON.bag} className="h-6 w-6" />
@@ -399,17 +334,20 @@ export function PublicMenu() {
           </div>
         )}
         {cats.map((c) => (
-          <section key={c.id} id={`c-${c.id}`} className="scroll-mt-32 pt-10">
-            <h2 className="mb-4 flex items-baseline gap-2 text-2xl font-bold tracking-tight">
+          <section key={c.id} id={`c-${c.id}`} className={`scroll-mt-32 ${tile && cats.length === 1 ? "pt-1" : "pt-10"}`}>
+            <h2 className={`mb-4 flex items-baseline gap-2 text-2xl font-bold tracking-tight ${tile && cats.length === 1 ? "sr-only" : ""}`}>
               {pickT(c, "name")}
               <span className="text-sm font-semibold text-faint num">{c.products.length}</span>
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {c.products.map((p) => {
-                const q = basket[p.id] ?? 0;
+                const mine = lines.filter((l) => l.p.id === p.id);
+                const q = mine.reduce((s, l) => s + l.qty, 0);
+                const choices = customisable(p, data);
+                const plain = mine[0];
+                const cardPrice = amountText(lineAmounts(p, entryOption ? data.groups.flatMap((g) => g.options).filter((o) => o.id === entryOption) : [], 1), lang);
                 const desc = pickT(p, "desc");
                 const pname = pickT(p, "name");
-                const hasPrice = p.price !== undefined && p.currency;
                 return (
                   <article
                     key={p.id}
@@ -437,19 +375,19 @@ export function PublicMenu() {
                         </p>
                       )}
                       <div className="mt-auto flex min-h-10 items-center justify-between gap-2 pt-3">
-                        <span className="text-lg font-bold num ltr">{hasPrice ? money(p.price!, p.currency!, lang) : ""}</span>
+                        <span className="text-lg font-bold num ltr">{cardPrice}</span>
                         {wa &&
-                          (q === 0 ? (
+                          (q === 0 || choices || !plain ? (
                             <button
                               className="inline-flex h-9 items-center gap-1 rounded-full bg-ink ps-3 pe-4 text-sm font-semibold text-bg transition hover:bg-brand hover:text-white active:scale-95"
-                              onClick={() => add(p.id, 1)}
+                              onClick={() => (choices ? setMaking({ p }) : put({ productId: p.id, optionIds: [], without: [], qty: 1 }))}
                               aria-label={`${tr("أضف", "Add")} ${pname}`}
                             >
                               <Icon d={ICON.plus} />
                               {tr("أضف", "Add")}
                             </button>
                           ) : (
-                            <Stepper qty={q} onChange={(d) => add(p.id, d)} tr={tr} />
+                            <Stepper qty={plain.qty} onChange={(d) => setQty(plain.key, plain.qty + d)} tr={tr} />
                           ))}
                       </div>
                     </div>
@@ -533,8 +471,24 @@ export function PublicMenu() {
         </div>
       </footer>
 
+      {making && (
+        <ProductSheet
+          key={making.line?.key ?? making.p.id}
+          p={making.p}
+          data={data}
+          line={making.line}
+          entryOption={entryOption}
+          onClose={() => setMaking(null)}
+          onSave={(line) => {
+            put(line, making.line?.key);
+            setMaking(null);
+            if (making.line) setOpen(true);
+          }}
+        />
+      )}
+
       {/* basket bar */}
-      {count > 0 && wa && !open && (
+      {count > 0 && wa && !open && !making && (
         <div className="pm-up fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           <button
             className="mx-auto flex w-full max-w-md items-center justify-between gap-3 rounded-full bg-[#25d366] py-2 pe-5 ps-2 font-semibold text-white shadow-xl shadow-black/20 transition hover:brightness-95 active:scale-[0.98]"
@@ -582,13 +536,30 @@ export function PublicMenu() {
                 {lines.map((l) => {
                   const lname = pickT(l.p, "name");
                   return (
-                    <div key={l.p.id} className="flex items-center gap-3 py-2.5">
+                    <div key={l.key} className="flex items-center gap-3 py-2.5">
                       <Thumb p={l.p} name={lname} className="h-12 w-12 shrink-0 rounded-lg [&_span]:text-lg" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold">{lname}</div>
-                        {l.p.price !== undefined && l.p.currency && <div className="text-sm text-muted num ltr text-start">{money(l.p.price * l.qty, l.p.currency, lang)}</div>}
+                        {detailOf(l) && <div className="text-xs leading-relaxed text-muted">{detailOf(l)}</div>}
+                        <div className="flex items-center gap-3 text-sm">
+                          {amountText(l.amounts, lang) && <span className="text-muted num ltr">{amountText(l.amounts, lang)}</span>}
+                          {customisable(l.p, data) && (
+                            <button
+                              className="-my-1 py-1 font-semibold text-brand-ink hover:underline"
+                              aria-label={`${tr("عدّل", "Change")} ${lname}`}
+                              onClick={() => {
+                                const line = basket.find((b) => b.key === l.key);
+                                if (!line) return;
+                                setOpen(false);
+                                setMaking({ p: l.p, line: { ...line, optionIds: l.options.map((o) => o.id), without: l.without.map((w) => w.ar) } });
+                              }}
+                            >
+                              {tr("عدّل", "Change")}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <Stepper qty={l.qty} onChange={(d) => add(l.p.id, d)} tr={tr} />
+                      <Stepper qty={l.qty} onChange={(d) => setQty(l.key, l.qty + d)} tr={tr} />
                     </div>
                   );
                 })}
@@ -639,7 +610,7 @@ export function PublicMenu() {
                 className={`mt-2 w-full rounded-full px-5 py-2 text-sm font-semibold transition ${confirmEmpty ? "bg-bad/10 text-bad" : "text-muted hover:bg-sunken"}`}
                 onClick={() => {
                   if (!confirmEmpty) return setConfirmEmpty(true);
-                  setBasket({});
+                  setBasket([]);
                   setOpen(false);
                 }}
               >

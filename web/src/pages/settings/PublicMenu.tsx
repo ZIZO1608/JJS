@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Field, Spinner, TextInput } from "../../components/ui";
+import { Field, Select, Spinner, TextInput } from "../../components/ui";
 import { G } from "../../components/Glyph";
 import { put } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -22,15 +22,17 @@ export interface PublicMenuSettings {
   instagram: string;
   facebook: string;
   mapUrl: string;
+  entryGroupId: string;
 }
 
-type TextKey = Exclude<keyof PublicMenuSettings, "enabled" | "showPrices">;
+type TextKey = Exclude<keyof PublicMenuSettings, "enabled" | "showPrices" | "entryGroupId">;
 
 /** The public menu page (/menu): on/off, prices, the WhatsApp number orders go to, and the page texts. */
 export function PublicMenuTab() {
-  const { tr } = useI18n();
+  const { tr, pick } = useI18n();
   const { can } = useAuth();
   const cur = useData<PublicMenuSettings>("/system/public-menu");
+  const groups = useData<{ rows: { id: string; nameAr: string; nameEn: string; maxSelect: number }[] }>(can("menu", "view") ? "/menu/option-groups" : null);
   const { errors, busy, run } = useSaver();
   const [f, setF] = useState<PublicMenuSettings | null>(null);
   useEffect(() => {
@@ -38,6 +40,8 @@ export function PublicMenuTab() {
   }, [cur.data]);
   if (!f) return <Spinner />;
   const editable = can("settings", "edit");
+  // one choice only: a sandwich comes in one bread
+  const entryChoices = (groups.data?.rows ?? []).filter((g) => g.maxSelect === 1);
   const link = `${window.location.origin}/menu`;
   const text = (k: TextKey, label: string, opts: { dir?: "rtl" | "ltr"; area?: boolean; placeholder?: string; hint?: string } = {}) => (
     <Field label={label} htmlFor={`pm-${k}`} error={errors[k]} hint={opts.hint}>
@@ -79,6 +83,25 @@ export function PublicMenuTab() {
           </Check>
         </div>
         {text("whatsapp", tr("رقم واتساب للطلبات", "WhatsApp number for orders"), { dir: "ltr", placeholder: "963 9xx xxx xxx", hint: tr("مع رمز البلد، بدون +", "With the country code, no +") })}
+        {groups.data && (
+          <Field
+            label={tr("أول شي بيختاره الزبون", "What the client picks first")}
+            htmlFor="pm-entry"
+            hint={tr(
+              "مثلاً «نوع الصمون»: كل نوع بيصير زر كبير بأول المنيو، وجنبه باقي الأقسام متل السلطات والحلويات. بتعمل المجموعة من المنيو ← الإضافات (أقل اختيار 0، أكثر اختيار 1) وبتربطها بقسم الساندويشات.",
+              "For example “Bread”: each kind becomes a big button at the top of the menu, next to the other categories like salads and desserts. Make the group in Menu → Add-ons (min 0, max 1) and link it to the sandwich category.",
+            )}
+          >
+            <Select id="pm-entry" disabled={!editable} value={entryChoices.some((g) => g.id === f.entryGroupId) ? f.entryGroupId : ""} onChange={(e) => setF({ ...f, entryGroupId: e.target.value })}>
+              <option value="">{tr("الأقسام بس", "Categories only")}</option>
+              {entryChoices.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {pick(g)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </section>
 
       <section className="card grid gap-3 md:grid-cols-2">
