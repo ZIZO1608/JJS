@@ -103,7 +103,7 @@ export function LiveRate() {
   };
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} data-tour="rate" className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

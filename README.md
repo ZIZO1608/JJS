@@ -107,6 +107,7 @@ The laptop is always the source of truth; the cloud copy is one-way.
 | `drizzle/` | SQL migrations, applied automatically on start |
 | `shared/` | Permissions matrix and money helpers used by server and web |
 | `web/` | React + Vite + Tailwind app (RTL/LTR) |
+| `web/src/tour/tours.ts` | The guided tours (شرح البرنامج): their text and what each step points at, by `data-tour` names. Renaming or moving a button? Keep its `data-tour` |
 | `electron/main.cjs` | Desktop wrapper |
 | `cloud/` | Supabase schema and the phone dashboard |
 | `data/` | Created on first run: `jjs.db` and `backups/` (dev and `npm start`) |

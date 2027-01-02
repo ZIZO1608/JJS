@@ -409,7 +409,7 @@ export function OrdersPage() {
         </div>
       )}
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2" data-tour="orders-day">
         <button className="btn btn-ghost px-2" onClick={() => setDate(addDaysTo(date, -1))} aria-label={tr("اليوم السابق", "Previous day")}>
           {lang === "ar" ? "→" : "←"}
         </button>
@@ -422,7 +422,7 @@ export function OrdersPage() {
             {tr("اليوم", "Today")}
           </button>
         )}
-        <TextInput type="search" className="max-w-xs" placeholder={tr("رقم الطلب أو اسم الزبون", "Order no. or client")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <TextInput data-tour="orders-search" type="search" className="max-w-xs" placeholder={tr("رقم الطلب أو اسم الزبون", "Order no. or client")} value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="ms-auto text-sm text-muted">
           <span className="num">{live.length}</span> {tr("طلب", "orders")} · <span className="num ltr">{usd(totalUsd)}</span>
         </span>

@@ -51,14 +51,14 @@ export function FiveAnswers({ data }: { data: Five }) {
   return (
     <div className="card">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">{tr("يومك بخمس أجوبة", "Your day in five answers")}</h2>
+        <h2 data-tour="five-answers" className="text-lg font-bold">{tr("يومك بخمس أجوبة", "Your day in five answers")}</h2>
         <div className="flex gap-2">
           {!data.prices.ok && (
             <Link to="/costing/products" className="btn btn-ghost px-3 py-1 text-sm">
               {tr("شوف الأسعار", "Check prices")}
             </Link>
           )}
-          <a className="btn px-3 py-1 text-sm" href={`https://wa.me/?text=${encodeURIComponent(fiveText(data, tr, pick, show))}`} target="_blank" rel="noreferrer">
+          <a data-tour="five-whatsapp" className="btn px-3 py-1 text-sm" href={`https://wa.me/?text=${encodeURIComponent(fiveText(data, tr, pick, show))}`} target="_blank" rel="noreferrer">
             {tr("ابعتها واتساب", "Send on WhatsApp")}
           </a>
         </div>

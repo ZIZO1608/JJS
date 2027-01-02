@@ -32,6 +32,7 @@ function SimpleClients({ rows, onPay }: { rows: ClientSummary[]; onPay: (c: Clie
   return (
     <>
       <input
+        data-tour="clients-search"
         className="input mb-4 py-3 text-lg"
         type="search"
         placeholder={tr("ابحث عن زبون…", "Find a client…")}
@@ -58,7 +59,7 @@ function SimpleClients({ rows, onPay }: { rows: ClientSummary[]; onPay: (c: Clie
                 <BalanceText usd={c.balanceUsd} />
                 <LateBadge c={c} />
               </div>
-              <button className="btn px-4 py-2.5" onClick={() => onPay(c)}>
+              <button data-tour="clients-pay" className="btn px-4 py-2.5" onClick={() => onPay(c)}>
                 {tr("سجّل دفعة", "Record payment")}
               </button>
             </div>
@@ -214,6 +215,7 @@ export function ClientsPage() {
               label={tr("ديون على الزبائن", "Owed to the shop")}
               value={money(totalOwed)}
               tone={totalOwed > 0 ? "bad" : undefined}
+              tour="clients-owed"
               sub={tr(`${owing.length} زبون`, `${owing.length} client(s)`)}
             />
             <Stat label={tr("أرصدة مسبقة", "Prepaid balances")} value={money(rows.reduce((s, c) => s + Math.max(0, c.balanceUsd), 0))} />

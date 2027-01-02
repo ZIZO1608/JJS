@@ -26,10 +26,11 @@ function SimpleHome() {
   const { can } = useAuth();
   const tiles = SIMPLE_TILES.filter((x) => can(x.m, x.icon === "distribution" || x.icon === "deliveries" ? "edit" : x.to && !x.icon ? "create" : "view"));
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 gap-3" data-tour="home-tiles">
       {tiles.map((x, i) => (
         <Link
           key={i}
+          data-tour={`tile-${x.icon ?? x.m}`}
           to={x.to ?? pathFor(x.m)}
           className={`flex min-h-[92px] flex-col gap-1 rounded-2xl border p-4 transition active:scale-[.98] sm:min-h-[132px] sm:gap-1.5 sm:p-5 ${
             i === 0 ? "border-ink bg-ink text-bg" : "border-line bg-surface hover:border-ink"
@@ -58,7 +59,7 @@ export function HomePage() {
           </p>
         </div>
         {!simple && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" data-tour="home-actions">
             {can("orders", "create") && (
               <Link to="/orders/new" className="btn btn-primary">
                 {tr("+ طلب جديد", "+ New order")}

@@ -60,10 +60,10 @@ function rangeOf(p: Preset): [string, string] {
   return [monthStartOf(lastPrev), lastPrev];
 }
 
-function Block({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
+function Block({ title, children, wide, tour }: { title: string; children: ReactNode; wide?: boolean; tour?: string }) {
   return (
     <section className={`card min-w-0 ${wide ? "lg:col-span-2" : ""}`}>
-      <h2 className="mb-2 font-semibold">{title}</h2>
+      <h2 className="mb-2 font-semibold" data-tour={tour}>{title}</h2>
       {children}
     </section>
   );
@@ -285,7 +285,7 @@ export function ReportsPage() {
           </button>
         }
       />
-      <div className="mb-5 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2" data-tour="reports-range">
         {presets.map(([k, label]) => (
           <button
             key={k}
@@ -367,7 +367,7 @@ export function ReportsPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Block title={tr("الأرباح والخسائر", "Profit & loss")}>
+            <Block tour="reports-pl" title={tr("الأرباح والخسائر", "Profit & loss")}>
               <Rows
                 rows={[
                   [tr("المبيعات قبل الخصم", "Sales before discount"), U(r.grossUsd)],
@@ -409,7 +409,7 @@ export function ReportsPage() {
               {r.hiddenCosts && <p className="mt-2 text-xs text-faint">{tr("التكاليف والأرباح مخفية لدورك.", "Costs and profit are hidden for your role.")}</p>}
             </Block>
 
-            <Block title={tr("المال", "Money")}>
+            <Block tour="reports-money" title={tr("المال", "Money")}>
               {r.byMethod.length === 0 ? (
                 <Empty text={tr("لا شيء", "Nothing")} />
               ) : (

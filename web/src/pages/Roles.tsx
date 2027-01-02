@@ -124,7 +124,7 @@ export function RolesPage() {
         }
       />
       <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <div className="card flex flex-col gap-1 p-2">
+        <div className="card flex flex-col gap-1 p-2" data-tour="roles-list">
           {roles.map((r) => (
             <button
               key={r.id}

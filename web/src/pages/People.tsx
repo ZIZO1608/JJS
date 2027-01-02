@@ -553,7 +553,7 @@ function PayrollTab() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="inline-flex rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("كل قديش", "How often")}>
+        <div data-tour="payroll-every" className="inline-flex rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("كل قديش", "How often")}>
           {(
             [
               ["week", tr("أسبوعي", "Weekly")],
@@ -600,7 +600,7 @@ function PayrollTab() {
                   ))}
                 </Select>
               </Field>
-              <button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={!chosenBox}>
+              <button data-tour="payroll-pay" className="btn btn-primary" onClick={() => setConfirm(true)} disabled={!chosenBox}>
                 {tr("ادفع الرواتب", "Pay salaries")}
               </button>
             </>
@@ -635,7 +635,7 @@ function PayrollTab() {
               <thead>
                 <tr>
                   <th className="th">{tr("الموظف", "Employee")}</th>
-                  <th className="th text-end">{tr("الثابت", "Base")}</th>
+                  <th data-tour="payroll-base" className="th text-end">{tr("الثابت", "Base")}</th>
                   <th className="th text-end">{tr("العمولة", "Commission")}</th>
                   <th className="th text-end">{tr("مشتريات الموظف", "Staff purchases")}</th>
                   <th className="th text-end">{tr("سلف", "Advances")}</th>

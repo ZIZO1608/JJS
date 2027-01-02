@@ -112,7 +112,7 @@ export function NotificationBell() {
   if (!me) return null;
   return (
     <div className="relative">
-      <button className="relative grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink" onClick={() => void toggle()} aria-expanded={open} aria-label={tr("الإشعارات", "Notifications")}>
+      <button data-tour="bell" className="relative grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink" onClick={() => void toggle()} aria-expanded={open} aria-label={tr("الإشعارات", "Notifications")}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden>
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" />
         </svg>

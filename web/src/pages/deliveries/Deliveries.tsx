@@ -286,7 +286,7 @@ function DeliveryCard({ o, reps, onAssign, onDeliver }: { o: DeliveryRow; reps: 
           <G n="printer" /> {tr("طباعة", "Print")}
         </button>
         {!done && (
-          <button className="btn btn-primary min-h-[44px] px-5" onClick={() => onDeliver(o)}>
+          <button data-tour="deliveries-done" className="btn btn-primary min-h-[44px] px-5" onClick={() => onDeliver(o)}>
             <G n="check" /> {tr("تم التسليم", "Delivered")}
           </button>
         )}
@@ -326,7 +326,7 @@ export function DeliveriesPage() {
       <PageHeader title={tr("طلبات التسليم", "Deliveries")} subtitle={tr("كل طلب: اطبعو، علّم إنو تسلّم، وقول إذا استلمت المصاري.", "For each order: print it, tick it delivered, and say whether you got the money.")} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg bg-sunken p-0.5">
+        <div data-tour="deliveries-status" className="inline-flex rounded-lg bg-sunken p-0.5">
           {(
             [
               ["open", tr("للتسليم", "To deliver")],

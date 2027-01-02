@@ -396,11 +396,13 @@ function QuickPurchase() {
   if (!boxes.data) return <Spinner />;
   return (
     <section className="card grid max-w-xl gap-4">
+      <div data-tour="purchase-amount">
       <Field label={`${tr("مشتريات بقيمة", "Purchases worth")} (${currency === "SYP" ? tr("ل.س", "SYP") : "$"})`} htmlFor="qp-a">
         <NumInput id="qp-a" className="!py-3 !text-2xl font-bold" value={f.amount} onChange={(v) => setF({ ...f, amount: v })} placeholder="0" />
       </Field>
+      </div>
       <Field label={tr("دفعنا من", "Paid from")}>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("دفعنا من", "Paid from")}>
+        <div data-tour="purchase-box" className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("دفعنا من", "Paid from")}>
           {payBoxes.map((b) => (
             <button key={b.id} type="button" role="radio" aria-checked={box === b.id} className={`btn ${box === b.id ? "btn-primary" : ""}`} onClick={() => setBoxId(b.id)}>
               {pick(b)}
@@ -409,7 +411,7 @@ function QuickPurchase() {
         </div>
       </Field>
       <Field label={tr("التفاصيل (اختياري)", "Details (optional)")} htmlFor="qp-n" hint={can("purchasing", "edit") ? tr("فيك تتركها فاضية وتكتبها بعدين من الفاتورة.", "You can leave it empty and write it later from the invoice.") : undefined}>
-        <textarea id="qp-n" className="input" rows={5} maxLength={2000} placeholder={tr("حلوم 100\nخردل 50\nقشقوان 100", "Halloumi 100\nMustard 50\nKashkaval 100")} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+        <textarea id="qp-n" data-tour="purchase-details" className="input" rows={5} maxLength={2000} placeholder={tr("حلوم 100\nخردل 50\nقشقوان 100", "Halloumi 100\nMustard 50\nKashkaval 100")} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       </Field>
       <PhotoPick value={f.photo} onChange={(v) => setF({ ...f, photo: v })} />
       <div>
@@ -427,7 +429,7 @@ function NewTab() {
   const [mode, setMode] = useState<"quick" | "full">("quick");
   return (
     <div className="grid gap-4">
-      <div className="inline-flex w-fit rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("طريقة الإدخال", "How to enter it")}>
+      <div data-tour="purchase-mode" className="inline-flex w-fit rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("طريقة الإدخال", "How to enter it")}>
         {(
           [
             ["quick", tr("مبلغ وتفاصيل", "Amount and details")],

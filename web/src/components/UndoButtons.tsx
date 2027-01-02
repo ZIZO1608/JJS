@@ -105,7 +105,7 @@ export function UndoButtons({ keys = true, className = "" }: { keys?: boolean; c
   const undoTitle = s?.undoLabel ? `${tr("تراجع", "Undo")}: ${pick(s.undoLabel)} (Ctrl+Z)` : tr("ما في شي نتراجع عنه", "Nothing to undo");
   const redoTitle = s?.redoLabel ? `${tr("إعادة", "Redo")}: ${pick(s.redoLabel)} (Ctrl+Y)` : tr("ما في شي نرجّعه", "Nothing to redo");
   return (
-    <div className={`flex items-center ${className}`} role="group" aria-label={tr("تراجع وإعادة", "Undo and redo")}>
+    <div data-tour="undo" className={`flex items-center ${className}`} role="group" aria-label={tr("تراجع وإعادة", "Undo and redo")}>
       {/* the arrows point the reading way: back is to the right in Arabic */}
       <button type="button" className={btn} disabled={!s?.canUndo} onClick={() => void run("undo")} title={undoTitle} aria-label={undoTitle}>
         <span className="grid rtl:-scale-x-100">

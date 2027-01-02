@@ -500,7 +500,7 @@ export function DailyClosePage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {can("daily_close", "edit") && isToday && (
-              <button className="btn" onClick={() => setWithdraw(true)}>
+              <button data-tour="close-withdraw" className="btn" onClick={() => setWithdraw(true)}>
                 {tr("سحب شخصي", "Personal withdrawal")}
               </button>
             )}
@@ -555,7 +555,7 @@ export function DailyClosePage() {
             ]}
           />
           {/* part 1: delivery cash — ticked, received with the close */}
-          <section className="card">
+          <section className="card" data-tour="close-reps">
             <h2 className={`mb-2 font-bold ${big ? "text-xl" : "text-lg"}`}>1 · {tr("كاش المندوبين", "Delivery cash")}</h2>
             {repCash.length === 0 ? (
               <p className="text-muted"><G n="check" className="text-good" /> {tr("ما في نقد عند موظفي التوصيل.", "No delivery person is holding cash.")}</p>
@@ -581,7 +581,7 @@ export function DailyClosePage() {
           </section>
 
           {/* part 2: count */}
-          <section className="card">
+          <section className="card" data-tour="close-count">
             <h2 className={`mb-1 font-bold ${big ? "text-xl" : "text-lg"}`}>2 · {tr("عدّ الصندوق", "Count the cash box")}</h2>
             <p className="mb-3 text-sm text-muted">
               {pick(box)} — {tr("عدّ كل النقد الموجود واكتب المجموع.", "Count all the cash in it and type the total.")}
@@ -630,7 +630,7 @@ export function DailyClosePage() {
           </section>
 
           {/* last: one button does it all */}
-          <section className="card border-ink/30">
+          <section className="card border-ink/30" data-tour="close-lock">
             <h2 className={`mb-2 font-bold ${big ? "text-xl" : "text-lg"}`}>{tr("اقفل اليوم", "Lock the day")}</h2>
             <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
               <Stat label={tr("الطلبات", "Orders")} value={String(d.report.orders)} />

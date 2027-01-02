@@ -77,6 +77,7 @@ function DayBox({
   return (
     <button
       type="button"
+      data-tour={`day-${k}`}
       onClick={onOpen}
       disabled={!onOpen}
       style={{ animationDelay: `${n * 60}ms` }}

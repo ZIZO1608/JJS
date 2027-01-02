@@ -141,7 +141,7 @@ function RouteTab() {
             ))}
           </Select>
         </Field>
-        <button className="btn" onClick={() => openPrint(`/print/route?date=${date}${rep ? `&repId=${rep}` : ""}`)}>
+        <button data-tour="route-print" className="btn" onClick={() => openPrint(`/print/route?date=${date}${rep ? `&repId=${rep}` : ""}`)}>
           {tr("اطبع ورقة التوزيع", "Print route sheet")}
         </button>
       </div>

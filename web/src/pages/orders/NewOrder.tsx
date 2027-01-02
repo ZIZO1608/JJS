@@ -786,7 +786,7 @@ export function NewOrderPage() {
       {step === 1 && (
         <div className="grid gap-4">
           {/* phone: an odd last choice takes the whole row instead of sitting alone */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+          <div data-tour="order-who" className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             <Choice big active={who === "walkin"} onClick={() => (setWho("walkin"), setClientId(null), setStep(2))}>
               <G n="walk" className="text-[1.15em] opacity-70" /> {tr("زبون عابر", "Walk-in")}
             </Choice>

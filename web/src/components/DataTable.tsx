@@ -64,6 +64,7 @@ export function DataTable<T>({
           {searchText && (
             <input
               className="input max-w-xs"
+              data-tour="table-search"
               type="search"
               placeholder={t("common.search")}
               value={q}
@@ -74,7 +75,7 @@ export function DataTable<T>({
               aria-label={t("common.search")}
             />
           )}
-          <div className="ms-auto flex flex-wrap gap-2">{toolbar}</div>
+          <div data-tour="table-tools" className="ms-auto flex flex-wrap gap-2">{toolbar}</div>
         </div>
       )}
       {shown.length === 0 ? (

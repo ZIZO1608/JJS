@@ -26,9 +26,9 @@ interface Dashboard {
   unpaid: { id: string; name: string; balanceUsd: number; creditLimitUsd: number }[];
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Section({ title, action, children, tour }: { title: string; action?: ReactNode; children: ReactNode; tour?: string }) {
   return (
-    <section className="card min-w-0">
+    <section className="card min-w-0" data-tour={tour}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="font-semibold">{title}</h2>
         {action}
@@ -66,9 +66,10 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
         <Stat label={tr("مبيعات اليوم", "Sales today")} value={usd(t.salesUsd)} sub={t.discountUsd > 0 ? `${tr("خصومات", "Discounts")} ${usd(t.discountUsd)}` : undefined} />
         <Stat label={tr("طلبات", "Orders")} value={String(t.orders)} sub={`${qty(t.items)} ${tr("قطعة", "items")}`} />
         {t.grossProfitUsd !== undefined && <Stat label={tr("الربح الإجمالي", "Gross profit")} value={usd(t.grossProfitUsd)} sub={`${tr("هامش", "Margin")} ${pct(t.marginPct)}`} />}
-        <Stat label={salaries > 0 ? tr("مصاريف وهدر ورواتب", "Expenses, waste & salaries") : tr("مصاريف وهدر", "Expenses & waste")} value={usd(spent)} sub={salaries > 0 ? `${tr("منها رواتب", "Salaries")} ${usd(salaries)}` : undefined} />
+        <Stat label={salaries > 0 ? tr("مصاريف وهدر ورواتب", "Expenses, waste & salaries") : tr("مصاريف وهدر", "Expenses & waste")} tour="dash-spent" value={usd(spent)} sub={salaries > 0 ? `${tr("منها رواتب", "Salaries")} ${usd(salaries)}` : undefined} />
         {t.grossProfitUsd !== undefined && (
           <Stat
+            tour="dash-profit"
             label={tr("الربح بعد المصاريف", "Profit after expenses")}
             value={usd(t.grossProfitUsd - spent)}
             tone={t.grossProfitUsd - spent < 0 ? "bad" : undefined}
@@ -149,7 +150,7 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
           </div>
         </Section>
 
-        <Section title={tr("الصناديق", "Cash boxes")}>
+        <Section tour="dash-boxes" title={tr("الصناديق", "Cash boxes")}>
           <table className="w-full text-sm">
             <tbody>
               {data.boxes.map((b) => (

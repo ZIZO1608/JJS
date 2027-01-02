@@ -667,6 +667,7 @@ export function CashierPage() {
           </span>
           <input
             ref={searchRef}
+            data-tour="cashier-search"
             type="search"
             autoFocus
             className="input !min-h-[52px] !rounded-2xl !ps-12 text-lg"
@@ -732,6 +733,7 @@ export function CashierPage() {
             <button
               key={k}
               type="button"
+              data-tour={`cashier-${k}`}
               onClick={() => (setTab(k), setOrdersOpen(true))}
               aria-pressed={tab === k && ordersOpen}
               className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold ${tab === k && ordersOpen ? "bg-sunken text-ink" : "text-muted hover:text-ink"}`}
@@ -910,7 +912,7 @@ export function CashierPage() {
     <aside dir={dir} className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-surface shadow-sm" style={fillStyle}>
       {/* header */}
       <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
-        <h2 className="text-lg font-bold"><G n="basket" className="text-brand" /> {tr("السلة", "Basket")}</h2>
+        <h2 data-tour="cashier-basket" className="text-lg font-bold"><G n="basket" className="text-brand" /> {tr("السلة", "Basket")}</h2>
         {count > 0 && (
           <span className="num rounded-full bg-ink px-2 py-0.5 text-xs font-bold text-bg">
             {count} {tr("قطعة", "pcs")}
@@ -1069,6 +1071,7 @@ export function CashierPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            data-tour="cashier-client"
             disabled={fromRequest}
             onClick={() => setPicking(true)}
             className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-xl border border-line px-3 py-2 text-start hover:border-ink disabled:hover:border-line"
@@ -1109,7 +1112,7 @@ export function CashierPage() {
         </div>
 
         {/* payment */}
-        <div className="flex gap-1.5">
+        <div className="flex gap-1.5" data-tour="cashier-pay">
           {methods.map((m) => (
             <Seg
               key={m.id}
@@ -1174,7 +1177,7 @@ export function CashierPage() {
         {creditWarn && <p className="text-sm font-semibold text-bad">{creditWarn}</p>}
 
         {/* discount + note */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" data-tour="cashier-discount">
           {canDiscount &&
             [5, 10, 15, 20].map((p) => {
               const on = b.discountMode === "pct" && b.discountValue !== "" && num(b.discountValue) === p;
@@ -1275,6 +1278,7 @@ export function CashierPage() {
         <div className="flex gap-2">
           <button
             type="button"
+            data-tour="cashier-hold"
             className="btn min-h-[60px] px-4 font-bold"
             disabled={!b.lines.length || !!busy || fromRequest}
             title={fromRequest ? tr("طلب البورتال بيضل بالانتظار لحاله", "A portal request already waits on its own") : undefined}
@@ -1283,7 +1287,7 @@ export function CashierPage() {
             <G n="pause" /> {tr("انتظار", "Hold")}
             <span className="ms-1.5 text-xs font-normal opacity-60">F4</span>
           </button>
-          <button type="button" className="btn btn-primary min-h-[60px] flex-1 text-lg font-extrabold" disabled={!canSell} onClick={() => void sell()}>
+          <button data-tour="cashier-sell" type="button" className="btn btn-primary min-h-[60px] flex-1 text-lg font-extrabold" disabled={!canSell} onClick={() => void sell()}>
             <span className="flex flex-col items-center leading-tight">
               <span>
                 {busy === "sell" ? (

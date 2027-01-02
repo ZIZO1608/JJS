@@ -236,7 +236,7 @@ export function QrRoomPage() {
   return (
     <>
       <PageHeader title={tr("غرفة الـ QR", "QR room")} subtitle={tr("اعمل كود QR لأي شي: فاتورة طلب، واتساب، المنيو، الواي فاي… ونزّلو صورة PNG أو ابعتو للزبون.", "Make a QR code for anything: an order's invoice, WhatsApp, the menu, Wi-Fi… then save it as a PNG or send it to the client.")} />
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist">
+      <div data-tour="qr-kinds" className="mb-5 flex flex-wrap gap-2" role="tablist">
         {KINDS.map((k) => (
           <button
             key={k.key}

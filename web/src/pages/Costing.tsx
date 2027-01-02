@@ -53,7 +53,7 @@ function ProductsTab() {
   const below = d.data.rows.filter((r) => r.belowTarget).length;
   return (
     <div>
-      <p className="mb-3 text-muted">
+      <p className="mb-3 text-muted" data-tour="costing-how">
         {tr(`التكلفة = المواد مع نسبة الهدر + التغليف + أي تكلفة مباشرة إضافية. الهامش المستهدف ${d.data.targetMarginPct}%.`, `Cost = ingredients with their waste % + packaging + any extra direct cost. Target margin ${d.data.targetMarginPct}%.`)}
         {below > 0 && <span className="ms-2 font-semibold text-bad">{tr(`${below} صنف تحت الهدف`, `${below} below target`)}</span>}
       </p>

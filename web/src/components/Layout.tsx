@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { MODULE_LABEL, type Module } from "@shared/permissions";
 import { ApiError, get, put } from "../lib/api";
@@ -14,6 +14,9 @@ import { MoneyCloud } from "./MoneyCloud";
 import { SupportLink } from "./SupportLink";
 import { UndoButtons } from "./UndoButtons";
 import { Field, Modal, TextInput } from "./ui";
+
+/** The guided tours: their own small file, fetched after the screen is up. */
+const StaffTour = lazy(() => import("../tour/StaffTour").then((m) => ({ default: m.StaffTour })));
 
 export const pathFor = (m: Module) =>
   ({
@@ -152,8 +155,16 @@ function NavBadge({ k }: { k: NavKey }) {
   return <span className="ms-auto grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-[11px] font-bold text-white num">{n}</span>;
 }
 
+function HelpIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden>
+      <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 16.8v.1" />
+    </svg>
+  );
+}
+
 function LayoutInner() {
-  const { t, pick, lang } = useI18n();
+  const { t, tr, pick, lang } = useI18n();
   const { me, business, can, simple, logout, setLanguage } = useAuth();
   const [menu, setMenu] = useState(false);
   const [pw, setPw] = useState(false);
@@ -207,6 +218,10 @@ function LayoutInner() {
           {me.role.systemKey === "admin" && <MoneyCloud />}
           <SupportLink variant="icon" className="hidden h-9 w-9 rounded-lg hover:bg-sunken sm:grid" />
           <NotificationBell />
+          {/* phones: in the avatar menu */}
+          <button type="button" data-tour-start="" className="hidden h-9 w-9 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink sm:grid" title={tr("شرح البرنامج", "Show me around")} aria-label={tr("شرح البرنامج", "Show me around")}>
+            <HelpIcon />
+          </button>
           <div className="hidden rounded-lg bg-sunken p-0.5 sm:inline-flex" role="group" aria-label={t("auth.language")}>
             {(["ar", "en"] as const).map((l) => (
               <button
@@ -220,7 +235,7 @@ function LayoutInner() {
             ))}
           </div>
           <div className="relative">
-            <button className="btn btn-ghost px-1.5 py-1.5 sm:px-2.5" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-label={me.name}>
+            <button data-tour="account" className="btn btn-ghost px-1.5 py-1.5 sm:px-2.5" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-label={me.name}>
               <span className="grid h-7 w-7 place-items-center rounded-full bg-ink text-sm font-bold text-bg">{me.name.slice(0, 1).toUpperCase()}</span>
               <span className="hidden text-start leading-tight sm:block">
                 <span className="block text-sm">{me.name}</span>
@@ -248,6 +263,9 @@ function LayoutInner() {
                 <button className="w-full rounded-lg px-3 py-2 text-start hover:bg-sunken" onClick={() => (setMenu(false), setPw(true))}>
                   {t("auth.changePassword")}
                 </button>
+                <button type="button" data-tour-start="" className="w-full rounded-lg px-3 py-2 text-start hover:bg-sunken sm:hidden" onClick={() => setMenu(false)}>
+                  {tr("شرح البرنامج", "Show me around")}
+                </button>
                 <SupportLink variant="row" />
                 <button className="w-full rounded-lg px-3 py-2 text-start text-bad hover:bg-sunken" onClick={() => void logout()}>
                   {t("auth.logout")}
@@ -262,7 +280,7 @@ function LayoutInner() {
         <div className="flex min-h-0 flex-1 flex-col">
           <nav ref={navRef} className="nav-scroll sticky top-[57px] z-20 flex gap-1.5 overflow-x-auto border-b border-line bg-surface px-4 py-2" aria-label="Sections">
             {SIMPLE_ITEMS.filter(visible).map((m) => (
-              <NavLink key={m} to={to(m)} end={m === "home"} className={({ isActive }) => `${navClass({ isActive })} whitespace-nowrap px-4 py-2.5 text-[15.5px]`}>
+              <NavLink key={m} data-tour={`nav-${m}`} to={to(m)} end={m === "home"} className={({ isActive }) => `${navClass({ isActive })} whitespace-nowrap px-4 py-2.5 text-[15.5px]`}>
                 <Icon name={m} />
                 {label(m)}
                 <NavBadge k={m} />
@@ -283,7 +301,7 @@ function LayoutInner() {
               return (
                 <div key={i} className="flex gap-1 md:flex-col md:border-b md:border-line md:pb-2 md:last:border-b-0 [&:not(:first-child)]:md:pt-2">
                   {items.map((m) => (
-                    <NavLink key={m} to={to(m)} end={m === "home"} className={({ isActive }) => `${navClass({ isActive })} whitespace-nowrap`}>
+                    <NavLink key={m} data-tour={`nav-${m}`} to={to(m)} end={m === "home"} className={({ isActive }) => `${navClass({ isActive })} whitespace-nowrap`}>
                       <Icon name={m} />
                       <span>{label(m)}</span>
                       <NavBadge k={m} />
@@ -301,6 +319,9 @@ function LayoutInner() {
           </main>
         </div>
       )}
+      <Suspense fallback={null}>
+        <StaffTour />
+      </Suspense>
       {pw && <PasswordDialog firstTime={!!me.tempPassword} onClose={() => setPw(false)} />}
     </div>
   );

@@ -762,7 +762,7 @@ export function ExpensesPage() {
           ) : (
             <>
               <div className="mb-4 grid gap-3 md:grid-cols-[1fr_2fr]">
-                <Stat label={tr("مجموع المصاريف", "Total spent")} value={money(total)} sub={tr(`${data.rows.length} مصروف`, `${data.rows.length} expense(s)`)} />
+                <Stat tour="expenses-total" label={tr("مجموع المصاريف", "Total spent")} value={money(total)} sub={tr(`${data.rows.length} مصروف`, `${data.rows.length} expense(s)`)} />
                 <div className="card">
                   <div className="mb-2 text-sm text-muted">{tr("حسب الفئة", "By category")}</div>
                   {byCat.length === 0 ? (

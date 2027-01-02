@@ -852,7 +852,7 @@ export function RequestsPage() {
         value={tab}
         onChange={(k) => setParams(k === "orders" ? {} : { tab: k })}
       />
-      <div className="mb-4 inline-flex rounded-lg bg-sunken p-0.5">
+      <div data-tour="requests-status" className="mb-4 inline-flex rounded-lg bg-sunken p-0.5">
         {(
           [
             ["pending", tr("بانتظار الرد", "Waiting")],
