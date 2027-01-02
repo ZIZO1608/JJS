@@ -32,6 +32,45 @@ import { clientAging, consignmentOpenValueUsd, openClientCharges, supplierDue } 
 
 const liveOrders = (from: string, to: string) => and(gte(orders.businessDate, from), lte(orders.businessDate, to), ne(orders.status, "cancelled"), isNull(orders.deletedAt));
 
+/**
+ * The books keep a USD value taken at each row's own rate. With the dollar hidden, screens turn USD into pounds at
+ * today's rate, so a sale of 1,000 showed as 1,002 once the dollar moved. Here each pounds row is valued at today's
+ * rate instead: turned back into pounds it gives exactly what was typed. `books` keeps the stored USD (CSV files).
+ * The parts are column names from this file, never user input.
+ */
+function valued(books = false) {
+  const now = !books && getSetting("currency.hideUsd") ? currentRate() : null;
+  const raw = (usd: string, syp = `${usd} * fx_rate`, p = "") => sql.raw(now ? `(case when ${p}currency = 'SYP' and ${p}fx_rate > 0 then (${syp}) / ${now} else ${usd} end)` : usd);
+  // money in and out of a box: what was paid in pounds may sit in a dollar box, so every move goes by its own rate
+  const moves = sql.raw(now ? `(case when fx_rate > 0 then amount_usd * fx_rate / ${now} else amount_usd end)` : "amount_usd");
+  return { now, raw, moves };
+}
+
+/** The same for one row already read (`amount` in its own currency). */
+export function valuedUsd(r: { amount: number; currency: string; fxRate: number | null; amountUsd: number }) {
+  const { now } = valued();
+  return now && r.currency === "SYP" && r.fxRate ? round4(r.amount / now) : r.amountUsd;
+}
+
+/** The same for one box move, whatever the box's currency. */
+export function valuedMove(m: { fxRate: number | null; amountUsd: number }) {
+  const { now } = valued();
+  return now && m.fxRate ? round4((m.amountUsd * m.fxRate) / now) : m.amountUsd;
+}
+
+/** A report saved when its day was closed: its pounds stay what they were, whatever the dollar did since. */
+export function valuedSnapshot<T extends { valuedAt?: number | null; avgRate?: number | null }>(saved: T): T {
+  const { now } = valued();
+  const then = saved.valuedAt ?? saved.avgRate; // days closed before this was saved: the rate of their sales
+  if (!now || !then || then === now) return saved;
+  const scale = (v: unknown, key = ""): unknown => {
+    if (typeof v === "number") return /^usd$|Usd$/.test(key) ? round4((v * then) / now) : v;
+    if (Array.isArray(v)) return v.map((x) => scale(x));
+    return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scale(x, k)])) : v;
+  };
+  return scale(saved) as T;
+}
+
 /** Straight-line depreciation of all assets for the months touched by [from, to]. */
 export function depreciationUsd(tx: Q, from: string, to: string) {
   const months: string[] = [];
@@ -63,27 +102,29 @@ export function depreciationUsd(tx: Q, from: string, to: string) {
 }
 
 /** All the numbers for a period. A single day uses from === to. */
-export function periodReport(tx: Q, from: string, to: string) {
+export function periodReport(tx: Q, from: string, to: string, opts: { books?: boolean } = {}) {
+  const { now, raw, moves } = valued(opts.books);
+  const orderUsd = raw("orders.total_usd", "orders.total", "orders.");
   const w = liveOrders(from, to);
   const o = tx
     .select({
       orders: count(),
       items: sql<number>`coalesce(sum(${orders.itemsCount}),0)`,
       freeItems: sql<number>`coalesce(sum(${orders.freeItems}),0)`,
-      salesUsd: sql<number>`coalesce(sum(${orders.totalUsd}),0)`,
+      salesUsd: sql<number>`coalesce(sum(${orderUsd}),0)`,
       costUsd: sql<number>`coalesce(sum(${orders.costUsd}),0)`,
     })
     .from(orders)
     .where(w)
     .get()!;
   // discounts / taxes / delivery in USD using each order's own rate
-  const usd = (col: unknown) => sql<number>`coalesce(sum(case when ${orders.currency} = 'USD' then ${col} else ${col} / ${orders.fxRate} end),0)`;
+  const usd = (col: unknown) => sql<number>`coalesce(sum(case when ${orders.currency} = 'USD' then ${col} else ${col} / ${now ?? sql`${orders.fxRate}`} end),0)`;
   const extra = tx.select({ discountUsd: usd(orders.discount), taxUsd: usd(orders.taxTotal), deliveryUsd: usd(orders.deliveryFee), grossUsd: usd(orders.subtotal) }).from(orders).where(w).get()!;
 
-  const byStatus = tx.select({ status: orders.paymentStatus, n: count(), usd: sql<number>`coalesce(sum(${orders.totalUsd}),0)` }).from(orders).where(w).groupBy(orders.paymentStatus).all();
+  const byStatus = tx.select({ status: orders.paymentStatus, n: count(), usd: sql<number>`coalesce(sum(${orderUsd}),0)` }).from(orders).where(w).groupBy(orders.paymentStatus).all();
   // Money really received, by how it came in: paid-now on orders plus later client payments and top-ups.
   const byMethod = tx
-    .select({ methodId: payments.methodId, nameAr: paymentMethods.nameAr, nameEn: paymentMethods.nameEn, n: count(), usd: sql<number>`coalesce(sum(${payments.amountUsd}),0)` })
+    .select({ methodId: payments.methodId, nameAr: paymentMethods.nameAr, nameEn: paymentMethods.nameEn, n: count(), usd: sql<number>`coalesce(sum(${raw("payments.amount_usd", "payments.amount", "payments.")}),0)` })
     .from(payments)
     .leftJoin(paymentMethods, eq(payments.methodId, paymentMethods.id))
     .where(and(gte(payments.businessDate, from), lte(payments.businessDate, to), isNull(payments.deletedAt)))
@@ -97,7 +138,7 @@ export function periodReport(tx: Q, from: string, to: string) {
       nameAr: orderLines.nameAr,
       nameEn: orderLines.nameEn,
       qty: sql<number>`sum(${orderLines.qty})`,
-      revenueUsd: sql<number>`sum(case when ${orders.currency}='USD' then ${orderLines.lineTotal} else ${orderLines.lineTotal} / ${orders.fxRate} end)`,
+      revenueUsd: sql<number>`sum(case when ${orders.currency}='USD' then ${orderLines.lineTotal} else ${orderLines.lineTotal} / ${now ?? sql`${orders.fxRate}`} end)`,
       costUsd: sql<number>`sum(${orderLines.unitCostUsd} * ${orderLines.qty})`,
     })
     .from(orderLines)
@@ -114,7 +155,7 @@ export function periodReport(tx: Q, from: string, to: string) {
       nameAr: categories.nameAr,
       nameEn: categories.nameEn,
       qty: sql<number>`sum(${orderLines.qty})`,
-      revenueUsd: sql<number>`sum(case when ${orders.currency}='USD' then ${orderLines.lineTotal} else ${orderLines.lineTotal} / ${orders.fxRate} end)`,
+      revenueUsd: sql<number>`sum(case when ${orders.currency}='USD' then ${orderLines.lineTotal} else ${orderLines.lineTotal} / ${now ?? sql`${orders.fxRate}`} end)`,
       costUsd: sql<number>`sum(${orderLines.unitCostUsd} * ${orderLines.qty})`,
     })
     .from(orderLines)
@@ -127,16 +168,16 @@ export function periodReport(tx: Q, from: string, to: string) {
     .map((r) => ({ ...r, revenueUsd: round4(r.revenueUsd), costUsd: round4(r.costUsd), marginPct: r.revenueUsd > 0 ? round4(((r.revenueUsd - r.costUsd) / r.revenueUsd) * 100) : 0 }));
 
   const byClient = tx
-    .select({ clientId: orders.clientId, name: clients.name, orders: count(), items: sql<number>`sum(${orders.itemsCount})`, salesUsd: sql<number>`sum(${orders.totalUsd})`, costUsd: sql<number>`sum(${orders.costUsd})` })
+    .select({ clientId: orders.clientId, name: clients.name, orders: count(), items: sql<number>`sum(${orders.itemsCount})`, salesUsd: sql<number>`sum(${orderUsd})`, costUsd: sql<number>`sum(${orders.costUsd})` })
     .from(orders)
     .leftJoin(clients, eq(orders.clientId, clients.id))
     .where(w)
     .groupBy(orders.clientId)
-    .orderBy(desc(sql`sum(${orders.totalUsd})`))
+    .orderBy(desc(sql`sum(${orderUsd})`))
     .all()
     .map((r) => {
       const ret = r.clientId
-        ? tx.get<{ v: number; c: number }>(sql`select coalesce(sum(total_usd),0) as v, coalesce(sum(cost_usd),0) as c from returns where client_id = ${r.clientId} and consignment_id is null and deleted_at is null and business_date between ${from} and ${to}`)
+        ? tx.get<{ v: number; c: number }>(sql`select coalesce(sum(${raw("total_usd", "total")}),0) as v, coalesce(sum(cost_usd),0) as c from returns where client_id = ${r.clientId} and consignment_id is null and deleted_at is null and business_date between ${from} and ${to}`)
         : null;
       // delivery cost charged to this client's area/rep is not split per client; profit here is sales − returns − goods cost
       const netSales = r.salesUsd - (ret?.v ?? 0);
@@ -154,14 +195,14 @@ export function periodReport(tx: Q, from: string, to: string) {
     });
 
   const exp = tx
-    .select({ categoryId: expenses.categoryId, nameAr: lookups.nameAr, nameEn: lookups.nameEn, usd: sql<number>`sum(${expenses.amountUsd})`, n: count() })
+    .select({ categoryId: expenses.categoryId, nameAr: lookups.nameAr, nameEn: lookups.nameEn, usd: sql<number>`sum(${raw("expenses.amount_usd", "expenses.amount", "expenses.")})`, n: count() })
     .from(expenses)
     .leftJoin(lookups, eq(expenses.categoryId, lookups.id))
     .where(and(gte(expenses.date, from), lte(expenses.date, to), isNull(expenses.deletedAt)))
     .groupBy(expenses.categoryId)
     .all();
   // Things bought by value only never enter stock, so no sale charges them: they are a cost of the day they were bought.
-  const direct = tx.select({ n: count(), usd: sql<number>`coalesce(sum(${purchases.directUsd}),0)` }).from(purchases).where(and(isNull(purchases.deletedAt), sql`${purchases.directUsd} > 0`, gte(purchases.date, from), lte(purchases.date, to))).get()!;
+  const direct = tx.select({ n: count(), usd: sql<number>`coalesce(sum(${raw("direct_usd")}),0)` }).from(purchases).where(and(isNull(purchases.deletedAt), sql`${purchases.directUsd} > 0`, gte(purchases.date, from), lte(purchases.date, to))).get()!;
   if (direct.n) exp.push({ categoryId: "direct_purchases", nameAr: "مشتريات بلا مخزون", nameEn: "Purchases not kept in stock", usd: direct.usd, n: direct.n });
   const expensesUsd = round4(exp.reduce((s, e) => s + e.usd, 0));
 
@@ -184,9 +225,11 @@ export function periodReport(tx: Q, from: string, to: string) {
       return day >= from && day <= to;
     })
     .map((r) => r.id);
+  // a slip has no rate of its own: the one its money left the box at
+  const slipRate = now ? sql`coalesce((select max(fx_rate) from box_moves where ref_type = 'payroll' and ref_id = ${payslips.runId} and deleted_at is null), ${now}) / ${now}` : sql`1`;
   const slipsUsd = (ids: string[]) =>
     tx
-      .select({ usd: sql<number>`coalesce(sum(${payslips.netUsd} + ${payslips.advancesUsd} + ${payslips.staffPurchasesUsd}),0)` })
+      .select({ usd: sql<number>`coalesce(sum((${payslips.netUsd} + ${payslips.advancesUsd} + ${payslips.staffPurchasesUsd}) * ${slipRate}),0)` })
       .from(payslips)
       .where(inArray(payslips.runId, ids))
       .get()!.usd;
@@ -203,7 +246,7 @@ export function periodReport(tx: Q, from: string, to: string) {
 
   // Returns of invoiced goods reduce sales and goods cost (unsold consignment goods were never sold).
   const ret = tx
-    .select({ n: count(), usd: sql<number>`coalesce(sum(${returns.totalUsd}),0)`, cost: sql<number>`coalesce(sum(${returns.costUsd}),0)` })
+    .select({ n: count(), usd: sql<number>`coalesce(sum(${raw("total_usd", "total")}),0)`, cost: sql<number>`coalesce(sum(${returns.costUsd}),0)` })
     .from(returns)
     .where(and(isNull(returns.deletedAt), sql`${returns.consignmentId} is null`, gte(returns.businessDate, from), lte(returns.businessDate, to)))
     .get()!;
@@ -216,10 +259,10 @@ export function periodReport(tx: Q, from: string, to: string) {
     .all();
   const internal = tx.select({ n: count(), items: sql<number>`coalesce(sum(${orders.itemsCount}),0)`, cost: sql<number>`coalesce(sum(${orders.costUsd}),0)` }).from(orders).where(and(liveOrders(from, to), eq(orders.type, "internal"))).get()!;
   const internalUse = tx.get<{ c: number }>(sql`select coalesce(-sum(qty * unit_cost_usd),0) as c from stock_moves where ref_type = 'internal' and deleted_at is null and business_date between ${from} and ${to}`)?.c ?? 0;
-  const purch = tx.select({ n: count(), usd: sql<number>`coalesce(sum(${purchases.totalUsd}),0)` }).from(purchases).where(and(isNull(purchases.deletedAt), gte(purchases.date, from), lte(purchases.date, to))).get()!;
-  const moneyIn = tx.get<{ v: number }>(sql`select coalesce(sum(amount_usd),0) as v from box_moves where deleted_at is null and type in ('sale','client_payment','topup') and business_date between ${from} and ${to}`)?.v ?? 0;
-  const withdrawals = tx.get<{ v: number }>(sql`select coalesce(-sum(amount_usd),0) as v from box_moves where deleted_at is null and type = 'withdrawal' and business_date between ${from} and ${to}`)?.v ?? 0;
-  const dueExpenses = tx.get<{ v: number }>(sql`select coalesce(sum(amount_usd),0) as v from expenses where deleted_at is null and status = 'due' and date between ${from} and ${to}`)?.v ?? 0;
+  const purch = tx.select({ n: count(), usd: sql<number>`coalesce(sum(${raw("total_usd", "total")}),0)` }).from(purchases).where(and(isNull(purchases.deletedAt), gte(purchases.date, from), lte(purchases.date, to))).get()!;
+  const moneyIn = tx.get<{ v: number }>(sql`select coalesce(sum(${moves}),0) as v from box_moves where deleted_at is null and type in ('sale','client_payment','topup') and business_date between ${from} and ${to}`)?.v ?? 0;
+  const withdrawals = tx.get<{ v: number }>(sql`select coalesce(-sum(${moves}),0) as v from box_moves where deleted_at is null and type = 'withdrawal' and business_date between ${from} and ${to}`)?.v ?? 0;
+  const dueExpenses = tx.get<{ v: number }>(sql`select coalesce(sum(${raw("amount_usd", "amount")}),0) as v from expenses where deleted_at is null and status = 'due' and date between ${from} and ${to}`)?.v ?? 0;
   // average rate of the period's sales (for showing the numbers in SYP)
   const rateRow = tx.get<{ r: number | null }>(sql`select sum(total_usd * fx_rate) / nullif(sum(total_usd),0) as r from orders where status != 'cancelled' and deleted_at is null and fx_rate is not null and business_date between ${from} and ${to}`);
   const avgRate = rateRow?.r ? round4(rateRow.r) : currentRate();
@@ -252,6 +295,8 @@ export function periodReport(tx: Q, from: string, to: string) {
     withdrawalsUsd: round4(withdrawals),
     dueExpensesUsd: round4(dueExpenses),
     avgRate,
+    /** The rate pounds were valued at; null = each row's own (books, or the dollar is shown). */
+    valuedAt: now,
     grossUsd: round4(extra.grossUsd),
     discountUsd: round4(extra.discountUsd),
     taxUsd: round4(extra.taxUsd),
@@ -457,7 +502,7 @@ export function productionVsSales(tx: Q, from: string, to: string) {
 /** Where the money went: money in and out of every box by kind of movement. */
 export function cashFlow(tx: Q, from: string, to: string) {
   const rows = tx.all<{ box_id: string; type: string; usd: number; amount: number; n: number }>(
-    sql`select box_id, type, sum(amount_usd) as usd, sum(amount) as amount, count(*) as n from box_moves where deleted_at is null and business_date between ${from} and ${to} group by box_id, type`,
+    sql`select box_id, type, sum(${valued().moves}) as usd, sum(amount) as amount, count(*) as n from box_moves where deleted_at is null and business_date between ${from} and ${to} group by box_id, type`,
   );
   const boxes = tx.select().from(cashBoxes).where(isNull(cashBoxes.deletedAt)).all();
   const opening = (boxId: string) => tx.get<{ s: number }>(sql`select coalesce(sum(amount),0) as s from box_moves where box_id = ${boxId} and deleted_at is null and business_date < ${from}`)?.s ?? 0;
@@ -487,13 +532,13 @@ export function monthsCompare(tx: Q, n = 6) {
 /** Delivery & distribution cost: expenses linked to a rep, plus transport/fuel categories. */
 export function deliveryCost(tx: Q, from: string, to: string) {
   const rows = tx.all<{ employee_id: string | null; name: string | null; cat: string | null; usd: number; n: number }>(
-    sql`select e.employee_id, emp.name as name, l.name_en as cat, sum(e.amount_usd) as usd, count(*) as n from expenses e
+    sql`select e.employee_id, emp.name as name, l.name_en as cat, sum(${valued().raw("e.amount_usd", "e.amount", "e.")}) as usd, count(*) as n from expenses e
         left join employees emp on emp.id = e.employee_id left join lookups l on l.id = e.category_id
         where e.deleted_at is null and e.date between ${from} and ${to}
           and (e.employee_id is not null or l.name_en in ('Transport & distribution','Fuel','Delivery & scooter'))
         group by e.employee_id, l.name_en`,
   );
-  const deliveries = tx.get<{ n: number; fees: number }>(sql`select count(*) as n, coalesce(sum(case when currency='USD' then delivery_fee else delivery_fee / fx_rate end),0) as fees from orders where status != 'cancelled' and fulfilment = 'delivery' and business_date between ${from} and ${to}`);
+  const deliveries = tx.get<{ n: number; fees: number }>(sql`select count(*) as n, coalesce(sum(case when currency='USD' then delivery_fee else delivery_fee / ${valued().now ?? sql.raw("fx_rate")} end),0) as fees from orders where status != 'cancelled' and fulfilment = 'delivery' and business_date between ${from} and ${to}`);
   const totalUsd = round4(rows.reduce((s, r) => s + r.usd, 0));
   return { rows: rows.map((r) => ({ employeeId: r.employee_id, name: r.name, category: r.cat, usd: round4(r.usd), n: r.n })), totalUsd, deliveries: deliveries?.n ?? 0, perDeliveryUsd: deliveries?.n ? round4(totalUsd / deliveries.n) : null, feesCollectedUsd: round4(deliveries?.fees ?? 0) };
 }
@@ -501,8 +546,9 @@ export function deliveryCost(tx: Q, from: string, to: string) {
 /** `five` (the phone dashboard's "day in five answers") repeats the day's report; only the cloud sync asks for it. */
 export function dashboard(tx: Q, opts: { five?: boolean } = {}) {
   const today = localDate();
+  const orderUsd = valued().raw("total_usd", "total");
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => {
-    const r = tx.select({ usd: sql<number>`coalesce(sum(${orders.totalUsd}),0)`, n: count() }).from(orders).where(liveOrders(d, d)).get()!;
+    const r = tx.select({ usd: sql<number>`coalesce(sum(${orderUsd}),0)`, n: count() }).from(orders).where(liveOrders(d, d)).get()!;
     return { date: d, salesUsd: round4(r.usd), orders: r.n };
   });
   const recent = tx

@@ -171,12 +171,12 @@ reportsRouter.get(
       for (const r of list) rows.push([r.o.number, r.o.businessDate, r.client ?? "Walk-in", r.o.type, r.o.status, r.o.paymentStatus, r.method, r.o.itemsCount, r.o.freeItems, r.o.subtotal, r.o.discount, r.o.taxTotal, r.o.deliveryFee, r.o.total, r.o.currency, r.o.totalUsd, r.o.costUsd]);
       if (!seeCost) rows = rows.map((r) => r.slice(0, -1));
     } else if (kind === "products") {
-      const rep = periodReport(db, q.from, q.to);
+      const rep = periodReport(db, q.from, q.to, { books: true });
       rows = [["Product (EN)", "Product (AR)", "Qty", "Revenue USD", "Cost USD", "Margin %"]];
       for (const p of rep.byProduct) rows.push([p.nameEn, p.nameAr, p.qty, p.revenueUsd, p.costUsd, p.marginPct]);
       if (!seeCost) rows = rows.map((r) => r.slice(0, 4));
     } else if (kind === "clients") {
-      const rep = periodReport(db, q.from, q.to);
+      const rep = periodReport(db, q.from, q.to, { books: true });
       rows = [["Client", "Orders", "Items", "Sales USD", "Balance USD"]];
       for (const c of rep.byClient) rows.push([c.name ?? "Walk-in", c.orders, c.items, c.salesUsd, c.balanceUsd]);
     } else if (kind === "expenses") {

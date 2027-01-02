@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { get, post } from "../lib/api";
+import { get, post, RATE_CHANGED } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { setMoneyDisplay } from "../lib/format";
+import { displayRate, setMoneyDisplay } from "../lib/format";
 import { G } from "./Glyph";
 import { useI18n } from "../lib/i18n";
 
@@ -63,7 +63,9 @@ export function LiveRate() {
     try {
       const next = await get<Current>("/fx/current");
       setC(next);
+      const before = displayRate();
       setMoneyDisplay({ rate: next.rate, hideUsd: next.hideUsd });
+      if (before !== next.rate) window.dispatchEvent(new Event(RATE_CHANGED));
     } catch {
       /* offline: keep the last one */
     }

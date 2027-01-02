@@ -20,6 +20,8 @@ export class ApiError extends Error {
 
 /** Fired after every successful write. */
 export const DATA_CHANGED = "jjs:data-changed";
+/** Fired when the dollar rate on screen changed. */
+export const RATE_CHANGED = "jjs:rate-changed";
 /** Fired when data changed behind the open page (undo / redo): every useData fetches again. */
 export const RELOAD_DATA = "jjs:reload-data";
 

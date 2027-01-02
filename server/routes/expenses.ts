@@ -9,6 +9,7 @@ import { assertDayOpen, localDate, monthOf, rateFor, round4, toUsd } from "../li
 import { crudRouter } from "../lib/crud.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
 import { payFromBox } from "../services/money.js";
+import { valuedMove, valuedUsd } from "../services/reports.js";
 
 export const expensesRouter = Router();
 export const assetsRouter = Router();
@@ -114,7 +115,7 @@ const salaryRows = (from: string, to: string) =>
     .orderBy(desc(boxMoves.createdAt))
     .all()
     .map(({ m, boxAr, boxEn, userName }) => ({
-      id: m.id, salary: true, date: m.businessDate, createdAt: m.createdAt, categoryId: "salary", itemId: null, amount: m.currency === "USD" ? -m.amountUsd : -m.amount, currency: m.currency, amountUsd: -m.amountUsd, boxId: m.boxId, assetId: null, note: "", status: "paid" as const, photo: "",
+      id: m.id, salary: true, date: m.businessDate, createdAt: m.createdAt, categoryId: "salary", itemId: null, amount: m.currency === "USD" ? -valuedMove(m) : -m.amount, currency: m.currency, amountUsd: -valuedMove(m), boxId: m.boxId, assetId: null, note: "", status: "paid" as const, photo: "",
       beneficiary: m.note.replace(/ \d{4}-\d{2}(-\d{2})?$/, ""), category: { nameAr: "رواتب", nameEn: "Salaries" }, item: null, box: boxAr ? { nameAr: boxAr, nameEn: boxEn } : null, userName, employeeName: null,
     }));
 
@@ -133,7 +134,7 @@ expensesRouter.get(
       rows: [...salaries, ...rows.map((r) => {
         const it = itemName(r.e.itemId);
         const emp = r.e.employeeId ? (db.select({ n: employees.name }).from(employees).where(eq(employees.id, r.e.employeeId)).get()?.n ?? null) : null;
-        return { ...r.e, photo: r.e.photo ? "yes" : "", category: r.catAr ? { nameAr: r.catAr, nameEn: r.catEn } : null, item: it ? { nameAr: it.ar, nameEn: it.en } : null, box: r.boxAr ? { nameAr: r.boxAr, nameEn: r.boxEn } : null, userName: r.userName, employeeName: emp };
+        return { ...r.e, amountUsd: valuedUsd(r.e), photo: r.e.photo ? "yes" : "", category: r.catAr ? { nameAr: r.catAr, nameEn: r.catEn } : null, item: it ? { nameAr: it.ar, nameEn: it.en } : null, box: r.boxAr ? { nameAr: r.boxAr, nameEn: r.boxEn } : null, userName: r.userName, employeeName: emp };
       })].sort((a, b) => b.date.localeCompare(a.date)),
     });
   }),

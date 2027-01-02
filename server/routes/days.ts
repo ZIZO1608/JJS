@@ -10,7 +10,7 @@ import { h, HttpError, nowIso, parse } from "../lib/util.js";
 import { owedLookup } from "../services/orders.js";
 import { addBoxMove, boxBalance, handOverRepCash, systemBox } from "../services/money.js";
 import { takeFromBatch } from "../services/stock.js";
-import { periodReport, productionVsSales, reportFor } from "../services/reports.js";
+import { periodReport, productionVsSales, reportFor, valuedSnapshot, valuedUsd } from "../services/reports.js";
 import { employees } from "../db/schema.js";
 import { sql } from "drizzle-orm";
 
@@ -24,7 +24,7 @@ function dayOut(d: typeof businessDays.$inferSelect, user: AuthUser | undefined)
   const { totalsJson, ...day } = d;
   // A reopened day still holds the numbers of its first close, and those would give the expected cash away.
   if (d.status !== "closed" && countsBlind(user)) return { ...day, expectedCashUsd: null, countedCashUsd: null, differenceUsd: null, totals: null };
-  return { ...day, totals: totalsJson ? reportFor(user, JSON.parse(totalsJson) as object) : null };
+  return { ...day, totals: totalsJson ? reportFor(user, valuedSnapshot(JSON.parse(totalsJson) as { avgRate?: number })) : null };
 }
 
 const previousDate = (date: string) => {
@@ -48,7 +48,7 @@ function dayHighlights(date: string) {
   const row = (x: (typeof dayOrders)[number]) => ({ orderId: x.o.id, number: x.o.number, clientId: x.o.clientId, clientName: x.clientName, assignedName: x.assignedName, total: x.o.total, currency: x.o.currency, remaining: owed(x.o) });
   const notDelivered = dayOrders.filter((x) => x.o.status === "confirmed");
   const unpaid = dayOrders.filter((x) => owed(x.o) > 0);
-  const owedUsd = (x: (typeof dayOrders)[number]) => (x.o.total > 0 ? (owed(x.o) / x.o.total) * x.o.totalUsd : 0);
+  const owedUsd = (x: (typeof dayOrders)[number]) => (x.o.total > 0 ? (owed(x.o) / x.o.total) * valuedUsd({ ...x.o, amount: x.o.total, amountUsd: x.o.totalUsd }) : 0);
   return {
     previous: { date: previousDate(date), salesUsd: prev.salesUsd, orders: prev.orders, items: prev.items },
     deliveries: { done: dayOrders.length - notDelivered.length, total: dayOrders.length },

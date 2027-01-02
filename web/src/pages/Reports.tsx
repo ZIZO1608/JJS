@@ -26,6 +26,8 @@ type Report = Omit<PeriodReport, "byCategory" | "byClient"> & {
   dueExpensesUsd?: number;
   operatingProfitUsd?: number;
   avgRate?: number | null;
+  /** Set when pounds come valued at one rate, so they turn back exact. */
+  valuedAt?: number | null;
   byCategory: { categoryId: string; nameAr: string; nameEn: string; qty: number; revenueUsd?: number; costUsd?: number; marginPct?: number }[];
   byClient: {
     clientId: string | null;
@@ -270,7 +272,7 @@ export function ReportsPage() {
     ["month", tr("هذا الشهر", "This month")],
     ["lastMonth", tr("الشهر الماضي", "Last month")],
   ];
-  const rate = r?.avgRate ?? null;
+  const rate = r?.valuedAt ?? r?.avgRate ?? null;
   const show = (v: number | undefined) => (v === undefined ? "—" : cur === "SYP" && rate ? money(v * rate, "SYP", lang) : usd(v));
   const U = (v: number | undefined) => <span className="num ltr">{show(v)}</span>;
   const showCost = r && !r.hiddenCosts;
@@ -334,7 +336,7 @@ export function ReportsPage() {
           </div>
         )}
       </div>
-      {cur === "SYP" && rate && (
+      {cur === "SYP" && rate && !r?.valuedAt && (
         <p className="-mt-3 mb-4 text-xs text-faint">
           {tr("تقريباً، بمتوسط سعر الفترة", "Approx. at the period's average rate")}: <span className="num ltr">{Math.round(rate).toLocaleString("en-US")}</span>
         </p>

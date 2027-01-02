@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { get, RELOAD_DATA } from "./api";
+import { get, RATE_CHANGED, RELOAD_DATA } from "./api";
 
 /**
  * Last answer per path, so coming back to a screen shows it at once (then refreshes) instead of a spinner.
@@ -43,8 +43,14 @@ export function useData<T>(path: string | null) {
   }, [reload]);
   useEffect(() => {
     const again = () => void reload();
+    // reports come valued at today's rate: a new rate needs new numbers
+    const rated = () => void (/^\/(reports|days|expenses)\b/.test(path ?? "") && reload());
     window.addEventListener(RELOAD_DATA, again);
-    return () => window.removeEventListener(RELOAD_DATA, again);
-  }, [reload]);
+    window.addEventListener(RATE_CHANGED, rated);
+    return () => {
+      window.removeEventListener(RELOAD_DATA, again);
+      window.removeEventListener(RATE_CHANGED, rated);
+    };
+  }, [reload, path]);
   return { data, error, loading, reload, setData };
 }
