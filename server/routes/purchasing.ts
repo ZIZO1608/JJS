@@ -154,7 +154,7 @@ const purchaseSchema = z.object({
   extras: z.array(extraSchema).max(100).default([]),
   paid: z.number().min(0).default(0),
   boxId: z.string().nullable().optional(),
-  note: z.string().max(300).default(""),
+  note: z.string().trim().max(2000).default(""),
   supplierRef: z.string().trim().max(60).default(""),
   /** Discount on the whole invoice and transport paid for it, in the invoice currency. Both are spread over the lines' cost. */
   discount: z.number().min(0).default(0),
@@ -270,6 +270,23 @@ purchasingRouter.post(
       writeAudit(tx, { userId: req.user!.id, action: "create", entity: "purchase", entityId: id, after: { number, total, currency: body.currency, lines: body.lines.length + body.extras.length, paid: body.paid } });
     });
     res.status(201).json({ purchase: outOf(id) });
+  }),
+);
+
+/** The written details can be filled in later: the money is recorded on the day, the list when there is time. */
+purchasingRouter.put(
+  "/:id/note",
+  requirePerm("purchasing", "edit"),
+  h((req, res) => {
+    const id = String(req.params.id);
+    const { note } = parse(z.object({ note: z.string().trim().max(2000) }), req.body);
+    db.transaction((tx) => {
+      const p = tx.select({ note: purchases.note }).from(purchases).where(and(eq(purchases.id, id), isNull(purchases.deletedAt))).get();
+      if (!p) throw notFound("purchase");
+      tx.update(purchases).set({ note, updatedAt: nowIso(), syncedAt: null }).where(eq(purchases.id, id)).run();
+      writeAudit(tx, { userId: req.user!.id, action: "edit", entity: "purchase.note", entityId: id, before: { note: p.note }, after: { note } });
+    });
+    res.json({ purchase: outOf(id) });
   }),
 );
 

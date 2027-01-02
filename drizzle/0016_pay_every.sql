@@ -1,0 +1,1 @@
+ALTER TABLE `employees` ADD `pay_every` text DEFAULT 'month' NOT NULL;

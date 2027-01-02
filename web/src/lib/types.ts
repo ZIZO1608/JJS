@@ -99,6 +99,7 @@ export interface Employee {
   userId: string | null;
   payModel: "fixed" | "commission" | "both";
   baseSalary: number;
+  payEvery: "week" | "month";
   currency: Currency;
   commissionPerClientUsd: number;
   commissionPct: number;

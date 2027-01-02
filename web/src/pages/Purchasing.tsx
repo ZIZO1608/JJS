@@ -181,6 +181,29 @@ function PayDialog({ p, onClose, onDone }: { p: PurchaseRow; onClose: () => void
   );
 }
 
+/** What was bought, in words: written with the purchase or filled in later. */
+function NoteBox({ p }: { p: PurchaseDetail }) {
+  const { tr } = useI18n();
+  const { can } = useAuth();
+  const { busy, run } = useSaver();
+  const [saved, setSaved] = useState(p.note);
+  const [note, setNote] = useState(p.note);
+  if (!can("purchasing", "edit")) return p.note ? <p className="whitespace-pre-line">{p.note}</p> : null;
+  const save = async () => {
+    if (await run(() => put(`/purchases/${p.id}/note`, { note }))) setSaved(note);
+  };
+  return (
+    <Field label={tr("التفاصيل", "Details")} htmlFor="pd-n">
+      <textarea id="pd-n" className="input" rows={Math.min(12, Math.max(3, note.split("\n").length + 1))} maxLength={2000} placeholder={tr("شو اشترينا؟", "What did we buy?")} value={note} onChange={(e) => setNote(e.target.value)} />
+      {note !== saved && (
+        <button className="btn btn-primary mt-2" disabled={busy} onClick={save}>
+          {tr("حفظ التفاصيل", "Save details")}
+        </button>
+      )}
+    </Field>
+  );
+}
+
 function DetailDialog({ id, onClose, onPay }: { id: string; onClose: () => void; onPay: (p: PurchaseRow) => void }) {
   const { tr, pick, lang, fmtDate } = useI18n();
   const { can } = useAuth();
@@ -261,7 +284,7 @@ function DetailDialog({ id, onClose, onPay }: { id: string; onClose: () => void;
               <span className={`num ltr font-semibold ${p.due > 0.001 ? "text-bad" : ""}`}>{money(p.due, p.currency, lang)}</span>
             </div>
           </div>
-          {p.note && <p className="text-muted">{p.note}</p>}
+          <NoteBox key={p.id} p={p} />
           {p.photo &&
             (photo ? (
               <img src={photo} alt={tr("صورة الفاتورة", "Invoice photo")} className="max-h-[60vh] w-full rounded-lg object-contain" />
@@ -305,16 +328,17 @@ function ListTab() {
         rows={list.data.rows}
         rowKey={(r) => r.id}
         onRowClick={(r) => setOpen(r.id)}
-        searchText={(r) => `${r.number} ${r.supplierName ?? ""} ${r.supplierRef} ${(r.extraNames ?? []).join(" ")}`}
+        searchText={(r) => `${r.number} ${r.supplierName ?? ""} ${r.supplierRef} ${(r.extraNames ?? []).join(" ")} ${r.note}`}
         columns={[
           { key: "n", header: "#", render: (r) => <span className="num">{r.number}</span>, sortValue: (r) => r.number },
           { key: "d", header: tr("التاريخ", "Date"), render: (r) => fmtDate(r.date), sortValue: (r) => r.date },
           {
             key: "s",
-            header: tr("المورّد", "Supplier"),
+            header: tr("المورّد / التفاصيل", "Supplier / details"),
             render: (r) => (
               <div>
-                <div className="font-semibold">{r.supplierName ?? "—"}</div>
+                <div className="font-semibold">{r.supplierName ?? r.extraNames?.[0] ?? "—"}</div>
+                {r.note && <div className="line-clamp-2 max-w-xs text-xs text-muted">{r.note.split("\n").filter(Boolean).join("، ")}</div>}
                 {r.supplierRef && <div className="text-xs text-faint ltr text-start">{r.supplierRef}</div>}
               </div>
             ),
@@ -338,9 +362,85 @@ function ListTab() {
           { key: "ph", header: "", render: (r) => (r.photo ? <span className="chip">{tr("صورة", "Photo")}</span> : null) },
         ]}
       />
-      {open && <DetailDialog id={open} onClose={() => setOpen(null)} onPay={(p) => (setOpen(null), setPay(p))} />}
+      {open && <DetailDialog id={open} onClose={() => (setOpen(null), void list.reload())} onPay={(p) => (setOpen(null), setPay(p))} />}
       {pay && <PayDialog p={pay} onClose={() => setPay(null)} onDone={() => (setPay(null), void list.reload())} />}
     </>
+  );
+}
+
+/* ---------- quick purchase ---------- */
+/** What the invoice line is called when only an amount was written. */
+const LUMP = "مشتريات";
+
+/** One amount, out of one box, and what was bought written by hand. No materials, no supplier. */
+function QuickPurchase() {
+  const { tr, pick, lang } = useI18n();
+  const { can } = useAuth();
+  const { s } = useAppSettings();
+  const nav = useNavigate();
+  const { busy, run } = useSaver();
+  const boxes = useData<{ rows: CashBox[] }>("/money/boxes");
+  const empty = { amount: "", note: "", photo: "" };
+  const [f, setF] = useState(empty);
+  const [boxId, setBoxId] = useState("");
+  const payBoxes = (boxes.data?.rows ?? []).filter((b) => b.active && b.kind !== "rep");
+  const box = boxId || payBoxes[0]?.id || "";
+  const currency = startCurrency(s?.defaultCurrency ?? "SYP");
+  const amount = num(f.amount) || 0;
+  const save = async () => {
+    const body = { currency, extras: [{ name: LUMP, amount }], paid: amount, boxId: box, note: f.note, photo: f.photo };
+    if (!(await run(() => post("/purchases", body), tr(`انحفظت مشتريات بـ ${money(amount, currency, lang)}`, `Purchases of ${money(amount, currency, lang)} saved`)))) return;
+    if (can("purchasing", "view")) nav("/purchasing/list");
+    else setF(empty);
+  };
+  if (!boxes.data) return <Spinner />;
+  return (
+    <section className="card grid max-w-xl gap-4">
+      <Field label={`${tr("مشتريات بقيمة", "Purchases worth")} (${currency === "SYP" ? tr("ل.س", "SYP") : "$"})`} htmlFor="qp-a">
+        <NumInput id="qp-a" className="!py-3 !text-2xl font-bold" value={f.amount} onChange={(v) => setF({ ...f, amount: v })} placeholder="0" />
+      </Field>
+      <Field label={tr("دفعنا من", "Paid from")}>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr("دفعنا من", "Paid from")}>
+          {payBoxes.map((b) => (
+            <button key={b.id} type="button" role="radio" aria-checked={box === b.id} className={`btn ${box === b.id ? "btn-primary" : ""}`} onClick={() => setBoxId(b.id)}>
+              {pick(b)}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label={tr("التفاصيل (اختياري)", "Details (optional)")} htmlFor="qp-n" hint={can("purchasing", "edit") ? tr("فيك تتركها فاضية وتكتبها بعدين من الفاتورة.", "You can leave it empty and write it later from the invoice.") : undefined}>
+        <textarea id="qp-n" className="input" rows={5} maxLength={2000} placeholder={tr("حلوم 100\nخردل 50\nقشقوان 100", "Halloumi 100\nMustard 50\nKashkaval 100")} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      </Field>
+      <PhotoPick value={f.photo} onChange={(v) => setF({ ...f, photo: v })} />
+      <div>
+        <button className="btn btn-primary px-6 py-3 text-lg" disabled={busy || !(amount > 0) || !box} onClick={save}>
+          {tr("حفظ المشتريات", "Save purchases")}
+        </button>
+        <p className="mt-2 text-xs text-muted">{tr("بينقص المبلغ من الصندوق وبينحسب مصروف اليوم. ما بيدخل شي عالمخزون.", "The amount leaves the box and counts as a cost of the day. Nothing enters stock.")}</p>
+      </div>
+    </section>
+  );
+}
+
+function NewTab() {
+  const { tr } = useI18n();
+  const [mode, setMode] = useState<"quick" | "full">("quick");
+  return (
+    <div className="grid gap-4">
+      <div className="inline-flex w-fit rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("طريقة الإدخال", "How to enter it")}>
+        {(
+          [
+            ["quick", tr("مبلغ وتفاصيل", "Amount and details")],
+            ["full", tr("فاتورة بالمواد", "Invoice with materials")],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={`rounded-md px-4 py-2 text-sm font-bold ${mode === k ? "bg-surface text-brand-ink shadow-sm" : "text-muted"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "quick" ? <QuickPurchase /> : <FullPurchase />}
+    </div>
   );
 }
 
@@ -366,7 +466,7 @@ const lineUnitPrice = (l: Line) => unitCostFrom(l.priceMode, l.unitPrice, num(l.
 const isExtra = (l: Line) => l.itemId === FREE || (!!l.itemId && l.priceMode === "total" && l.qty.trim() === "");
 const extraReady = (l: Line) => isExtra(l) && num(l.unitPrice) > 0 && (l.itemId !== FREE || !!l.name.trim());
 
-function NewTab() {
+function FullPurchase() {
   const { tr, pick, lang, err } = useI18n();
   const nav = useNavigate();
   const toast = useToast();
@@ -902,8 +1002,18 @@ function PricesTab() {
 }
 
 export function PurchasingPage() {
-  const { tr } = useI18n();
+  const { t, tr } = useI18n();
   const { can } = useAuth();
+  if (!can("purchasing", "view")) {
+    // someone who only records what was bought: the form, without invoices, debts or prices
+    if (!can("purchasing", "create")) return <p className="py-10 text-center text-muted">{t("errors.forbidden")}</p>;
+    return (
+      <>
+        <PageHeader title={tr("المشتريات", "Purchasing")} subtitle={tr("قديش اشترينا اليوم وشو جبنا.", "How much we bought today and what.")} />
+        <QuickPurchase />
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title={tr("المشتريات", "Purchasing")} subtitle={tr("فواتير الموردين، اللي علينا، وأسعار المواد.", "Supplier invoices, what we owe, and ingredient prices.")} />

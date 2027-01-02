@@ -24,6 +24,7 @@ import {
 } from "../db/schema.js";
 import { can, type AuthUser } from "../lib/auth.js";
 import { addDays, addMonths, currentRate, localDate, monthEnd, monthOf, round4, type Q } from "../lib/biz.js";
+import { periodEvery } from "../../shared/payPeriod.js";
 import { getSetting } from "../lib/settings.js";
 import { boxBalance, clientBalanceUsd } from "./money.js";
 import { itemQty, recipeOf } from "./stock.js";
@@ -174,11 +175,19 @@ export function periodReport(tx: Q, from: string, to: string) {
   const wasteUsd = round4(wasteRows.reduce((s, x) => s + x.usd, 0));
 
   const dep = depreciationUsd(tx, from, to);
+  // a monthly sheet belongs to its month; a weekly one to the day it was paid
+  const paidRuns = tx.select({ id: payrollRuns.id, key: payrollRuns.month, paidAt: payrollRuns.paidAt }).from(payrollRuns).where(eq(payrollRuns.status, "paid")).all();
+  const runIds = paidRuns
+    .filter((r) => {
+      if (periodEvery(r.key) === "month") return r.key >= monthOf(from) && r.key <= monthOf(to);
+      const day = r.paidAt ? localDate(new Date(r.paidAt)) : r.key;
+      return day >= from && day <= to;
+    })
+    .map((r) => r.id);
   const salaries = tx
     .select({ usd: sql<number>`coalesce(sum(${payslips.netUsd} + ${payslips.advancesUsd} + ${payslips.staffPurchasesUsd}),0)` })
     .from(payslips)
-    .innerJoin(payrollRuns, eq(payslips.runId, payrollRuns.id))
-    .where(and(eq(payrollRuns.status, "paid"), gte(payrollRuns.month, monthOf(from)), lte(payrollRuns.month, monthOf(to))))
+    .where(inArray(payslips.runId, runIds))
     .get()!.usd;
 
   // Returns of invoiced goods reduce sales and goods cost (unsold consignment goods were never sold).

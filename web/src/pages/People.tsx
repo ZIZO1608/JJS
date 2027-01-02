@@ -5,14 +5,15 @@ import { G } from "../components/Glyph";
 import { DiscountInput, discountLabel, readDiscount, type DiscountMode } from "../components/DiscountInput";
 import { Stat, Tabs } from "../components/Tabs";
 import { ConfirmDialog, Empty, Field, Modal, PageHeader, Select, Spinner, TextInput } from "../components/ui";
-import { ApiError, del, post, put } from "../lib/api";
+import { ApiError, del, get, post, put } from "../lib/api";
 import { useAppSettings } from "../lib/appSettings";
 import { useAuth } from "../lib/auth";
-import { money, num, showsUsd, startCurrency, thisMonth, today, type Currency } from "../lib/format";
+import { displayRate, money, num, showsUsd, startCurrency, thisMonth, today, type Currency } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { useToast } from "../lib/toast";
 import type { CashBox, ClientSummary, Employee } from "../lib/types";
 import { useData } from "../lib/useData";
+import { lastPayday, nextPayday, periodRange, type PayEvery } from "@shared/payPeriod";
 import { usdEntry } from "./kit";
 
 /* ---------------- employees ---------------- */
@@ -31,6 +32,7 @@ function EmployeeDialog({ emp, onClose, onSaved }: { emp: Employee | null; onClo
     userId: emp?.userId ?? "",
     payModel: emp?.payModel ?? ("fixed" as Employee["payModel"]),
     baseSalary: String(emp?.baseSalary ?? ""),
+    payEvery: emp?.payEvery ?? ("week" as PayEvery),
     currency: emp?.currency ?? startCurrency(s?.defaultCurrency),
     commissionPct: String(emp?.commissionPct ?? 0),
     commissionPerClientUsd: perClientEntry.shown(emp?.commissionPerClientUsd ?? 0),
@@ -126,9 +128,23 @@ function EmployeeDialog({ emp, onClose, onSaved }: { emp: Employee | null; onClo
             </div>
           </Field>
         </div>
+        <Field label={tr("بيقبض كل", "Paid every")}>
+          <div className="flex gap-2">
+            {(
+              [
+                ["week", tr("أسبوع", "Week")],
+                ["month", tr("شهر", "Month")],
+              ] as const
+            ).map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={f.payEvery === k} className={`btn ${f.payEvery === k ? "btn-primary" : ""}`} onClick={() => set("payEvery", k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </Field>
         {showFixed && (
           <div className="grid grid-cols-[1fr_auto] gap-2">
-            <Field label={tr("الراتب الشهري", "Monthly salary")} htmlFor="e-base" error={errors.baseSalary}>
+            <Field label={f.payEvery === "week" ? tr("الراتب الأسبوعي", "Weekly salary") : tr("الراتب الشهري", "Monthly salary")} htmlFor="e-base" error={errors.baseSalary}>
               <TextInput id="e-base" dir="ltr" inputMode="decimal" className="num" value={f.baseSalary} onChange={(e) => set("baseSalary", e.target.value)} />
             </Field>
             <Field label={tr("العملة", "Currency")} htmlFor="e-cur">
@@ -203,7 +219,7 @@ function Employees() {
       key: "base",
       header: tr("الثابت", "Base"),
       align: "end",
-      render: (e) => (e.payModel === "commission" ? "—" : <span className="num ltr">{money(e.baseSalary, e.currency)}</span>),
+      render: (e) => (e.payModel === "commission" ? "—" : <span><span className="num ltr">{money(e.baseSalary, e.currency)}</span> <span className="text-xs text-muted">{e.payEvery === "week" ? tr("بالأسبوع", "a week") : tr("بالشهر", "a month")}</span></span>),
     },
     {
       key: "comm",
@@ -437,6 +453,10 @@ function Advances() {
 interface PayRow {
   employeeId: string;
   name: string;
+  currency?: Currency;
+  /** The base in the employee's own currency (preview only). */
+  baseAmount?: number;
+  staffCarriedUsd?: number;
   baseUsd: number;
   commissionUsd: number;
   staffPurchasesUsd: number;
@@ -453,13 +473,39 @@ interface Payroll {
   status: "preview" | "paid";
   run?: { paidAt: string; boxId: string };
   rows: PayRow[];
+  /** Employees paid the other way (weekly / monthly), so not on this sheet. */
+  others?: { id: string; name: string }[];
+}
+
+/** The same sums the server makes, with a typed amount instead of the usual salary. */
+function withAmount(r: PayRow, typed: string | undefined): PayRow {
+  if (typed === undefined || r.baseAmount === undefined) return r;
+  const rate = displayRate();
+  const amount = Math.max(0, num(typed) || 0);
+  const baseUsd = amount === r.baseAmount ? r.baseUsd : r.currency === "USD" ? amount : rate ? amount / rate : 0;
+  const pay = baseUsd + r.commissionUsd;
+  const staff = Math.min(r.staffPurchasesUsd + (r.staffCarriedUsd ?? 0), pay);
+  const adv = Math.min(r.openAdvancesUsd ?? 0, pay - staff);
+  return { ...r, baseUsd, staffPurchasesUsd: staff, advancesUsd: adv, netUsd: pay - staff - adv };
 }
 
 function PayrollTab() {
   const { tr, pick, err, fmtDate } = useI18n();
   const { can } = useAuth();
   const toast = useToast();
-  const [month, setMonth] = useState(thisMonth());
+  const [every, setEvery] = useState<PayEvery>("week");
+  const [monthKey, setMonth] = useState(thisMonth());
+  const [payday, setPayday] = useState(lastPayday(today()));
+  const weekly = every === "week";
+  const month = weekly ? payday : monthKey;
+  const range = periodRange(month);
+  /** Amounts typed for this sheet only, by employee. */
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const open = (next: () => void) => {
+    setTyped({});
+    next();
+  };
+  const [moving, setMoving] = useState(false);
   const { data, reload } = useData<Payroll>(`/people/payroll/${month}`);
   const boxes = useData<{ rows: CashBox[] }>("/money/boxes");
   const [boxId, setBoxId] = useState("");
@@ -467,16 +513,36 @@ function PayrollTab() {
   const payBoxes = (boxes.data?.rows ?? []).filter((b) => b.active && b.kind !== "rep");
   const chosenBox = boxId || payBoxes[0]?.id || "";
 
+  const rows = useMemo(() => (data?.rows ?? []).map((r) => withAmount(r, typed[r.employeeId])), [data, typed]);
   const totals = useMemo(() => {
-    const r = data?.rows ?? [];
+    const r = rows;
     const sum = (k: keyof PayRow) => r.reduce((s, x) => s + (Number(x[k]) || 0), 0);
     return { base: sum("baseUsd"), comm: sum("commissionUsd"), staff: sum("staffPurchasesUsd"), adv: sum("advancesUsd"), net: sum("netUsd") };
-  }, [data]);
+  }, [rows]);
+
+  /** Moves the monthly people to weekly pay; their amount stays and is checked on the sheet. */
+  const makeWeekly = async () => {
+    setMoving(true);
+    try {
+      const all = (await get<{ rows: Employee[] }>("/people/employees")).rows;
+      const ids = new Set((data?.others ?? []).map((o) => o.id));
+      for (const e of all.filter((x) => ids.has(x.id))) {
+        const { name, phone, jobTitle, userId, payModel, baseSalary, currency, commissionPerClientUsd, commissionPct, staffDiscountPct, staffDiscountAmount, isDeliveryRep, active } = e;
+        await put(`/people/employees/${e.id}`, { name, phone, jobTitle, userId, payModel, baseSalary, currency, commissionPerClientUsd, commissionPct, staffDiscountPct, staffDiscountAmount, isDeliveryRep, active, payEvery: "week" });
+      }
+    } catch (e) {
+      toast(err(e), "error");
+    } finally {
+      setMoving(false);
+      void reload();
+    }
+  };
 
   const pay = async () => {
     try {
-      await post(`/people/payroll/${month}/pay`, { boxId: chosenBox });
+      await post(`/people/payroll/${month}/pay`, { boxId: chosenBox, amounts: Object.fromEntries(Object.entries(typed).map(([id, v]) => [id, Math.max(0, num(v) || 0)])) });
       setConfirm(false);
+      setTyped({});
       toast(tr("تم دفع الرواتب", "Salaries paid"));
       void reload();
     } catch (e) {
@@ -487,9 +553,36 @@ function PayrollTab() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label={tr("الشهر", "Month")} htmlFor="pr-month">
-          <TextInput id="pr-month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-        </Field>
+        <div className="inline-flex rounded-lg bg-sunken p-0.5" role="radiogroup" aria-label={tr("كل قديش", "How often")}>
+          {(
+            [
+              ["week", tr("أسبوعي", "Weekly")],
+              ["month", tr("شهري", "Monthly")],
+            ] as const
+          ).map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={every === k} onClick={() => open(() => setEvery(k))} className={`rounded-md px-4 py-2 text-sm font-bold ${every === k ? "bg-surface text-brand-ink shadow-sm" : "text-muted"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {weekly ? (
+          <div className="flex items-center gap-2">
+            <button className="btn" onClick={() => open(() => setPayday(nextPayday(payday, -1)))}>
+              {tr("السبت الماضي", "Earlier")}
+            </button>
+            <div className="text-center">
+              <div className="font-bold">{tr(`حساب السبت ${fmtDate(payday)}`, `Payday Saturday ${fmtDate(payday)}`)}</div>
+              <div className="text-xs text-muted">{tr(`عن ${fmtDate(range.from)} – ${fmtDate(range.to)}`, `For ${fmtDate(range.from)} – ${fmtDate(range.to)}`)}</div>
+            </div>
+            <button className="btn" disabled={payday >= today()} onClick={() => open(() => setPayday(nextPayday(payday)))}>
+              {tr("السبت الجاي", "Later")}
+            </button>
+          </div>
+        ) : (
+          <Field label={tr("الشهر", "Month")} htmlFor="pr-month">
+            <TextInput id="pr-month" type="month" value={monthKey} onChange={(e) => e.target.value && open(() => setMonth(e.target.value))} />
+          </Field>
+        )}
         {data?.status === "paid" ? (
           <span className="chip mb-2">
             <G n="check" /> {tr("مدفوعة", "Paid")} {data.run?.paidAt ? fmtDate(data.run.paidAt, true) : ""}
@@ -514,15 +607,27 @@ function PayrollTab() {
           )
         )}
       </div>
+      {weekly && data && !!data.others?.length && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-sunken px-4 py-3 text-sm">
+          <span className="min-w-0 flex-1">{tr(`مسجّلين على راتب شهري وما بيطلعوا هون: ${data.others.map((o) => o.name).join("، ")}`, `On monthly pay, so not on this sheet: ${data.others.map((o) => o.name).join(", ")}`)}</span>
+          {can("people", "edit") && (
+            <button className="btn" disabled={moving} onClick={makeWeekly}>
+              {tr("خليهم أسبوعي", "Make them weekly")}
+            </button>
+          )}
+        </div>
+      )}
       {!data ? (
         <Spinner />
       ) : data.rows.length === 0 ? (
-        <Empty text={tr("ما في موظفين فعّالين", "No active employees")} />
+        <Empty text={weekly ? tr("ما في حدا على راتب أسبوعي", "Nobody is on weekly pay") : tr("ما في موظفين على راتب شهري", "Nobody is on monthly pay")} />
       ) : (
         <>
           {data.status === "preview" && (
             <p className="text-sm text-muted">
-              {tr("هذه معاينة محسوبة لحد اليوم. الأرقام بتتثبت لما تدفع.", "This is a preview calculated up to today. Numbers are fixed when you pay.")}
+              {can("people", "edit")
+                ? tr("عدّل مبلغ أي واحد قبل الدفع إذا هالمرة غير. الأرقام بتتثبت لما تدفع.", "Change anyone's amount before paying if this time is different. Numbers are fixed when you pay.")
+                : tr("هذه معاينة محسوبة لحد اليوم. الأرقام بتتثبت لما تدفع.", "This is a preview calculated up to today. Numbers are fixed when you pay.")}
             </p>
           )}
           <div className="card overflow-x-auto p-0">
@@ -538,12 +643,21 @@ function PayrollTab() {
                 </tr>
               </thead>
               <tbody>
-                {data.rows.map((r) => {
+                {rows.map((r) => {
                   const det = r.details ?? { deliveredSalesUsd: r.deliveredSalesUsd ?? 0, deliveredOrders: r.deliveredOrders ?? 0, convertedClients: r.convertedClients ?? 0 };
                   return (
                     <tr key={r.employeeId}>
                       <td className="td font-semibold">{r.name}</td>
-                      <td className="td text-end num ltr">{money(r.baseUsd)}</td>
+                      <td className="td text-end num ltr">
+                        {data.status === "preview" && can("people", "edit") && r.baseAmount !== undefined ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="text-xs text-muted">{r.currency === "USD" ? "$" : tr("ل.س", "SYP")}</span>
+                            <TextInput inputMode="decimal" dir="ltr" className="num !w-28 text-end" aria-label={tr(`راتب ${r.name}`, `${r.name}'s pay`)} value={typed[r.employeeId] ?? String(r.baseAmount)} onChange={(e) => setTyped({ ...typed, [r.employeeId]: e.target.value })} />
+                          </span>
+                        ) : (
+                          money(r.baseUsd)
+                        )}
+                      </td>
                       <td className="td text-end">
                         <span className="num ltr">{money(r.commissionUsd)}</span>
                         {(det.deliveredOrders > 0 || det.convertedClients > 0) && (
@@ -560,7 +674,7 @@ function PayrollTab() {
                         {r.advancesUsd ? `−${money(r.advancesUsd)}` : "—"}
                         {r.openAdvancesUsd !== undefined && r.openAdvancesUsd > r.advancesUsd + 0.001 && (
                           <span className="block text-xs text-warn">
-                            {tr(`باقي ${money(r.openAdvancesUsd - r.advancesUsd)} للشهر الجاي`, `${money(r.openAdvancesUsd - r.advancesUsd)} carries to next month`)}
+                            {tr(`باقي ${money(r.openAdvancesUsd - r.advancesUsd)} للمرة الجاية`, `${money(r.openAdvancesUsd - r.advancesUsd)} carries to next time`)}
                           </span>
                         )}
                       </td>
@@ -583,7 +697,7 @@ function PayrollTab() {
       )}
       {confirm && (
         <Modal
-          title={tr(`دفع رواتب ${month}؟`, `Pay salaries for ${month}?`)}
+          title={weekly ? tr(`دفع رواتب السبت ${fmtDate(payday)}؟`, `Pay the week of ${fmtDate(payday)}?`) : tr(`دفع رواتب ${month}؟`, `Pay salaries for ${month}?`)}
           onClose={() => setConfirm(false)}
           footer={
             <>
@@ -598,8 +712,8 @@ function PayrollTab() {
         >
           <p className="text-muted">
             {tr(
-              "بيطلع المبلغ من الصندوق، وبتنخصم السلف، وما بتقدر تدفع نفس الشهر مرتين.",
-              "The money leaves the box, advances are settled, and the same month cannot be paid twice.",
+              "بيطلع المبلغ من الصندوق، وبتنخصم السلف، وما بتقدر تدفع نفس الفترة مرتين.",
+              "The money leaves the box, advances are settled, and the same period cannot be paid twice.",
             )}
           </p>
         </Modal>

@@ -534,6 +534,7 @@ create table if not exists public."employees" (
   "user_id" text,
   "pay_model" text,
   "base_salary" double precision,
+  "pay_every" text,
   "currency" text,
   "commission_per_client_usd" double precision,
   "commission_pct" double precision,
@@ -552,6 +553,7 @@ alter table public."employees" add column if not exists "job_title" text;
 alter table public."employees" add column if not exists "user_id" text;
 alter table public."employees" add column if not exists "pay_model" text;
 alter table public."employees" add column if not exists "base_salary" double precision;
+alter table public."employees" add column if not exists "pay_every" text;
 alter table public."employees" add column if not exists "currency" text;
 alter table public."employees" add column if not exists "commission_per_client_usd" double precision;
 alter table public."employees" add column if not exists "commission_pct" double precision;

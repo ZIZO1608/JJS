@@ -136,7 +136,7 @@ export function App() {
             <Route path="menu/*" element={<OldMenuLink />} />
             <Route path="materials" element={g("warehouse", <MaterialsPage />)} />
             <Route path="warehouse/*" element={<Navigate to="/materials" replace />} />
-            <Route path="purchasing/*" element={g("purchasing", <PurchasingPage />)} />
+            <Route path="purchasing/*" element={<PurchasingPage />} />
             <Route path="costing/*" element={g("costing", <CostingPage />)} />
             <Route path="expenses" element={g("expenses", <ExpensesPage />)} />
             <Route path="fixed-assets" element={g("assets", <AssetsPage />)} />

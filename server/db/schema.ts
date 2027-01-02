@@ -704,7 +704,9 @@ export const employees = sqliteTable("employees", {
   jobTitle: text("job_title").notNull().default(""),
   userId: text("user_id").references(() => users.id),
   payModel: text("pay_model", { enum: ["fixed", "commission", "both"] }).notNull().default("fixed"),
+  /** Per week or per month, as `payEvery` says. */
   baseSalary: real("base_salary").notNull().default(0),
+  payEvery: text("pay_every", { enum: ["week", "month"] }).notNull().default("month"),
   currency: text("currency", { enum: ["USD", "SYP"] }).notNull().default("USD"),
   /** Commission in USD for each new client who converts from a trial they gave. */
   commissionPerClientUsd: real("commission_per_client_usd").notNull().default(0),
@@ -736,6 +738,7 @@ export const advances = sqliteTable(
 
 export const payrollRuns = sqliteTable("payroll_runs", {
   ...base,
+  /** The period paid: a month ("2027-01") or a week by its Saturday payday ("2027-01-02"), see shared/payPeriod.ts. */
   month: text("month").notNull().unique(),
   status: text("status", { enum: ["draft", "paid"] }).notNull().default("draft"),
   paidAt: text("paid_at"),

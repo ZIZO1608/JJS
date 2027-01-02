@@ -57,6 +57,7 @@ const ENTITY_LABEL: Record<string, { ar: string; en: string }> = {
   "category.groups": { ar: "إضافات الفئة", en: "Category add-ons" },
   "option.recipe": { ar: "وصفة إضافة", en: "Add-on recipe" },
   "item.cost": { ar: "سعر مادة", en: "Item cost" },
+  "purchase.note": { ar: "تفاصيل مشتريات", en: "Purchase details" },
   "purchase.payment": { ar: "دفعة مشتريات", en: "Purchase payment" },
   "day.close": { ar: "إقفال اليوم", en: "Day closed" },
   "day.reopen": { ar: "إعادة فتح اليوم", en: "Day reopened" },

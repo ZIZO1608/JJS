@@ -15,6 +15,7 @@ const SIMPLE_TILES: { m: Module; icon?: "distribution" | "deliveries"; to?: stri
   { m: "warehouse", ar: "المواد: أضف مادة واستلم كمية", en: "Materials: add one and receive stock" },
   { m: "clients", ar: "سجّل دفعة من زبون وشوف رصيده", en: "Record a client's payment and see the balance" },
   { m: "orders", ar: "طلبات اليوم والتوصيل", en: "Today's orders and deliveries" },
+  { m: "purchasing", to: "/purchasing", ar: "سجّل مشتريات اليوم: المبلغ والتفاصيل", en: "Record today's purchases: the amount and the details" },
   { m: "expenses", ar: "سجّل مصروف انصرف اليوم", en: "Record money spent today" },
   { m: "reports", ar: "مبيعات الفترة والمقبوض", en: "Sales and money collected" },
   { m: "daily_close", ar: "عدّ الصندوق واقفل اليوم", en: "Count the cash and lock the day" },

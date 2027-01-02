@@ -1,11 +1,12 @@
-import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
 import { db, type Tx } from "../db/client.js";
 import { advances, cashBoxes, clients, employees, orders, payrollRuns, payslips, users } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
 import { requirePerm } from "../lib/auth.js";
-import { assertDayOpen, currentRate, localDate, monthEnd, rateFor, round4, toUsd } from "../lib/biz.js";
+import { isPayPeriod, periodEvery, periodRange } from "../../shared/payPeriod.js";
+import { assertDayOpen, currentRate, localDate, rateFor, round4, toUsd } from "../lib/biz.js";
 import { getSetting } from "../lib/settings.js";
 import { crudRouter } from "../lib/crud.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
@@ -35,6 +36,8 @@ peopleRouter.use(
       userId: z.string().nullable().optional(),
       payModel: z.enum(["fixed", "commission", "both"]),
       baseSalary: z.number().min(0).default(0),
+      // left out = unchanged
+      payEvery: z.enum(["week", "month"]).optional(),
       currency: z.enum(["USD", "SYP"]),
       commissionPerClientUsd: z.number().min(0).default(0),
       commissionPct: z.number().min(0).max(100).default(0),
@@ -87,27 +90,41 @@ peopleRouter.post(
 );
 
 /* ---------- payroll ---------- */
-const monthParam = z.string().regex(/^\d{4}-\d{2}$/);
+const periodParam = z.string().refine(isPayPeriod, "Choose a month, or a week by its Saturday");
 
-/** What each employee earns this month: base + commission − advances − staff purchases. */
-function computePayroll(tx: Tx | typeof db, month: string) {
-  const from = `${month}-01`;
-  const to = monthEnd(from);
+/** Employees already paid for some of these days by another period (they moved between weekly and monthly). */
+function paidOtherwise(tx: Tx | typeof db, key: string) {
+  const { from, to } = periodRange(key);
+  const runs = tx.select({ id: payrollRuns.id, key: payrollRuns.month }).from(payrollRuns).where(and(eq(payrollRuns.status, "paid"), isNull(payrollRuns.deletedAt))).all();
+  const overlapping = runs.filter((r) => r.key !== key && periodEvery(r.key) !== periodEvery(key) && periodRange(r.key).from <= to && periodRange(r.key).to >= from).map((r) => r.id);
+  return new Set(overlapping.length ? tx.select({ id: payslips.employeeId }).from(payslips).where(inArray(payslips.runId, overlapping)).all().map((x) => x.id) : []);
+}
+
+/**
+ * What each employee earns in this period: base + commission − advances − staff purchases.
+ * `amounts` replaces the base of a person for this period only, in their own currency.
+ */
+function computePayroll(tx: Tx | typeof db, key: string, amounts: Record<string, number> = {}) {
+  const { from, to } = periodRange(key);
+  const already = paidOtherwise(tx, key);
   const rate = currentRate();
   return tx
     .select()
     .from(employees)
-    .where(and(isNull(employees.deletedAt), eq(employees.active, true)))
+    .where(and(isNull(employees.deletedAt), eq(employees.active, true), eq(employees.payEvery, periodEvery(key))))
     .orderBy(asc(employees.name))
     .all()
+    .filter((e) => !already.has(e.id))
     .map((e) => {
-      const base = e.payModel === "commission" ? 0 : e.currency === "USD" ? e.baseSalary : rate ? e.baseSalary / rate : 0;
+      const baseAmount = amounts[e.id] ?? (e.payModel === "commission" ? 0 : e.baseSalary);
+      if (baseAmount > 0 && e.currency === "SYP" && !rate) throw new HttpError(409, "rate_missing", "Set the exchange rate first.");
+      const base = e.currency === "USD" ? baseAmount : rate ? baseAmount / rate : 0;
       const delivered = tx
         .select({ usd: sql<number>`coalesce(sum(${orders.totalUsd}),0)`, n: sql<number>`count(*)` })
         .from(orders)
         .where(and(eq(orders.assignedTo, e.id), ne(orders.status, "cancelled"), ne(orders.type, "trial"), gte(orders.businessDate, from), lte(orders.businessDate, to)))
         .get()!;
-      // clients converted this month whose free trial this person delivered
+      // clients converted in the period whose free trial this person delivered
       const convertedClients =
         tx.get<{ n: number }>(sql`select count(*) as n from ${clients} c where c.converted_at >= ${from} and c.converted_at <= ${to + "~"}
           and exists (select 1 from orders o where o.client_id = c.id and o.type = 'trial' and o.assigned_to = ${e.id} and o.status != 'cancelled')`)?.n ?? 0;
@@ -119,7 +136,7 @@ function computePayroll(tx: Tx | typeof db, month: string) {
         .get()!.usd;
       const openAdv = tx.select().from(advances).where(and(eq(advances.employeeId, e.id), isNull(advances.deletedAt), sql`${advances.remainingUsd} > 0.001`)).orderBy(asc(advances.date)).all();
       const advTotal = openAdv.reduce((s, a) => s + a.remainingUsd, 0);
-      // Staff purchases come off this month's pay; anything above the pay is carried to next month as an advance.
+      // Staff purchases come off this period's pay; anything above the pay is carried to the next one as an advance.
       const staffDeducted = Math.min(staff, Math.max(0, base + commission));
       const staffCarried = staff - staffDeducted;
       const gross = base + commission - staffDeducted;
@@ -129,6 +146,7 @@ function computePayroll(tx: Tx | typeof db, month: string) {
         name: e.name,
         payModel: e.payModel,
         currency: e.currency,
+        baseAmount,
         baseUsd: round4(base),
         deliveredSalesUsd: round4(delivered.usd),
         deliveredOrders: delivered.n,
@@ -144,35 +162,40 @@ function computePayroll(tx: Tx | typeof db, month: string) {
     });
 }
 
+/** Active employees not on this sheet because they are paid the other way (weekly / monthly). */
+const others = (key: string) => db.select({ id: employees.id, name: employees.name }).from(employees).where(and(isNull(employees.deletedAt), eq(employees.active, true), ne(employees.payEvery, periodEvery(key)))).orderBy(asc(employees.name)).all();
+
 peopleRouter.get(
-  "/payroll/:month",
+  "/payroll/:period",
   requirePerm("people", "view"),
   h((req, res) => {
-    const month = parse(monthParam, req.params.month);
+    const month = parse(periodParam, req.params.period);
     const run = db.select().from(payrollRuns).where(eq(payrollRuns.month, month)).get();
     if (run?.status === "paid") {
       const slips = db.select({ s: payslips, name: employees.name }).from(payslips).innerJoin(employees, eq(payslips.employeeId, employees.id)).where(eq(payslips.runId, run.id)).all();
       return res.json({ month, status: "paid", run, rows: slips.map((x) => ({ ...x.s, name: x.name, details: JSON.parse(x.s.detailsJson) })) });
     }
-    res.json({ month, status: "preview", rows: computePayroll(db, month).map(({ advances: _a, ...r }) => r) });
+    res.json({ month, status: "preview", rows: computePayroll(db, month).map(({ advances: _a, ...r }) => r), others: others(month) });
   }),
 );
 
 peopleRouter.post(
-  "/payroll/:month/pay",
+  "/payroll/:period/pay",
   requirePerm("people", "edit"),
   h((req, res) => {
-    const month = parse(monthParam, req.params.month);
-    const body = parse(z.object({ boxId: z.string() }), req.body);
+    const month = parse(periodParam, req.params.period);
+    const body = parse(z.object({ boxId: z.string(), amounts: z.record(z.number().min(0).max(1_000_000_000)).default({}) }), req.body);
     db.transaction((tx) => {
       const date = localDate();
       assertDayOpen(tx, date);
       const existing = tx.select().from(payrollRuns).where(eq(payrollRuns.month, month)).get();
-      if (existing?.status === "paid") throw new HttpError(409, "already_paid", "Salaries for this month are already paid.");
+      if (existing?.status === "paid") throw new HttpError(409, "already_paid", "These salaries are already paid.");
+      const sheet = computePayroll(tx, month, body.amounts);
+      if (!sheet.length) throw new HttpError(400, "no_employees", "Nobody is paid on this sheet.");
       const runId = existing?.id ?? newId();
       if (!existing) tx.insert(payrollRuns).values({ id: runId, month }).run();
       const rate = currentRate();
-      for (const r of computePayroll(tx, month)) {
+      for (const r of sheet) {
         tx.insert(payslips)
           .values({ id: newId(), runId, employeeId: r.employeeId, baseUsd: r.baseUsd, commissionUsd: r.commissionUsd, advancesUsd: r.advancesUsd, staffPurchasesUsd: r.staffPurchasesUsd, netUsd: r.netUsd, detailsJson: JSON.stringify({ deliveredSalesUsd: r.deliveredSalesUsd, deliveredOrders: r.deliveredOrders, convertedClients: r.convertedClients }) })
           .run();
@@ -191,7 +214,7 @@ peopleRouter.post(
         if (r.netUsd > 0) payFromBox(tx, { boxId: body.boxId, type: "salary", amount: -r.netUsd, currency: "USD", rate, refType: "payroll", refId: runId, note: `${r.name} ${month}`, userId: req.user!.id, date });
       }
       tx.update(payrollRuns).set({ status: "paid", paidAt: nowIso(), boxId: body.boxId, updatedAt: nowIso(), syncedAt: null }).where(eq(payrollRuns.id, runId)).run();
-      writeAudit(tx, { userId: req.user!.id, action: "create", entity: "payroll", entityId: runId, after: { month } });
+      writeAudit(tx, { userId: req.user!.id, action: "create", entity: "payroll", entityId: runId, after: { month, ...(Object.keys(body.amounts).length ? { amounts: body.amounts } : {}) } });
     });
     res.json({ ok: true });
   }),

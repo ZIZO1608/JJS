@@ -58,7 +58,7 @@ const FULL_GROUPS: NavKey[][] = [
   ["expenses", "assets", "people", "reports"],
   ["users", "roles", "audit", "settings"],
 ];
-const SIMPLE_ITEMS: NavKey[] = ["home", "day", "cashier", "orders", "deliveries", "requests", "warehouse", "distribution", "clients", "daily_close", "expenses", "reports"];
+const SIMPLE_ITEMS: NavKey[] = ["home", "day", "cashier", "orders", "deliveries", "requests", "warehouse", "purchasing", "distribution", "clients", "daily_close", "expenses", "reports"];
 
 /** `firstTime`: the password was chosen by someone else (server variables, the admin), so we ask for their own. */
 function PasswordDialog({ onClose, firstTime = false }: { onClose: () => void; firstTime?: boolean }) {
@@ -185,7 +185,7 @@ function LayoutInner() {
   };
   if (!me) return null;
 
-  const visible = (k: NavKey) => (isExtra(k) ? can(EXTRA[k].module, EXTRA[k].action ?? "view") : can(k, "view"));
+  const visible = (k: NavKey) => (isExtra(k) ? can(EXTRA[k].module, EXTRA[k].action ?? "view") : can(k, "view") || (k === "purchasing" && can(k, "create")));
   const to = (k: NavKey) => (isExtra(k) ? EXTRA[k].to : pathFor(k));
   const label = (k: NavKey) => (isExtra(k) ? pick(EXTRA[k]) : pick(MODULE_LABEL[k]));
   const navClass = ({ isActive }: { isActive: boolean }) =>
