@@ -10,7 +10,7 @@ interface Day {
   date: string;
   rate: number | null;
   profit: { usd: number; salesUsd: number; costUsd: number; marginPct: number } | null;
-  net: { usd: number; expensesUsd: number; wasteUsd: number } | null;
+  net: { usd: number; expensesUsd: number; wasteUsd: number; salariesUsd: number } | null;
   made: { total: number; sold: number; orders: number; rows: { productId: string; nameAr: string; nameEn: string; made: number; sold: number }[] };
   used: { usd: number | null; count: number; rows: { itemId: string; nameAr: string; nameEn: string; unitCode: string; qty: number; usd?: number }[] };
   boxes: { totalUsd: number; rows: { id: string; systemKey: string; nameAr: string; nameEn: string; currency: Currency; in: number; out: number; balance: number; balanceUsd: number }[] };
@@ -176,7 +176,7 @@ export function MyDayPage() {
               label={tr("الصافي", "Net")}
               tone={toneOf(data.net?.usd)}
               value={data.net ? usd(net) : <Locked />}
-              sub={data.net ? `${tr("بعد المصاريف والهدر", "After expenses & waste")}${syp(data.net.usd) ? ` · ${syp(data.net.usd)}` : ""}` : undefined}
+              sub={data.net ? `${tr("بعد المصاريف والهدر والرواتب", "After expenses, waste & salaries")}${syp(data.net.usd) ? ` · ${syp(data.net.usd)}` : ""}` : undefined}
               onOpen={data.net ? () => setOpen("net") : undefined}
             />
           </div>
@@ -255,8 +255,9 @@ function Details({ k, data, unit, onClose }: { k: BoxKey; data: Day; unit: (u: s
           <Row label={tr("الربح", "Profit")} value={usd(data.profit.usd)} />
           <Row label={`− ${tr("المصاريف", "Expenses")}`} value={usd(data.net.expensesUsd)} />
           <Row label={`− ${tr("الهدر", "Waste")}`} value={usd(data.net.wasteUsd)} />
+          <Row label={`− ${tr("الرواتب المدفوعة اليوم", "Salaries paid this day")}`} value={usd(data.net.salariesUsd)} />
           <Row label={tr("الصافي", "Net")} value={usd(data.net.usd)} strong tone={data.net.usd < 0 ? "bad" : "good"} />
-          <p className="mt-3 text-xs text-faint">{tr("الرواتب والاستهلاك شهرية — بتلاقيها بالتقارير.", "Salaries and depreciation are monthly — see Reports.")}</p>
+          <p className="mt-3 text-xs text-faint">{tr("الاستهلاك شهري — بتلاقيه بالتقارير.", "Depreciation is monthly — see Reports.")}</p>
         </div>
       )}
       {k === "made" &&

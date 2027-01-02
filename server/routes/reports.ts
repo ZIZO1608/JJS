@@ -17,7 +17,10 @@ const range = z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.st
 reportsRouter.get(
   "/dashboard",
   requirePerm("dashboard", "view"),
-  h((_req, res) => res.json(dashboard(db))),
+  h((req, res) => {
+    const d = dashboard(db);
+    res.json({ ...d, today: reportFor(req.user, d.today) });
+  }),
 );
 
 reportsRouter.get(

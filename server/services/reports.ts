@@ -184,11 +184,22 @@ export function periodReport(tx: Q, from: string, to: string) {
       return day >= from && day <= to;
     })
     .map((r) => r.id);
-  const salaries = tx
-    .select({ usd: sql<number>`coalesce(sum(${payslips.netUsd} + ${payslips.advancesUsd} + ${payslips.staffPurchasesUsd}),0)` })
-    .from(payslips)
-    .where(inArray(payslips.runId, runIds))
-    .get()!.usd;
+  const slipsUsd = (ids: string[]) =>
+    tx
+      .select({ usd: sql<number>`coalesce(sum(${payslips.netUsd} + ${payslips.advancesUsd} + ${payslips.staffPurchasesUsd}),0)` })
+      .from(payslips)
+      .where(inArray(payslips.runId, ids))
+      .get()!.usd;
+  const salaries = slipsUsd(runIds);
+  // what was paid in these days, whichever period it was for: the daily screens take this off the day's profit
+  const salariesPaid = slipsUsd(
+    paidRuns
+      .filter((r) => {
+        const day = r.paidAt ? localDate(new Date(r.paidAt)) : "";
+        return day >= from && day <= to;
+      })
+      .map((r) => r.id),
+  );
 
   // Returns of invoiced goods reduce sales and goods cost (unsold consignment goods were never sold).
   const ret = tx
@@ -253,6 +264,7 @@ export function periodReport(tx: Q, from: string, to: string) {
     wasteUsd,
     depreciationUsd: dep.totalUsd,
     salariesUsd: round4(salaries),
+    salariesPaidUsd: round4(salariesPaid),
     netUsd,
     byStatus: byStatus.map((x) => ({ ...x, usd: round4(x.usd) })),
     byMethod: byMethod.map((x) => ({ ...x, usd: round4(x.usd) })),
@@ -267,7 +279,7 @@ export function periodReport(tx: Q, from: string, to: string) {
   };
 }
 
-const REPORT_COST_FIELDS = ["netUsd", "internalUse", "withdrawalsUsd", "salariesUsd", "depreciationUsd", "depreciation"];
+const REPORT_COST_FIELDS = ["netUsd", "internalUse", "withdrawalsUsd", "salariesUsd", "salariesPaidUsd", "depreciationUsd", "depreciation"];
 const REPORT_PURCHASE_FIELDS = ["purchasesUsd", "purchasesCount"];
 
 /** A period report as this role may read it: profit figures need see_cost, purchases need the purchasing view. */
@@ -529,7 +541,7 @@ export function dashboard(tx: Q, opts: { five?: boolean } = {}) {
 
 /**
  * "My day" — the five boxes: profit, net, what was made, what came out of the warehouse, and the cash boxes.
- * Net here is profit minus the day's expenses and waste (salaries and depreciation are monthly — see reports).
+ * Net here is profit minus the day's expenses, waste and the salaries paid that day (depreciation is monthly — see reports).
  */
 export function myDay(tx: Q, date: string) {
   const r = periodReport(tx, date, date);
@@ -565,7 +577,7 @@ export function myDay(tx: Q, date: string) {
     date,
     rate,
     profit: { usd: r.grossProfitUsd, salesUsd: r.netSalesUsd, costUsd: r.costUsd, marginPct: r.marginPct },
-    net: { usd: round4(r.grossProfitUsd - r.expensesUsd - r.wasteUsd), expensesUsd: r.expensesUsd, wasteUsd: r.wasteUsd },
+    net: { usd: round4(r.grossProfitUsd - r.expensesUsd - r.wasteUsd - r.salariesPaidUsd), expensesUsd: r.expensesUsd, wasteUsd: r.wasteUsd, salariesUsd: r.salariesPaidUsd },
     made: { total: round4(made.reduce((s, x) => s + x.made, 0)), sold: r.items, orders: r.orders, rows: made },
     used: { usd: round4(used.reduce((s, x) => s + x.usd, 0)), count: used.length, rows: used },
     boxes: { totalUsd: round4(boxes.reduce((s, b) => s + b.balanceUsd, 0)), rows: boxes },

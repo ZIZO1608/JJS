@@ -175,6 +175,8 @@ export interface PeriodReport {
   wasteUsd: number;
   depreciationUsd?: number;
   salariesUsd?: number;
+  /** Salaries paid within these days, whichever period they were for. */
+  salariesPaidUsd?: number;
   netUsd?: number;
   hiddenCosts?: boolean;
   byStatus: { status: string; n: number; usd: number }[];

@@ -47,6 +47,8 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
   if (error) return <p className="text-bad">{err(error)}</p>;
   if (!data) return <Spinner />;
   const t = data.today;
+  const salaries = t.salariesPaidUsd ?? 0;
+  const spent = t.expensesUsd + t.wasteUsd + salaries;
   const maxWeek = Math.max(1, ...data.week.map((d) => d.salesUsd));
   const a = data.alerts;
   const overdue = a.overdueClients ?? [];
@@ -64,13 +66,13 @@ export function DashboardPage({ embedded }: { embedded?: boolean } = {}) {
         <Stat label={tr("مبيعات اليوم", "Sales today")} value={usd(t.salesUsd)} sub={t.discountUsd > 0 ? `${tr("خصومات", "Discounts")} ${usd(t.discountUsd)}` : undefined} />
         <Stat label={tr("طلبات", "Orders")} value={String(t.orders)} sub={`${qty(t.items)} ${tr("قطعة", "items")}`} />
         {t.grossProfitUsd !== undefined && <Stat label={tr("الربح الإجمالي", "Gross profit")} value={usd(t.grossProfitUsd)} sub={`${tr("هامش", "Margin")} ${pct(t.marginPct)}`} />}
-        <Stat label={tr("مصاريف وهدر", "Expenses & waste")} value={usd(t.expensesUsd + t.wasteUsd)} />
+        <Stat label={salaries > 0 ? tr("مصاريف وهدر ورواتب", "Expenses, waste & salaries") : tr("مصاريف وهدر", "Expenses & waste")} value={usd(spent)} sub={salaries > 0 ? `${tr("منها رواتب", "Salaries")} ${usd(salaries)}` : undefined} />
         {t.grossProfitUsd !== undefined && (
           <Stat
             label={tr("الربح بعد المصاريف", "Profit after expenses")}
-            value={usd(t.grossProfitUsd - t.expensesUsd - t.wasteUsd)}
-            tone={t.grossProfitUsd - t.expensesUsd - t.wasteUsd < 0 ? "bad" : undefined}
-            sub={tr("الرواتب والاستهلاك بالتقارير الشهرية", "Salaries & depreciation: see monthly reports")}
+            value={usd(t.grossProfitUsd - spent)}
+            tone={t.grossProfitUsd - spent < 0 ? "bad" : undefined}
+            sub={tr("بعد رواتب اليوم · الاستهلاك بالتقارير", "After today's salaries · depreciation: see reports")}
           />
         )}
         {data.stockValueUsd !== undefined && can("costing", "see_cost") && (

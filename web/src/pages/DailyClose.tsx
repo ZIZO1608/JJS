@@ -405,7 +405,7 @@ function DaySummary({ r, cash }: { r: PeriodReport; cash?: DayTotals["cash"] | n
             </table>
           )}
         </div>
-        {(r.waste.length > 0 || r.expenses.length > 0) && (
+        {(r.waste.length > 0 || r.expenses.length > 0 || !!r.salariesPaidUsd) && (
           <div className="card md:col-span-2">
             <h3 className="mb-2 font-semibold">{tr("مصاريف وهدر", "Expenses & waste")}</h3>
             <table className="w-full text-sm">
@@ -418,6 +418,14 @@ function DaySummary({ r, cash }: { r: PeriodReport; cash?: DayTotals["cash"] | n
                     </td>
                   </tr>
                 ))}
+                {!!r.salariesPaidUsd && (
+                  <tr>
+                    <td className="td">{tr("رواتب", "Salaries")}</td>
+                    <td className="td text-end">
+                      <span className="num ltr">{usd(r.salariesPaidUsd)}</span>
+                    </td>
+                  </tr>
+                )}
                 {r.waste.map((w) => (
                   <tr key={`w${w.itemId}`}>
                     <td className="td">

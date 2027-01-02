@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { assets, boxMoves, cashBoxes, employees, expenses, lookups, recurringExpenses, users } from "../db/schema.js";
 import { writeAudit } from "../lib/audit.js";
-import { requirePerm } from "../lib/auth.js";
+import { can, requirePerm } from "../lib/auth.js";
 import { assertDayOpen, localDate, monthOf, rateFor, round4, toUsd } from "../lib/biz.js";
 import { crudRouter } from "../lib/crud.js";
 import { h, HttpError, newId, notFound, nowIso, parse } from "../lib/util.js";
@@ -103,6 +103,21 @@ expensesRouter.get(
   }),
 );
 
+/** Salaries paid in these days, as read-only rows of the expenses list (they are recorded and paid in Payroll). */
+const salaryRows = (from: string, to: string) =>
+  db
+    .select({ m: boxMoves, boxAr: cashBoxes.nameAr, boxEn: cashBoxes.nameEn, userName: users.name })
+    .from(boxMoves)
+    .leftJoin(cashBoxes, eq(boxMoves.boxId, cashBoxes.id))
+    .leftJoin(users, eq(boxMoves.userId, users.id))
+    .where(and(isNull(boxMoves.deletedAt), eq(boxMoves.type, "salary"), gte(boxMoves.businessDate, from), lte(boxMoves.businessDate, to)))
+    .orderBy(desc(boxMoves.createdAt))
+    .all()
+    .map(({ m, boxAr, boxEn, userName }) => ({
+      id: m.id, salary: true, date: m.businessDate, createdAt: m.createdAt, categoryId: "salary", itemId: null, amount: m.currency === "USD" ? -m.amountUsd : -m.amount, currency: m.currency, amountUsd: -m.amountUsd, boxId: m.boxId, assetId: null, note: "", status: "paid" as const, photo: "",
+      beneficiary: m.note.replace(/ \d{4}-\d{2}(-\d{2})?$/, ""), category: { nameAr: "رواتب", nameEn: "Salaries" }, item: null, box: boxAr ? { nameAr: boxAr, nameEn: boxEn } : null, userName, employeeName: null,
+    }));
+
 expensesRouter.get(
   "/",
   requirePerm("expenses", "view"),
@@ -113,12 +128,13 @@ expensesRouter.get(
       .where(and(isNull(expenses.deletedAt), q.status === "due" ? undefined : gte(expenses.date, q.from ?? `${monthOf(today)}-01`), q.status === "due" ? undefined : lte(expenses.date, q.to ?? today), q.status ? eq(expenses.status, q.status) : undefined))
       .orderBy(desc(expenses.date), desc(expenses.createdAt))
       .all();
+    const salaries = !q.status && can(req.user, "people", "view") && can(req.user, "costing", "see_cost") ? salaryRows(q.from ?? `${monthOf(today)}-01`, q.to ?? today) : [];
     res.json({
-      rows: rows.map((r) => {
+      rows: [...salaries, ...rows.map((r) => {
         const it = itemName(r.e.itemId);
         const emp = r.e.employeeId ? (db.select({ n: employees.name }).from(employees).where(eq(employees.id, r.e.employeeId)).get()?.n ?? null) : null;
         return { ...r.e, photo: r.e.photo ? "yes" : "", category: r.catAr ? { nameAr: r.catAr, nameEn: r.catEn } : null, item: it ? { nameAr: it.ar, nameEn: it.en } : null, box: r.boxAr ? { nameAr: r.boxAr, nameEn: r.boxEn } : null, userName: r.userName, employeeName: emp };
-      }),
+      })].sort((a, b) => b.date.localeCompare(a.date)),
     });
   }),
 );

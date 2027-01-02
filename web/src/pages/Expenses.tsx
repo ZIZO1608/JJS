@@ -15,6 +15,8 @@ import type { CashBox, Employee, Named } from "../lib/types";
 import { useData } from "../lib/useData";
 
 interface Expense {
+  /** A salary paid in Payroll: shown here, changed only there. */
+  salary?: boolean;
   id: string;
   date: string;
   categoryId: string | null;
@@ -637,7 +639,7 @@ export function ExpensesPage() {
               {tr("ادفع", "Pay")}
             </button>
           )}
-          {can("expenses", "delete") && (
+          {!e.salary && can("expenses", "delete") && (
             <button className="btn btn-ghost btn-danger px-2 py-1 text-sm" onClick={() => setDeleting(e)}>
               {tr("حذف", "Delete")}
             </button>
@@ -698,7 +700,7 @@ export function ExpensesPage() {
               <div key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3">
                 <div className="min-w-0">
                   <div className="font-semibold">{e.item ? pick(e.item) : e.category ? pick(e.category) : "—"}</div>
-                  <div className="text-xs text-faint">{e.note}</div>
+                  <div className="text-xs text-faint">{e.salary ? e.beneficiary : e.note}</div>
                 </div>
                 <span className="num ltr font-semibold">
                   {money(e.amount, e.currency)}

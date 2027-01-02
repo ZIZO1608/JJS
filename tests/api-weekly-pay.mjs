@@ -97,6 +97,19 @@ await step("pay the week with a changed amount and an advance: box, report, once
   assert.equal(s.status, "paid");
   near(s.rows.find((r) => r.name === "Ali").netUsd, 3.5, "slip");
   assert.equal((await admin("POST", `/people/payroll/${saturday()}/pay`, { boxId: S.box.id })).status, 409);
+  // the daily screens show it too
+  const d = ok(await admin("GET", "/reports/dashboard")).today;
+  near(d.salariesPaidUsd, 5.5, "dashboard");
+  const { profit, net } = ok(await admin("GET", `/reports/day?date=${TODAY}`));
+  near(net.usd, profit.usd - net.expensesUsd - net.wasteUsd - 5.5, "my day net");
+  const paid = ok(await admin("GET", `/expenses?from=${TODAY}&to=${TODAY}`)).rows.filter((e) => e.salary);
+  assert.deepEqual(paid.map((e) => [e.beneficiary, Math.round(e.amountUsd * 100)]).sort(), [["Ali", 350], ["Badr", 150]]);
+  assert.equal(ok(await admin("GET", "/expenses?status=due")).rows.filter((e) => e.salary).length, 0);
+  // nobody without the cost permission learns the salaries
+  const seen = await manager("GET", "/reports/dashboard");
+  if (seen.status === 200) for (const k of ["salariesUsd", "salariesPaidUsd", "netUsd"]) assert.equal(seen.json.today[k], undefined, k);
+  const mgr = await manager("GET", "/expenses");
+  if (mgr.status === 200) assert.equal(mgr.json.rows.filter((e) => e.salary).length, 0);
   // the change was for that week only
   assert.equal(ok(await admin("GET", `/people/payroll/${saturday(1)}`)).rows.find((r) => r.name === "Ali").baseAmount, 300);
 });
